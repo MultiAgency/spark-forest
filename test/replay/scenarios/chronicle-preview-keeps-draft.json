@@ -1,0 +1,232 @@
+{
+  "version": 1,
+  "name": "chronicle-preview-keeps-draft",
+  "about": "Previewing a spell from the Chronicle sets aside a half-written request. Tab reaches Cancel and Escape brings the words back. Editing closes the preview, yet the draft behind it waits through the map until Back to draft.",
+  "steps": [
+    { "do":"open", "as":"fern",
+      "see": {
+        "fern.busy": false,
+        "fern.dialog": null,
+        "fern.draft": null,
+        "fern.focus": "body",
+        "fern.ideas": null,
+        "fern.job": "",
+        "fern.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "fern.map": "",
+        "fern.mode": "enter",
+        "fern.news": "",
+        "fern.picks": [],
+        "fern.placard": "",
+        "fern.reconnecting": false,
+        "fern.scene": "A campsite in the forest.",
+        "fern.send": "Enter",
+        "fern.sky": [],
+        "fern.text": "",
+        "fern.threads": "",
+        "fern.undo": false,
+        "fern.visitor": "",
+        "forest.fires": 0,
+        "forest.over": null,
+        "forest.rings": 0
+      } },
+    { "do":"say", "as":"fern", "text":"Mosslight",
+      "see": {
+        "fern.focus": "query",
+        "fern.line": "",
+        "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "fern.mode": "say",
+        "fern.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees.",
+        "fern.send": "",
+        "fern.visitor": null,
+        "forest.Mosslight.fire": null,
+        "forest.Mosslight.last": null,
+        "forest.Mosslight.logs": 3,
+        "forest.Mosslight.look": "The old pines are still.",
+        "forest.Mosslight.sequence": null,
+        "forest.Mosslight.things": [],
+        "fern.posts": ["enter"]
+      } },
+    { "do":"press", "as":"fern", "button":"Enter Mosslight",
+      "see": {
+        "fern.focus": "text",
+        "fern.job": "The pine campsite · 3 logs",
+        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "fern.map": "",
+        "fern.placard": "Mosslight",
+        "fern.send": "Ask"
+      } },
+    { "do":"say", "as":"fern", "text":"add kindling",
+      "see": {
+        "fern.job": "Kindling waits in the pit · 3 logs",
+        "fern.line": "I added kindling.",
+        "fern.scene": "Mosslight. The old pines are still. Kindling waits in the pit. Here: fire pit. The spirit keeps to the trees.",
+        "fern.undo": true,
+        "forest.Mosslight.last": {"id":1,"status":"merged","line":"I added kindling.","undoable":1},
+        "forest.Mosslight.look": "The old pines are still. Kindling waits in the pit.",
+        "forest.Mosslight.things": ["fire pit"],
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"spark",
+      "see": {
+        "fern.job": "The kindling is catching · 3 logs",
+        "fern.line": "I sparked the fire.",
+        "fern.scene": "Mosslight. The old pines are still. The kindling is catching. Here: fire pit.",
+        "forest.Mosslight.fire": "kindling",
+        "forest.Mosslight.last": {"id":2,"status":"merged","line":"I sparked the fire.","undoable":2},
+        "forest.Mosslight.look": "The old pines are still. The kindling is catching.",
+        "forest.Mosslight.sequence": "add kindling, then spark",
+        "forest.fires": 1,
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"dewbell means turn gold",
+      "see": {
+        "fern.draft": {"mode":"teach","value":"turn gold","definition":"turn gold","approved":false},
+        "fern.job": "Nothing saved yet.",
+        "fern.line": "“dewbell” means turn gold. Shall I remember it for the whole forest and try it here?",
+        "fern.mode": "confirm",
+        "fern.picks": ["Yes","No thanks"],
+        "fern.send": "Reply",
+        "fern.undo": false,
+        "fern.posts": ["say"]
+      } },
+    { "do":"press", "as":"fern", "button":"Yes",
+      "see": {
+        "fern.draft": null,
+        "fern.focus": "body",
+        "fern.job": "The kindling is catching · 3 logs",
+        "fern.line": "I learned “dewbell”\nThe lichen turned gold.",
+        "fern.mode": "say",
+        "fern.picks": [],
+        "fern.scene": "Mosslight. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit.",
+        "fern.send": "Ask",
+        "fern.threads": "gold",
+        "fern.undo": true,
+        "forest.Mosslight.last": {"id":3,"status":"merged","line":"The lichen turned gold.","undoable":3},
+        "forest.Mosslight.look": "The old pines are still. The spirit glows gold. The kindling is catching.",
+        "forest.Mosslight.sequence": null,
+        "fern.posts": ["confirm"]
+      } },
+    { "do":"type", "as":"fern", "text":"when the last light",
+      "see": {
+        "fern.focus": "text",
+        "fern.text": "when the last light"
+      } },
+    { "do":"press", "as":"fern", "button":"Living Chronicle",
+      "see": {
+        "fern.dialog": {"id":"book","text":"Mosslight\n\nWhat was done here, and the words that did it.\n\n“dewbell”\n\nThe lichen turned gold.\n\nSomeone lit the fire."},
+        "fern.focus": "shut",
+        "fern.posts": ["book"]
+      } },
+    { "do":"press", "as":"fern", "button":"Spells",
+      "see": {
+        "fern.dialog": {"id":"book","text":"Spells taught or cast here\n\nFire takes the trees. It has never taken a word.\n\n“dewbell”\nMosslight\n\nSomeone spoke “dewbell”. The lichen turned gold.\n\nFollow these words"},
+        "fern.focus": "button"
+      } },
+    { "do":"press", "as":"fern", "button":"Follow these words: dewbell",
+      "see": {
+        "fern.dialog": {"id":"book","text":"‹ Spells\nPreview here\n“dewbell”\nAt Mosslight\nSomeone taught me to turn gold.\nAt Mosslight\nThe lichen turned gold.\n\nI heard these words in 1 campsite."},
+        "fern.focus": "summary"
+      } },
+    { "do":"press", "as":"fern", "button":"Preview here",
+      "see": {
+        "fern.dialog": null,
+        "fern.focus": "line",
+        "fern.job": "Spell preview · Nothing cast yet",
+        "fern.line": "“dewbell” means turn gold. I learned those words at Mosslight. It’s like that here already.",
+        "fern.mode": "preview",
+        "fern.picks": ["Cancel","Trace spell"],
+        "fern.send": "Cast",
+        "fern.text": "dewbell",
+        "fern.undo": false,
+        "fern.posts": ["preview"]
+      } },
+    { "do":"key", "as":"fern", "key":"Tab",
+      "see": {
+        "fern.focus": "button"
+      } },
+    { "do":"key", "as":"fern", "key":"Escape",
+      "see": {
+        "fern.focus": "text",
+        "fern.job": "The kindling is catching · 3 logs",
+        "fern.line": "I’ll be here.",
+        "fern.mode": "say",
+        "fern.picks": [],
+        "fern.send": "Ask",
+        "fern.text": "when the last light",
+        "fern.undo": true
+      } },
+    { "do":"press", "as":"fern", "button":"Living Chronicle",
+      "see": {
+        "fern.dialog": {"id":"book","text":"Mosslight\n\nWhat was done here, and the words that did it.\n\n“dewbell”\n\nThe lichen turned gold.\n\nSomeone lit the fire."},
+        "fern.focus": "shut",
+        "fern.posts": ["book"]
+      } },
+    { "do":"press", "as":"fern", "button":"Spells",
+      "see": {
+        "fern.dialog": {"id":"book","text":"Spells taught or cast here\n\nFire takes the trees. It has never taken a word.\n\n“dewbell”\nMosslight\n\nSomeone spoke “dewbell”. The lichen turned gold.\n\nFollow these words"},
+        "fern.focus": "button"
+      } },
+    { "do":"press", "as":"fern", "button":"Follow these words: dewbell",
+      "see": {
+        "fern.dialog": {"id":"book","text":"‹ Spells\nPreview here\n“dewbell”\nAt Mosslight\nSomeone taught me to turn gold.\nAt Mosslight\nThe lichen turned gold.\n\nI heard these words in 1 campsite."},
+        "fern.focus": "summary"
+      } },
+    { "do":"press", "as":"fern", "button":"Preview here",
+      "see": {
+        "fern.dialog": null,
+        "fern.focus": "line",
+        "fern.job": "Spell preview · Nothing cast yet",
+        "fern.line": "“dewbell” means turn gold. I learned those words at Mosslight. It’s like that here already.",
+        "fern.mode": "preview",
+        "fern.picks": ["Cancel","Trace spell"],
+        "fern.send": "Cast",
+        "fern.text": "dewbell",
+        "fern.undo": false,
+        "fern.posts": ["preview"]
+      } },
+    { "do":"type", "as":"fern", "text":"dewbell, then ",
+      "see": {
+        "fern.focus": "text",
+        "fern.job": "The kindling is catching · 3 logs",
+        "fern.line": "I’m listening.",
+        "fern.mode": "say",
+        "fern.picks": ["Back to draft"],
+        "fern.send": "Ask",
+        "fern.text": "dewbell, then ",
+        "fern.undo": true
+      } },
+    { "do":"type", "as":"fern", "text":"",
+      "see": {
+        "fern.text": ""
+      } },
+    { "do":"press", "as":"fern", "button":"Map",
+      "see": {
+        "fern.focus": "query",
+        "fern.job": "",
+        "fern.line": "",
+        "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "fern.picks": [],
+        "fern.placard": "",
+        "fern.send": "",
+        "fern.undo": false
+      } },
+    { "do":"key", "as":"fern", "key":"Escape",
+      "see": {
+        "fern.focus": "where",
+        "fern.job": "The kindling is catching · 3 logs",
+        "fern.line": "I’m listening.",
+        "fern.map": "",
+        "fern.picks": ["Back to draft"],
+        "fern.placard": "Mosslight",
+        "fern.send": "Ask",
+        "fern.undo": true
+      } },
+    { "do":"press", "as":"fern", "button":"Back to draft",
+      "see": {
+        "fern.focus": "text",
+        "fern.line": "I’ll be here.",
+        "fern.picks": [],
+        "fern.text": "when the last light"
+      } }
+  ]
+}

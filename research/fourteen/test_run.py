@@ -22,7 +22,7 @@ class Reliability(unittest.TestCase):
         self.assertEqual((result["goals"], result["losses"]), (3, 2))
         self.assertEqual(result["consulted"] + result["direct"] + result["combined"], 0)
 
-    def test_rejects_contradictory_clearing_records(self):
+    def test_rejects_contradictory_campsite_records(self):
         from research.fourteen.analyze import summary
         data = json.loads(Path(__file__).with_name("improved.json").read_text())
         visit = next(v for v in data["visits"] if v["branch"] == "flowers-familiar" and v["stage"] == "language")
@@ -50,26 +50,39 @@ class Reliability(unittest.TestCase):
         self.assertEqual((result["consulted"], result["woven"]), (0, 1))
         self.assertEqual(result["failures"], {"text": 1})
 
-    def test_descendant_effect_across_study_sites(self):
-        from actions import resolve as apply_steps
-        from language import describe
-        from world import unsettled
+    def test_recorded_descendant_includes_its_parent_meaning(self):
         root = Path(__file__).parent
         data = json.loads((root / "revised.json").read_text())
         lesson, = [e["lesson"] for v in data["visits"] for e in v["events"]
                    if e.get("lesson", {}).get("woven")]
         origin = json.loads((root.parent / "thirteen/events.json").read_text())
         parent = next(e["lesson"] for e in origin["forests"]["1-C"]["events"] if "lesson" in e)
-        for index in (0, 6):
-            place = unsettled(index)
-            steps = [dict(tool=t, thing=item, place=place["name"]) for t, item in (
-                ("build", "flowers"), ("clear", "hay"), ("build", "flowers"), ("build", "log pile"))]
-            self.assertEqual(describe(steps), lesson["meaning"])
-            self.assertEqual(describe(steps[2:]), parent["meaning"])
-            now = 1800000000
-            sites = [place] if index else [place, apply_steps(place, steps[2:], now)]
-            for site in sites:
-                self.assertEqual(apply_steps(site, steps, now), apply_steps(site, steps[2:], now))
+        self.assertEqual(lesson["meaning"].split(", then ")[2:], parent["meaning"].split(", then "))
+
+    def test_descendant_effect_across_study_sites(self):
+        from actions import resolve as apply_steps
+        from language import describe
+        from world import logs, unsettled
+
+        now = 1800000000
+        light = [{"tool": "add", "thing": "kindling"}, {"tool": "spark", "thing": "fire"}]
+        copper = {"tool": "tint", "thing": "copper"}
+        parent = [*light, {"tool": "tint", "thing": "silver"}]
+        descendant = [*light, copper, *parent]
+        self.assertEqual(describe(parent), "add kindling, then spark, then turn silver")
+        self.assertEqual(describe(descendant), "add kindling, then spark, then turn copper, then " + describe(parent))
+
+        fresh = unsettled(0)
+        familiar = apply_steps(fresh, parent, now)
+        changed = apply_steps(unsettled(6), [*light, copper], now)
+        for setting, site in (("fresh", fresh), ("familiar", familiar), ("changed", changed)):
+            with self.subTest(setting=setting):
+                result = apply_steps(site, parent, now)
+                self.assertEqual(result["things"], ["fire pit"])
+                self.assertEqual(result["lichen"], "silver")
+                self.assertEqual(logs(result, now), 3)
+                self.assertEqual(result == site, setting == "familiar")
+                self.assertEqual(apply_steps(site, descendant, now), result)
 
     def test_default_template_only(self):
         for options in ({}, {"endpoint": "https://local.invalid"}, {"model": "other"}):

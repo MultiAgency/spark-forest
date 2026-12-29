@@ -1,9 +1,9 @@
 import { $ } from "./dom.ts";
-import { spellNotes } from "./clearing-model.ts";
-import type { Clearing, Forest, Sprig } from "./contract.ts";
+import { spellNotes } from "./campsite-model.ts";
+import type { Campsite, Forest, Sprig } from "./contract.ts";
 
 // What the forest sounds like depends on where the visitor is looking.
-type Surroundings = () => { readonly over: Forest["over"] | undefined; readonly hearth: Pick<Clearing, "fire"> | undefined };
+type Surroundings = () => { readonly over: Forest["over"] | undefined; readonly hearth: Pick<Campsite, "fire"> | undefined };
 
 // Sound is opt-in. One noise buffer supplies the wind, fire and wood textures.
 export let sound: ReturnType<typeof forestSounds> | null | undefined;
@@ -45,7 +45,7 @@ function forestSounds(ctx: AudioContext, surroundings: Surroundings) {
     if (ctx.state !== "running") return;
     const {over, hearth} = surroundings();
     const quiet = document.hidden || over;
-    const heat = quiet ? 0 : (({blazing: 1, burning: .65, embers: .16} as Partial<Record<string, number>>)[hearth?.fire ?? ""] || 0);
+    const heat = quiet ? 0 : (({kindling: .4, blazing: 1, burning: .65, embers: .16} as Partial<Record<string, number>>)[hearth?.fire ?? ""] || 0);
     wind.setTargetAtTime(quiet ? 0 : .065 + .055 * Math.sin(ctx.currentTime * .52), ctx.currentTime, .6);
     fire.setTargetAtTime(.25 * heat, ctx.currentTime, .25);
     if (Math.random() < heat * .55) {
@@ -79,8 +79,10 @@ function forestSounds(ctx: AudioContext, surroundings: Surroundings) {
       });
     },
     chime() { voice(659, .065, .48); voice(988, .04, .62, .11); },
+    // A choice lands like a twig set down; words sent rise as two soft notes.
+    tap() { voice(1250, .05, .06, 0, true); voice(330, .035, .09); },
+    rise() { voice(523, .03, .32); voice(784, .026, .42, .07); },
     discover() { [392,587,784].forEach((hz,i)=>voice(hz,.045-i*.008,.75,.115*i)); },
-    gather() { voice(1700, .13, .42, 0, true); knock(.16); knock(.33); },
     land() { knock(0); voice(830, .24, .65, .04, true); },
     fadeOut() {
       clearInterval(timer);

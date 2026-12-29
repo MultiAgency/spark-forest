@@ -1,7 +1,7 @@
 import { $ } from "./dom.ts";
 import { many, sprig } from "./art.ts";
-import { rand } from "./clearing-model.ts";
-import { data, mine, post } from "./session.ts";
+import { rand } from "./campsite-model.ts";
+import { data, post } from "./session.ts";
 import type { Moment as Told, Story, Volume } from "./contract.ts";
 
 // A moment whose words were withdrawn is left out of the book.
@@ -12,8 +12,6 @@ import type { Action, Conversation, Source } from "./conversation.ts";
 // What the book asks of the dialogue.
 export type BookDialogue = {
   act(action: Action, text: string, source: Source): unknown;
-  writeSign(pointing: boolean): unknown;
-  namePlace(): unknown;
 };
 
 // Two fronds shelter a spark at the close of a chapter.
@@ -33,20 +31,23 @@ const root = `<svg class="root" viewBox="0 0 32 46" aria-hidden="true">
   <circle cx="11" cy="20" r="2.8" fill="#ffda94"/>
   <circle cx="24" cy="10" r="1.3" fill="currentColor"/></svg>`;
 
-// Join a single speaker's consecutive actions for reading. Names on signs and
-// deliveries can contain sentence breaks, so leave those passages verbatim.
+// Join a single speaker's consecutive actions for reading: “Wren added kindling and sparked the fire.”
+// Older passages can hold names with sentence breaks, so leave those verbatim.
 const list = Intl.ListFormat && new Intl.ListFormat("en");
-function prose(line: string, continuing=false) {
-  const who=line?.match(/^(Someone|An agent) /)?.[1];
-  if (!who || !list || !line.endsWith(".") || line.includes(" pointing to ") || line.includes(" brought ")) return line;
+function prose(line: string, who: string, continuing=false) {
+  if (!line?.startsWith(who+" ") || !list || !line.endsWith(".") || line.includes(" pointing to ") || line.includes(" brought ")) return line;
   const lines=line.slice(0,-1).split(". ");
   const actions: string[]=[];
   while (lines[0]?.startsWith(who+" ")) actions.push(lines.shift()!.slice(who.length+1));
   return [(continuing ? "They" : who)+" "+list.format(actions), ...lines].join(". ")+".";
 }
 
+// Forests are told in order, the way a story counts them.
+const ORDINAL = ["first","second","third","fourth","fifth","sixth","seventh","eighth","ninth","tenth"];
+const nth = (n: number) => ORDINAL[n-1] ? `the ${ORDINAL[n-1]} forest` : `forest ${n}`;
+
 function objects(items: readonly string[]) {
-  const names: Record<string, string>={stones:"a ring of stones",flowers:"flowers",bunting:"bunting"};
+  const names: Record<string, string>={stones:"a ring of stones",flowers:"flowers",bunting:"bunting"};  // stones: older forests
   const labels=items.map(item=>names[item] || "a "+item);
   return list ? list.format(labels) : labels.join(" and ");
 }
@@ -60,10 +61,10 @@ function sameGifts(a: Moment,b: Moment | undefined) {
 }
 
 function telling(m: Moment,other: Moment | null | undefined,words: string) {
-  if (m.nested) return `These words were woven into “${m.words}”. `+prose(m.change);
+  if (m.nested) return `These words were woven into “${m.words}”. `+prose(m.change,m.who);
   const lead=m.words===words ? "" : `I heard “${m.words}”. `;
-  if (!m.added?.length) return lead+prose(m.change);
-  const before=m.already.length ? (other ? "Both clearings" : "This clearing")+" already had "+objects(m.already)+". " : "";
+  if (!m.added?.length) return lead+prose(m.change,m.who);
+  const before=m.already.length ? (other ? "Both campsites" : "This campsite")+" already had "+objects(m.already)+". " : "";
   return lead+before+"The words brought "+objects(m.added)+(other ? " to each." : ".");
 }
 
@@ -107,12 +108,12 @@ export function initBook(conversation: Conversation, dialogue: BookDialogue) {
     }
     function witness(parent: Element,m: Moment,when="") {
       const scene=add(parent,"div","","witness");
-      add(scene,"small",`${when}Forest ${m.forest} · ${m.title || m.place}`);
-      const who=m.agent ? "An agent" : "Someone";
+      const earlier=m.forest===volume!.number ? "" : " · "+nth(m.forest);
+      add(scene,"small",`${when}${m.title || m.place}${earlier}`);
       const spoken=m.nested
-        ? `${who} spoke “${m.words}”, with these words woven in.`
-        : `${who} spoke “${m.words}”.`;
-      const outcome=prose(m.change,true);
+        ? `${m.who} spoke “${m.words}”, with these words woven in.`
+        : `${m.who} spoke “${m.words}”.`;
+      const outcome=prose(m.change,m.who,true);
       add(scene,"p",outcome ? spoken+" "+outcome : spoken);
     }
     function story(parent: Element,row: Story) {
@@ -136,7 +137,7 @@ export function initBook(conversation: Conversation, dialogue: BookDialogue) {
       let forest=origin?.forest;
       if (origin) {
         const place=origin.where[0]!.toUpperCase()+origin.where.slice(1);
-        const first=passage(place,`${origin.agent?"An agent":"Someone"} taught me to ${origin.meaning}.`);
+        const first=passage(place,`${origin.who} taught me to ${origin.meaning}.`);
         for (const note of row.notes) add(first,"p",note);
         for (const part of origin.parents || []) {
           if (part.words === null) continue;
@@ -161,23 +162,22 @@ export function initBook(conversation: Conversation, dialogue: BookDialogue) {
         const source=passage(other ? where+" and "+other.title : where,telling(m,other,row.words));
         for (const cast of other ? [m,other] : [m]) {
           if (cast.nested && cast.sprig) source.insertAdjacentHTML("afterbegin",sprig(cast.sprig));
-          const speaker=cast.agent ? "An agent" : "Someone";
           const at=other ? " at "+cast.title : "";
-          add(source,"p",`${speaker}${at} said “${cast.words}”. `+prose(cast.change,true));
+          add(source,"p",`${cast.who}${at} said “${cast.words}”. `+prose(cast.change,cast.who,true));
         }
         if (m.meaning) add(source,"p",`It meant “${m.meaning}” then.`);
         if (m.taught) add(source,"p","Taught "+m.taught+".");
       }
       if (memory) {
         const places=memory.places;
-        add(page,"p",`I heard these words in ${places} clearing${places===1?"":"s"}.`,"reach");
+        add(page,"p",`I heard these words in ${places} campsite${places===1?"":"s"}.`,"reach");
         const related=memory.woven.filter(w=>data!.phrases?.includes(w));
         for (const words of related) {
           const branch=add(trail,"div","","branch");
           add(branch,"span","Woven into");
           word(branch,words,moments.find(m=>m.nested && m.words===words)?.sprig);
         }
-      } else add(page,"p","I remember the lesson. I haven’t seen these words change a clearing yet.","reach");
+      } else add(page,"p","I remember the lesson. I haven’t seen these words change a campsite yet.","reach");
       return page;
     }
     function entry(row: Story) {
@@ -212,24 +212,9 @@ export function initBook(conversation: Conversation, dialogue: BookDialogue) {
     }
 
     if (index===0) {
-      add(paper,"h3",volume.title || volume.clearing);
-      const local=mine()?.ecology;
-      if (local && !data!.over) add(paper,"p",local.line,"ink");
-      if (conversation.idle && !data!.over) {
-        const tools=add(paper,"details","");
-        add(tools,"summary","Tend this clearing");
-        const signs=add(tools,"div","","signActions");
-        add(signs,"button","Write a sign","word").onclick=()=>{
-          book.close(); dialogue.writeSign(false);
-        };
-        add(signs,"button","Point to a clearing","word").onclick=()=>{
-          book.close(); dialogue.writeSign(true);
-        };
-        add(signs,"button","Rename this place","word").onclick=()=>{
-          book.close(); dialogue.namePlace();
-        };
-      }
-      if (!volume.pages.length) add(paper,"p","Changes to this clearing will appear here.");
+      add(paper,"h3",volume.title || volume.campsite);
+      add(paper,"p","What was done here, and the words that did it.","ink");
+      if (!volume.pages.length) add(paper,"p","Nothing has been done here yet.");
       for (const row of volume.pages) {
         const block=add(paper,"article","");
         // Withdrawn words leave the passage without a heading.
@@ -238,11 +223,12 @@ export function initBook(conversation: Conversation, dialogue: BookDialogue) {
           word(heading,row.words);
           add(heading,"small",row.margin,"margin");
         } else if (row.words) word(block,row.words);
-        add(block,"p",prose(row.line));
+        add(block,"p",prose(row.line,row.who));
       }
     } else if (index===1) {
       if (volume.words.length) {
         add(paper,"h3","Spells taught or cast here");
+        add(paper,"p","Fire takes the trees. It has never taken a word.","ink");
         volume.words.forEach(entry);
       }
       if (conversation.idle && !data!.over && data!.sequence) {
@@ -251,12 +237,17 @@ export function initBook(conversation: Conversation, dialogue: BookDialogue) {
         add(paper,"p","No spells here yet. What would you like the forest to remember?");
       }
     } else {
-      if (!volume.chapters.length) add(paper,"p","The first forest still stands.");
+      // The time to beat comes first: how long this forest has stood, and the longest any did.
+      const {record, standing}=data!, camps=`${data!.glades.length} campsite${data!.glades.length===1 ? "" : "s"}`;
+      if (!volume.chapters.length) add(paper,"p","No forest has fallen yet."+(standing ? ` This one has stood ${standing}, with ${camps}.` : ""));
+      else if (record) add(paper,"p",(standing ? `This forest has stood ${standing}, with ${camps}. ` : "")+`The longest stood ${record}.`,"ink");
       for (const c of volume.chapters) {
         paper.insertAdjacentHTML("beforeend",landscape(c.number));
-        add(paper,"h3",`Forest ${c.number}`);
-        add(paper,"p",`${c.places} clearing${c.places===1?"":"s"} remembered.` +
-          (c.ending ? " "+c.ending.score : c.fires==null?"":` ${c.fires} fire${c.fires===1?"":"s"} still burning when the forest fell.`));
+        const name=nth(c.number);
+        add(paper,"h3",name[0]!.toUpperCase()+name.slice(1));
+        const longest=record && c.ending?.score.startsWith(`Stood ${record},`) ? " The longest yet." : "";
+        add(paper,"p",`${c.places} campsite${c.places===1?"":"s"} remembered.` +
+          (c.ending ? " "+c.ending.score+longest : c.fires==null?"":` ${c.fires} fire${c.fires===1?"":"s"} still burning when the forest fell.`));
         if (c.ending) add(paper,"p",c.ending.line,"ink");
         c.words.forEach(entry);
         if (!c.ending) add(paper,"p","The forest is gone. The spirit remembers.","ink");
@@ -267,16 +258,16 @@ export function initBook(conversation: Conversation, dialogue: BookDialogue) {
   }
   sections.forEach((button,i)=>button.onclick=()=>showPage(i));
   $("shut").onclick=()=>book.close();
-  async function openBook(index: number) {
+  async function openBook() {
     const turn=++opening;
     volume=null; paper.textContent="Turning the pages…";
     $("report").open=false;
-    book.showModal(); showPage(data!.over?2:index);
+    book.showModal(); showPage(data!.over ? 2 : 0);
     const result=await post("book");
     if (turn!==opening || !book.open) return;
     if (!("pages" in result)) { paper.textContent=result.reply || "The book is unavailable."; return; }
     volume=result;
     showPage(sections.findIndex(b=>b.getAttribute("aria-pressed")==="true"));
   }
-  $("folio").onclick=()=>openBook(0);
+  $("folio").onclick=()=>openBook();
 }

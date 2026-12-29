@@ -45,17 +45,17 @@ See the [study index](../research/README.md) for protocols, records and replay c
   For **adaptation**, record what changed and how the new expression relates
   to its parent. Each study defines how it counts these events.
 
-The public record identifies a clearing for each turn. Two people can visit one place. One person
+The public record identifies a campsite for each turn. Two people can visit one place. One person
 can carry words to five places. A name can survive a rename as an alias, or
-refer to a different place after regrowth. Cross-clearing use establishes travel.
+refer to a different place after regrowth. Cross-campsite use establishes travel.
 To study transmission between people, observe the speakers separately with
 their agreement. Use temporary labels in the playtest notes.
 
 | Observation | What it supports | What to check before claiming more |
 | --- | --- | --- |
 | A player confirms a definition. | A lesson entered the shared grammar. | Did the player request a first use? What happened? Was there a later occasion to use it? |
-| A guest finds words beside a named clearing. | A recorded use was available to read. | Was it visible? Could the guest predict what the words would do at home? |
-| Another clearing can preview the phrase. | The current meaning is available there. | Did the player encounter it? Could they predict the effect? |
+| A guest finds words beside a named campsite. | A recorded use was available to read. | Was it visible? Could the guest predict what the words would do at home? |
+| Another campsite can preview the phrase. | The current meaning is available there. | Did the player encounter it? Could they predict the effect? |
 | Someone uses it on a fresh occasion. | Reuse under the observed conditions. | Which alternatives and suggestions were visible? Who chose the route? |
 | A new expression calls an existing one. | Composition. | Did the extra step serve someone's goal? Did a later correction reach this version? |
 | The variation returns to its first teacher. | A path for reciprocal learning exists. | Did the teacher choose the variation voluntarily? Would the original have served as well? |
@@ -83,19 +83,19 @@ Try a first challenge like “Can you welcome someone home in three different pl
 
 1. **Pose the challenge.** Open a [Forest challenge](../.github/ISSUE_TEMPLATE/forest-challenge.md) in MultiAgency/forest. Agree on the scene, population, turn limit, what counts as success and a time to reveal solutions. Each fork plays privately first. Preserve attempts that went nowhere.
 2. **Offer a spell.** After the reveal, open **Actions → Forest exchange → Run workflow** in the fork. Choose the tested revision, enter the upstream issue number and give the public words and definition. Use steps a fresh spirit knows. If the spell depends on local words, spell out their steps and disclose that change. Treat everything entered as public.
-3. **Try it elsewhere.** The [workflow](../.github/workflows/exchange.yml) teaches the spell from scratch and tries it separately at a birch clearing, farther pines and an old barn. Share the run link in the challenge with the actual definition and effects. Another fork can try those words, cite the earlier run in **Source** and send a variation back. Leave room for a forest that chose its own approach.
+3. **Try it elsewhere.** The [workflow](../.github/workflows/exchange.yml) teaches the spell from scratch and tries it separately at a birch campsite, farther pines and an old barn. Share the run link in the challenge with the actual definition and effects. Another fork can try those words, cite the earlier run in **Source** and send a variation back. Leave room for a forest that chose its own approach.
 4. **Compare choices.** Use the issue’s reporting prompts. Keep one account per founding population. Count decisions before and after exposure separately. Credit a borrowed method even if its name changed. A run demonstrates how a spell behaved on particular code. Only the private observations can establish who had the opportunity and chose to use it.
 
 Keep public solutions away from comparison groups until their last observation. If someone sees the issue early, record that exposure. A citation documents the reported lineage. An empty source field leaves the origin unknown.
 
-For example, “first glow” can clear the brush and build a fire pit. The same steps light a fire under birches and lose the forest among low branches. What would another community change, and when would it choose the original?
+For example, “first glow” means “add kindling, then spark, then add log”. At each fresh site, the kindling and the spark are free and the log takes one of the three lying around. A variation that calls the aurora must light the fire before it calls the aurora.
 
 ## Discovery study
 
 The earlier comparison below used two retired interfaces. Both gave access to a
-forest-wide list. The current [browser test](../test/discovery.ts) checks that a new
-visitor at Moss finds no Fern spells in the local Chronicle, can find Fern by
-name, preview a witnessed change and cast the spell at Moss.
+forest-wide list. The [names-and-map replay](../test/replay/scenarios/names-and-map.json) checks that a
+visitor elsewhere can find a campsite by name, preview a witnessed change and
+cast the spell at home.
 
 Run `node test/discovery-study.ts` with Playwright and a local game image for a
 scripted check of direct borrowing and weaving after a named lookup.
@@ -120,6 +120,8 @@ cannot establish whether someone would think to look there or prefer either mode
 
 **Can two players get the same result today and choose different futures for it?**
 
+The table below records an earlier build with lanterns, a Share button and fire warnings. In the [current playtest](../.agents/skills/spark-forest/references/playtest.md#two-ways-to-keep-a-look), both spells light a fire, turn the lichen silver and add a log. Only the spell that borrows “moonlichen” follows its later correction to copper.
+
 **Observed.** In the original scripted kernel comparison, only the phrase names differed in the reviews. The [current game](../game.py) shows the same immediate steps for both spells. The woven review for Silver dusk already names the borrowed spell and tells the player that later corrections travel with it.
 
 > This follows changes to “moonlichen”.
@@ -139,7 +141,7 @@ We scripted two Chromium runs per build in fresh forests. **Share** taught the n
 
 We simulated a failed use to invite a repair, then taught and confirmed “wear copper” at Fern. Fresh previews and casts agreed in all four runs. Silver dusk left the clear sky alone. The Chronicle kept its earlier silver use and recorded the later copper use. Of two more reviews held open across the correction, only the woven one needed fresh approval.
 
-At 375 × 812 and 1440 × 900, the extra sentence took one more line. Both reviews fit without scrolling, as did a separate plain review with a 57-character name. **Share**, **No thanks** and the reply field stayed visible. Typing “Edit” recovered the definition. Reload restored the draft for fresh review. The [hesitation checks](../test/hesitation.ts) also passed with forest-loss warnings first. See the [replay steps](../.agents/skills/spark-forest/references/playtest.md#two-ways-to-keep-a-look).
+At 375 × 812 and 1440 × 900, the extra sentence took one more line. Both reviews fit without scrolling, as did a separate plain review with a 57-character name. **Share**, **No thanks** and the reply field stayed visible. Typing “Edit” recovered the definition. Reload restored the draft for fresh review. The hesitation checks of that build, since removed with its forest-loss warnings, also passed. See the [replay steps](../.agents/skills/spark-forest/references/playtest.md#two-ways-to-keep-a-look).
 
 **Inferred.** Someone seeing only the plain review may have to guess what the silence means. Naming what stays the same could help them distinguish a correction to “moonlichen” from a correction to Still evening itself.
 
@@ -147,26 +149,26 @@ At 375 × 812 and 1440 × 900, the extra sentence took one more line. Both revie
 
 ## When a correction travels
 
-Undo restores the clearing and removes a lasting use from the Chronicle. It gives no feedback on the phrase’s meaning. The revision comparisons here seed a failed phrase in a disposable grammar so the spirit asks for a repair. Players can always propose a variation under a new name.
+Undo restores the campsite and removes a lasting use from the Chronicle. It gives no feedback on the phrase’s meaning. The revision comparisons here seed a failed phrase in a disposable grammar so the spirit asks for a repair. Players can always propose a variation under a new name.
 
-In [`Spirit.test_correction_travels`](../test/kernel.py), Ann teaches **bank the glow**. Moss, a scripted agent, weaves it into **close the day** with a lantern. The goal for Cy is a bright fire and a lantern. The test restores Cy's starting clearing and holds the clock at 430 seconds after lighting. Both attempts begin with embers, no wood and no lantern.
+In [`Spirit.test_correction_travels`](../test/kernel.py), Ann teaches **bank the glow**. Moss, a scripted agent, defines **close the day** as “bank the glow, then turn gold”. Cy wants a blazing fire and gold lichen. Both attempts start from the same saved campsite with two logs left, 45 minutes and 10 seconds after the last log.
 
 | Meaning of “bank the glow” | Result of “close the day” | Did Cy get both effects? |
 | --- | --- | --- |
-| Gather wood | Embers, three logs, lantern | No |
-| Gather wood, then add a log | Blazing fire, two logs, lantern | Yes |
+| Turn teal | Embers, two logs left, gold lichen | No |
+| Turn teal, then add log | Blazing fire, one log left, gold lichen | Yes |
 
-Both turns changed the clearing. The outer expression kept its revision. Bo corrected the inner expression, and the book recorded the difference. A fresh speaker used the routine after regrowth. These are scripted results. They establish mechanical propagation and explain why counting changed turns alone misses the outcome.
+Both turns changed the campsite. The outer expression kept its revision. Bo corrected the inner expression, and the book recorded the difference. A fresh speaker used the routine after regrowth. These are scripted results. They establish mechanical propagation and explain why counting changed turns alone misses the outcome.
 
 A useful follow-up is to compare the same goal using the revised phrase and plain steps. Hold the initial state fixed. Compare completion, turns, mistakes, unexpected costs and what the next speaker can explain. If studying computational cost, count agent decisions and executor calls separately. Include unsuccessful attempts.
 
 ## Reading the record
 
-- **Teaching and use.** [Spark](../spark.py) manages the active grammar. For a new definition, “yes, try it” requests a first use that [the game](../game.py) marks with `confirmation`. “Yes” shares the lesson without a cast. Naming a demonstration never repeats it. Distinguish a refusal for missing wood, a completed change later undone and a direct cast that ended a forest. An ending counts toward `uses_world` and leaves the linguistic standing unchanged.
+- **Teaching and use.** [Spark](../spark.py) manages the active grammar. For a new definition, “Yes” and “yes, try it” both request a first use that [the game](../game.py) marks with `confirmation`. “Just remember it” saves the lesson without a cast. Naming a demonstration never repeats it. Distinguish a refusal for missing wood, a completed change later undone and a separate forest loss from neglect.
 - **Exposure and choice.** Current routes include `input`, `book`, `echo`, `map` and `api`. Older records can include `suggestion` or `spirit`. The client reports the route. Editing a preview can produce `input`. A hidden button can still be clicked by a script. Record the first screen, any assistance and the player's actual choice separately. See the [return comparison](roadmap.md#the-next-decision).
-- **Place and possibility.** On the [map](../web/src/map.ts), `memory` selects one eligible use at the same clearing, including uses before a rename. It can favor a visible trace over a newer turn. A preview checks the current reading at home. A match or a missing entry tells only part of the place’s history.
+- **Place and possibility.** On the [map](../web/src/map.ts), `memory` selects one eligible use at the same campsite, including uses before a rename. It can favor a visible trace over a newer turn. A preview checks the current reading at home. A match or a missing entry tells only part of the place’s history.
 - **Meaning and credit.** The lesson record holds an expression identifier, revision, predecessor, chapter and place of teaching. Turns retain the outer and nested revisions known at the time. The [world](../world.py) keeps a stable reference through renames. Agent labels are self-reported. The game has no persistent player identity. Leave historical gaps and unobserved feedback unknown.
-- **History and memory.** [The Chronicle](../chronicle.py) supplies eligible changed turns to Memory Kernel’s `StoreMemory`. The book traces up to six dated uses to their places and source turns. Its count of distinct clearings covers all eligible uses. Use the full record to study frequency. A nested use establishes participation. It cannot by itself assign the whole result to one phrase. Respect chapter boundaries and compare against [recorded changes](../world.py) before describing a revision's effect.
+- **History and memory.** [The Chronicle](../chronicle.py) supplies eligible changed turns to Memory Kernel’s `StoreMemory`. The book traces up to six dated uses to their places and source turns. Its count of distinct campsites covers all eligible uses. Use the full record to study frequency. A nested use establishes participation. It cannot by itself assign the whole result to one phrase. Respect chapter boundaries and compare against [recorded changes](../world.py) before describing a revision's effect.
 
 Use disposable saves for replay. Record the relevant revision, dependencies, starting conditions, time, observed outcome and explicit corrections. Keep private drafts and identifying details out of shared notes.
 

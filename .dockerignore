@@ -16,6 +16,7 @@
 !test.py
 !web_assets.py
 !world.py
+!colours.json
 !web/
 web/*
 !web/index.html

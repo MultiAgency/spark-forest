@@ -26,7 +26,7 @@ def founder(inherit):
 
 
 def start():
-    game.enter(HOME, create=True)
+    game.enter(HOME)
     return game.look(HOME)
 
 
@@ -52,7 +52,7 @@ def act(move, prev, home=HOME):
         body["reading"] = prev.get("reading")
     if op == "say" and text in (prev.get("action"), prev.get("words")):
         body["hearth"] = prev.get("hearth")
-    reply = game.Dialogue(home, agent=True, scripted=True).respond(op, body)
+    reply = game.Dialogue(home, agent=True).respond(op, body)
     game.PENDING.join()
     if "issue" in reply:
         turn = game.WORLD.issues[-1]
@@ -131,11 +131,11 @@ def trial(root, arm, commands, *, arrivals=None):
             generation += 1
             if arm not in ("C", "T"):
                 fresh(root, generation)
-            game.enter(home, create=True)
+            game.enter(home)
             reply = aftermath(lost)
         if arm == "T" and n in arrivals:
             home = arrivals[n]
-            game.enter(home, create=True)
+            game.enter(home)
         look = experimental_look(home) if arm == "T" else game.look(home)
         # Issue numbers and review hashes are internal, not inherited evidence.
         visible = {k: v for k, v in reply.items() if k not in ("question", "proposal", "reading", "hearth")}

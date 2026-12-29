@@ -1,12 +1,18 @@
 # Playing Spark Forest
 
-[Start a clearing and teach your first spell](../README.md) · [Commands for agents](../web/play.md)
+[Start a campsite and teach your first spell](../README.md) · [Commands for agents](../web/play.md)
 
-## Find a clearing by name
+## Find a campsite by name
 
-Open **Forest** to look around without acting. Search for a full name, or say
-“How’s the fire at Mosslight?” from another clearing. Each search replaces the
-previous result. The browser remembers your current clearing across reloads
+On the opening screen, **Visitor name** is optional. **Campsite name** tells
+the forest which place to open. Entering a new name creates a shared campsite
+right away. To pick its location, tap open ground first. An existing name
+always leads to its campsite. Tap your circle or choose **Enter** to go in.
+You can also follow a distant fire to a campsite whose name you don’t know.
+
+Open **Map** to look around without acting. Search for a full name, or say
+“How’s the fire at Mosslight?” from another campsite. Each search replaces the
+previous result. The browser remembers your current campsite across reloads
 when storage is available. It keeps no list of places you’ve found.
 To find a place again, enter its name.
 Place names can appear in the Chronicle and in the spirit’s answers. Choose
@@ -15,43 +21,60 @@ a name you’re comfortable sharing.
 The game saves the words you use to act and the lessons you confirm. Other
 visitors may see those words. Keep personal details out of the forest.
 
+On the way in you may give a name to go by. Everyone sees it beside what you do:
+“Wren sparked the fire” in the Chronicle, “Wren taught me those words at Pine Hollow”
+from the spirit. Anyone can use any name, so a name proves nothing, but names that
+pass for the spirit, the forest or an agent are refused. With no name you are
+someone visiting the campsite where it happened. Your browser remembers the name;
+change it whenever you take a path.
+
 - A flower marks words that actually changed
   this place. That use may have happened long ago.
 - Choose **Enter** to go there. To try a memory where you already are, choose
   **Preview** instead. A preview spends no wood. Finish or dismiss a draft
-  before moving to another clearing.
-- Tap the name over the trees to rename the clearing. Earlier names still lead
-  here. The Chronicle keeps the name in use at the time of each event. Try
-  “put up a sign” to see the name on wood.
+  before moving to another campsite.
+- Tap the name over the trees to rename the campsite. Earlier names still lead
+  here. The Chronicle keeps the name in use at the time of each event.
 
-Your browser can recognize a return to a clearing it has visited, even if no one
+Your browser can recognize a return to a campsite it has visited, even if no one
 has used its words elsewhere. A different browser can still find the same place by name.
 
 Names are up to 28 characters. Capitalization and repeated spaces don’t distinguish
-places. If the reply to **Create** gets lost, try the same name again. After
+places. If the reply to a name gets lost, try the same name again. After
 regrowth, old names are available for new places and the forest remembers its words.
 
-## Help a clearing through the season
+## Keep a fire
 
-Ask “What do we need?” Look up a place by name or follow a sign. When
-its offer matches, bring it back from the search result or tell the spirit
-“bring flowers from Fernhaven”. The source must exist and offer that resource.
-Each clearing can receive one delivery per six-hour season. Seasons start
-at 00, 06, 12 and 18 UTC. Offers renew freely and a new season leaves
-your buildings in place.
+Fire is the one thing anyone makes here, in four sentences. “Add kindling” lays
+kindling in the pit; there is always enough. “Spark” sets it alight. “Add log”
+puts a log on a burning fire, from the dry wood lying around. “Put out the fire”
+ends it. One log falls near each campsite every two hours, up to three. Any other
+way of asking for a fire is yours to teach.
 
-| Terrain | Offers | Local use |
-| --- | --- | --- |
-| Pines | Timber | Flowers mark an open path through brush |
-| River | Water | Kindling stocks dry wood |
-| Meadow | Flowers | Supplies provide a tent |
-| Ridge | Stone | Timber provides fuel |
-| Barn | Supplies | Water helps protect the barn from fire |
-| Birch | Kindling | Stone provides a bench |
+Ask “How do I start a fire?” for advice about the hearth. If you ask
+“Can you start a fire?” before anyone has taught those words, the spirit
+also suggests a next step. Once it knows the spell, you see a preview instead.
+Read the steps, including any logs, then choose **Cast** or **Cancel**.
+
+This works for other learned spells too. “Could you moonlichen?” shows the
+meaning. “Moonlichen” and “please moonlichen” cast it. The four basic fire
+actions still work as polite requests, so “Can you put out the fire?” douses it.
+
+Kindling alone gives you five minutes of firelight for the spirit’s magic.
+Then it goes out safely. It can never spread.
+
+Add a log to keep the fire going. Once the kindling catches, the fire blazes
+until 30 minutes after the last log, burns steadily until 45 minutes, then
+fades to embers. An hour after the last log, the fire spreads and burns
+the whole forest down without warning. Each new log restarts that hour.
+
+To leave a log fire safely, say “put out the fire”. Fireflies rise from the ashes.
+
+The forest’s record is how long it stood, and how many campsites it held.
 
 ## Follow an expression
 
-Look up a clearing by name to see a remembered phrase and what changed
+Look up a campsite by name to see a remembered phrase and what changed
 when someone used it there. Preview it at home to investigate its meaning
 before speaking it or weaving it into another phrase.
 
@@ -59,105 +82,85 @@ Try “trace trailmark” with a word someone has taught. You can also ask
 “What does trailmark do?”, “Where was trailmark invented?”, “What other
 expressions does trailmark use?”, “Where has trailmark been used successfully?”
 or “How has the meaning of trailmark changed?” A successful use can reveal
-a clearing name. The first recorded lesson is the evidence for origin.
-
-## Leave a sign
-
-Open **Living Chronicle → This clearing → Tend this clearing** and choose **Write a sign** or
-**Point to a clearing**. Finish the sentence and send it. You can also type
-the whole request to the spirit.
-
-- “Leave a sign saying Mosswood needs firewood.” writes a public message
-  of up to 28 characters. The whole inscription fits on the board.
-- “Leave a sign pointing to Willowbrook” points to an existing clearing.
-  Tap the arrow on the sign to look first, then **Enter** to visit.
-  A missing name leaves the sign alone.
-- “Take down the sign” removes the board and its inscription.
-
-Each clearing has one public sign. Any visitor can replace it. The Chronicle
-records that the sign changed without quoting the message. Earlier messages
-can remain in saved records. The spirit never runs a sign as instructions.
+a campsite name. The first recorded lesson is the evidence for origin.
 
 If the spirit loses the thread of a long request, try one thing at a time.
-You can simply carry on. Nothing in that request has changed the clearing.
+You can simply carry on. Nothing in that request has changed the campsite.
 
 ## Give a look or a ritual a name
 
 After a single change, try “Let’s call that hello”. Even a greeting can
 become a spell. Ask “What does hello mean?” to listen without casting it.
 
-Try “wear silver” and “bring in the mist”. When you like what you see,
+By firelight the spirit takes any colour you name: “turn yellow”, “turn rust”,
+“turn midnight”. Try “turn silver”. When you like what you see,
 speak a new word of your own, perhaps “moonlichen”. For a longer name,
 try “Let’s call it silver dusk”. The spirit guesses from what you just did
 and checks with you. If it guessed wrong, tell it the steps you meant.
 
 Say “yes” to remember those steps without repeating them. Say “no, thanks”
-to let the idea go. To change the meaning, try “just the mist” or give a
-new definition. If someone changes the clearing while you’re naming a spell,
+to let the idea go. To change the meaning, try “just the silver” or give a
+new definition. If someone changes the campsite while you’re naming a spell,
 the spirit asks again about your original steps.
 
 Sometimes the spirit recognizes a familiar routine. You can give it a name
 or simply carry on.
 
-The memory belongs to the clearing. Another visitor may have helped.
+The memory belongs to the campsite. Another visitor may have helped.
 Once the spirit learns a name here, it starts remembering afresh.
 Open **Living Chronicle → Spells** to review recent steps. Give them a name by speaking to the spirit.
 
-You can also start with a definition such as “Moonlichen means wear silver, then bring in the mist”,
-or say the steps and name them at once: “Wear silver, then bring in the mist. Let’s call that moonlichen.”
+You can also start with a definition such as “Moonlichen means add kindling, then spark, then turn silver”,
+or say the steps and name them at once: “Add kindling, then spark, then turn silver. Let’s call that moonlichen.”
 Once the spirit checks the meaning, it asks to remember it for the whole forest and try it here.
-**Yes** does both. Say “just remember it” to skip the trial. If trying would end the forest,
-the spirit offers to remember it without trying; only “yes, try it” would try it anyway.
+**Yes** does both. Say “just remember it” to skip the trial.
 If the trial is blocked, the spirit still remembers the spell. Your earlier change stays in place.
 
-A visitor can find it in this clearing’s **Spells**, hear its meaning and choose **Cast**.
-Someone who learns the words from a sign or another player can speak them anywhere.
-If typing a spell would cost the forest, the spirit pauses and tells you what
-would catch fire. Choose **Cast** again to go ahead. **Cancel**, **Edit** or
-**Escape** brings your words back without casting.
+A visitor can find it in this campsite’s **Spells**, hear its meaning and choose **Cast**.
+Someone who learns the words from another player can speak them anywhere.
 
-Want to add a lantern? There are two ways to teach the same look.
+Want to build on someone’s spell? There are two ways to teach the same thing.
 
-- **Follow the original.** Say “Silver dusk means moonlichen, then hang a lantern”. Later corrections to “moonlichen” will also change what “silver dusk” does.
-- **Keep your version.** Say “Silver dusk means wear silver, then bring in the mist, then hang a lantern”. Changes to “moonlichen” leave this definition alone.
+- **Follow the original.** Say “Silver dusk means moonlichen, then add log”. Later corrections to “moonlichen” will also change what “silver dusk” does.
+- **Keep your version.** Say “Silver dusk means add kindling, then spark, then turn silver, then add log”. Changes to “moonlichen” leave this definition alone.
 
 Both choices keep the original available. The new phrase is shared too.
-The same pattern works with useful routines such as “gather wood, then add a log”.
+The same pattern works with useful routines such as “add kindling, then spark, then add log”.
 
 ## Listen to the lichen spirit
 
-Tap the floating lichen spirit to hear what it sees. Listening spends nothing.
-Ask “Is there a bench here?” or “What do you see?” The answer follows the clearing.
-Ask “What can we do?” or open **Ideas** in the clearing. Tap steps in order
+The lichen spirit keeps to a tree until a fire is lit, then comes out beside it.
+Tap it to hear what it sees. Listening spends nothing.
+Ask “Is there a fire here?” or “What do you see?” The answer follows the campsite.
+Ask “What can we do?” or open **Ideas** in the campsite. Tap steps in order
 to add them to your draft. Nothing happens until you send it.
-**Ideas** also helps when the spirit asks you to teach a spell. Try “light a fire”
-for a fire pit, or include a spell you know by typing its name.
+**Ideas** also helps when the spirit asks you to teach a spell. Choose “add kindling”
+and “spark” for “light a fire”, or include a spell you know by typing its name.
 
 Each recorded expression grows a little flower in **Spells**. A woven phrase
 inherits its first recorded ancestor’s stem and leaves, with a new bloom and a side bud.
-Look for the same flower when you teach a spell, preview it or change the clearing with it.
+Look for the same flower when you teach a spell, preview it or change the campsite with it.
 
 Turn on **Forest sounds** with the speaker button. Your browser can remember
 the setting. After a reload, sound waits for your first tap, click or keypress.
 Tap the speaker again for silence.
 
-Listen for two notes as you preview a spell. If the spirit hesitates over a
-spell that would cost the forest, the preview stays quiet. A new lesson ends
-on a soft, short note. When a cast changes the clearing, that note rings longer.
-When a new spell is remembered and tried, the melody plays once if the clearing
+Listen for two notes as you preview a spell. A new lesson ends on a soft, short
+note. When a cast changes the campsite, that note rings longer.
+When a new spell is remembered and tried, the melody plays once if the campsite
 changes. An unchanged or refused trial stays silent.
 Woven spells carry the opening notes of their family wherever they travel.
 
-Try “wear green” to restore the lichen or “clear the mist” to change just the sky.
+Try “turn green” to restore the lichen.
 
 ## Living Chronicle by Mother Nature
 
-Open the illustrated book in the clearing. **This clearing** shows up to 30 recent changes.
-When a spell comes from another clearing or an earlier forest, look in the margin
+Open the illustrated book in the campsite. **This campsite** shows up to 30 recent changes.
+When a spell comes from another campsite or an earlier forest, look in the margin
 for where that version was taught. The note stays with the cast even if the lesson changes.
 
-**Spells** shows lessons taught here and direct casts that changed this clearing.
-Beneath a spell, look for the last change it made, even in another clearing.
+**Spells** shows lessons taught here and direct casts that changed this campsite.
+Beneath a spell, look for the last change it made, even in another campsite.
 Choose **Follow these words** to trace the spell from its first recorded lesson.
 Tap a passage to see the words spoken there and what they meant at the time.
 If another spell carried these words, the story describes the whole cast.
@@ -171,7 +174,7 @@ Try “Do you remember moonlichen?” and follow up with “What happened last t
 The first question invites up to two memories of the spell, sometimes from different forests.
 The second asks for its most recent use on its own. The spirit can tell you how many
 steps made a difference or where it had to stop.
-A stopped spell leaves the clearing as it was. Ask
+A stopped spell leaves the campsite as it was. Ask
 “What other spells use it?” to follow the words into newer rituals. After a
 cast, “Why did you do that?” asks about the meaning the spirit acted on then.
 

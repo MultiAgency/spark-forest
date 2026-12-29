@@ -1,4 +1,4 @@
-"""Compare a running game with this build without entering or changing a clearing."""
+"""Compare a running game with this build without entering or changing a campsite."""
 import argparse
 import json
 import sys
@@ -45,8 +45,8 @@ def check(base, *, expected_study=None):
         expected = "open-v1 field study" if expected_study else "regular game"
         raise ValueError(f"Expected {expected}, got study={health.get('study')!r}")
     forest = object_at("/api/forest")
-    if not isinstance(forest.get("clearings"), list) or "receipt" not in forest or "mark" not in forest:
-        raise ValueError("Expected the shared-clearing API. Check the running server version.")
+    if not isinstance(forest.get("campsites"), list) or "receipt" not in forest or "mark" not in forest:
+        raise ValueError("Expected the shared-campsite API. Check the running server version.")
     print(f"Ready: {len(assets)} assets match, worker and forest available with Memory Kernel {health['memory_kernel']}.")
 
 

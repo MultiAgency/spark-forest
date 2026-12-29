@@ -38,10 +38,10 @@ class Study(unittest.TestCase):
             self.assertEqual(len(list(Path(tmp).glob("*.call"))), 21)
             self.assertNotIn("private", (Path(tmp) / "C1.jsonl").read_text())
         for i in (0, 6, 12):
-            self.assertFalse({"note", "experience", "previous_clearing", "response"} & observations[i].keys())
+            self.assertFalse({"note", "experience", "previous_campsite", "response"} & observations[i].keys())
             self.assertEqual(observations[i]["look"]["ideas"], {"1":"gather wood"})
         self.assertEqual(observations[17]["note"], "private 5")
-        self.assertEqual(len(observations[17]["previous_clearing"]), 6)
+        self.assertEqual(len(observations[17]["previous_campsite"]), 6)
         self.assertNotIn("response", observations[17])
         self.assertNotIn("private 16", json.dumps(observations[17]))
         with self.assertRaises(ValueError):

@@ -1,7 +1,7 @@
 // Disposable loopback forest only. Block external requests and inspect each delivery.
 import assert from "node:assert/strict";
 import { chromium, type Browser, type Page, type Request } from "playwright";
-import { ready, shots, speak } from "./browser.ts";
+import { acquainted, arrive, goIn, ready, shots, speak, unfamiliar } from "./browser.ts";
 
 const [url, out] = process.argv.slice(2);
 assert(/^http:\/\/127\.0\.0\.1:\d+$/.test(url!));
@@ -12,26 +12,26 @@ async function checkLight(p: Page) {
   await p.emulateMedia({reducedMotion:"no-preference"});
   for (const [width,height] of [[375,667],[1280,768]] as const) {
     await p.setViewportSize({width,height});
-    for (const [hour,kind] of [[6,"Seed"],[17,"Firefly"],[20,"Meteor"]] as const) {
-      await p.clock.setFixedTime(new Date(Date.UTC(2026,5,1,hour)));
-      const flight = await p.evaluate(() => {
-        document.getElementById("makeWish")!.click();
-        const [animation] = document.getElementById("wishLight")!.getAnimations({subtree:true});
-        animation!.pause();
-        animation!.currentTime = 400;
-        return (animation!.effect as KeyframeEffect).target!.id;
-      });
-      assert.equal(flight,"wish"+kind);
-      assert(await p.locator("#wishNote").isEditable());
-      await capture(p,kind+width);
-      await p.keyboard.press("Escape");
-      await p.waitForFunction(() => !document.getElementById("wishLight")!.getAnimations({subtree:true}).length);
-    }
+    // The campsite is always night, so a star crosses its sky at any hour, above the paper.
+    const flight = await p.evaluate(() => {
+      document.getElementById("makeWish")!.click();
+      const [animation] = document.getElementById("wishLight")!.getAnimations({subtree:true});
+      animation!.pause();
+      animation!.currentTime = 750;
+      const star = document.getElementById("wishMeteor")!.getBoundingClientRect(), paper = document.getElementById("wish")!.getBoundingClientRect();
+      return {id:(animation!.effect as KeyframeEffect).target!.id, clear:star.bottom <= paper.top};
+    });
+    assert.deepEqual(flight,{id:"wishMeteor",clear:true});
+    assert(await p.locator("#wishNote").isEditable());
+    await capture(p,"Meteor"+width);
+    await p.keyboard.press("Escape");
+    await p.waitForFunction(() => !document.getElementById("wishLight")!.getAnimations({subtree:true}).length);
   }
 }
 
 async function check(browser: Browser) {
   const p = await browser.newPage({viewport:{width:375,height:667},hasTouch:true,reducedMotion:"reduce",timezoneId:"UTC"});
+  await acquainted(p);
   p.setDefaultTimeout(10000);
   const errors: string[] = [], posts: string[] = [], external: Request[] = [], requests: [string, string | null][] = [];
   p.on("pageerror", e => errors.push(e.message));
@@ -65,7 +65,9 @@ async function check(browser: Browser) {
   assert(await p.getByRole("dialog",{name:"Wish",exact:true}).isVisible());
   assert.equal(await p.locator("#wishLight").evaluate(el=>el.getAnimations({subtree:true}).length),0);
   assert(await note.evaluate(el => document.activeElement === el));
-  assert.equal(await p.locator("#wish a").count(),0);
+  const reportMail = "mailto:multiagentic@gmail.com?subject=Spark%20Forest%20conduct%20report";
+  assert.equal(await p.locator("#wish a").count(),1);
+  assert.equal(await p.locator("#wish #report a").getAttribute("href"),reportMail);
   await note.fill("🌱".repeat(500));
   assert(await send.isEnabled());
   await note.press("End");
@@ -80,9 +82,7 @@ async function check(browser: Browser) {
   assert(await wish.evaluate(el => document.activeElement === el));
   assert.deepEqual(posts,[]);
 
-  await speak(p,"Rain Hollow","create");
-  await p.getByRole("button",{name:"Create",exact:true}).tap();
-  await ready(p,"say");
+  await arrive(p,"Rain Hollow");
   await capture(p,"mobile");
   // An echo that arrives behind a dialog must still be there on return.
   await wish.tap();
@@ -102,8 +102,8 @@ async function check(browser: Browser) {
   await p.keyboard.press("Escape");
   assert(await p.isVisible("#query"));
   assert.equal(await p.inputValue("#query"),"Rowan");
-  await p.click("#where");
-  await speak(p,"private cloud song","teach");
+  await goIn(p);
+  await unfamiliar(p,"private oak song");
   const lesson = "call a private storm";
   await speak(p,lesson,"teach");
   assert.doesNotMatch(await p.innerText("#keeper"),/wish/i);
@@ -124,7 +124,7 @@ async function check(browser: Browser) {
   await p.keyboard.press("Escape");
   assert.equal(posts.length,before);
   await p.reload();
-  await ready(p,"teach");
+  await goIn(p,"teach");
   assert.equal(await p.inputValue("#text"),lesson);
 
   await p.setViewportSize({width:1280,height:768});
@@ -180,15 +180,19 @@ async function check(browser: Browser) {
   await p.click("#folio");
   await p.waitForSelector("#paper h3");
   assert.doesNotMatch(await p.innerText("#paper"),/wish|private|find my way back/i);
+  await p.click("#shut");
+  // A conduct report is private mail to the team, never a wish: opening it posts nothing.
   const beforeReport = posts.length;
+  await wish.click();
   await p.tap("#report summary");
   const contact = p.locator("#report a");
   assert(await contact.isVisible());
-  assert.equal(await contact.getAttribute("href"),"mailto:multiagentic@gmail.com?subject=Spark%20Forest%20conduct%20report");
+  assert.equal(await contact.getAttribute("href"),reportMail);
   assert.equal(await contact.textContent(),"multiagentic@gmail.com");
+  await p.tap("#report summary");
+  assert(await contact.isHidden());
   assert.equal(posts.length,beforeReport);
-  assert(!await p.locator("#wish").isVisible());
-  await p.click("#shut");
+  await p.click("#closeWish");
   await p.setViewportSize({width:840,height:664});
   await speak(p,"call a private storm ".repeat(8).trim(),"teach");
   const star = await wish.boundingBox(), map = await p.locator("#where").boundingBox();

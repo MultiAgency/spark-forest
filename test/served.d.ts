@@ -3,6 +3,7 @@
 // matches an exact ambient name, and an ambient module cannot re-export from a
 // relative path. A pattern is still consulted, so each one matches its served
 // path and takes the type of the source it is built from.
-declare module "*/clearing.mjs" { const served: typeof import("../web/src/clearing.ts"); export = served; }
+declare module "*/campsite.mjs" { const served: typeof import("../web/src/campsite.ts"); export = served; }
+declare module "*/procedural.mjs" { const served: typeof import("../web/src/procedural.ts"); export = served; }
 declare module "*/session.mjs" { const served: typeof import("../web/src/session.ts"); export = served; }
 declare module "*/sound.mjs" { const served: typeof import("../web/src/sound.ts"); export = served; }

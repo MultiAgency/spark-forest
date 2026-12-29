@@ -1,4 +1,4 @@
-"""The files required by a playable clearing, shared by the server and startup probe."""
+"""The files required by a playable campsite, shared by the server and startup probe."""
 import re
 
 

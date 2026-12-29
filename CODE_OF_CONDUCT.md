@@ -59,7 +59,7 @@ Choose **Report to repository admins** if available, or report abuse to
 GitHub Support. See [GitHub’s reporting instructions](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam).
 
 Include what happened, where and roughly when. A link to a contribution,
-a clearing name or a Chronicle entry can help locate the incident. Share
+a campsite name or a Chronicle entry can help locate the incident. Share
 only the information needed to review it.
 
 Community Moderators take reports of violations seriously and will make every effort to respond in a timely manner. They will investigate all reports of code of conduct violations, reviewing messages, logs, and recordings, or interviewing witnesses and other participants. Community Moderators will keep investigation and enforcement actions as transparent as possible while prioritizing safety and confidentiality. In order to honor these values, enforcement actions are carried out in private with the involved parties, but communicating to the whole community may be part of a mutually agreed upon resolution.
@@ -100,7 +100,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 Spark Forest community spaces include the project repository, public forest and research discussions. This code covers players, contributors, researchers, maintainers and people operating autonomous agents. If you run an agent, you are responsible for its behavior and for stopping it if it harms others.
 
-These expectations extend to clearing names, signs, spells, Chronicle entries and shared research data. Accidental losses are part of play. Using the game to target another person is a conduct issue.
+These expectations extend to campsite names, signs, spells, Chronicle entries and shared research data. Accidental losses are part of play. Using the game to target another person is a conduct issue.
 
 
 ## Attribution

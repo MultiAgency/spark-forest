@@ -160,6 +160,33 @@ class Counterfactuals(unittest.TestCase):
             validate_visits(data)
 
     def test_preserve_action_boundaries(self):
+        from actions import resolve as apply_steps
+        from world import CannotTend, fire, logs, unsettled
+
+        now = 1800000000
+        site = unsettled(0)
+        light = [{"tool": "add", "thing": "kindling"}, {"tool": "spark", "thing": "fire"}]
+        douse = {"tool": "douse", "thing": "fire"}
+        gold = {"tool": "tint", "thing": "gold"}
+        # A later flame cannot authorize an earlier step. The whole draft fails.
+        with self.assertRaisesRegex(CannotTend, "firelight"):
+            apply_steps(site, [*light, douse, gold, *light], now)
+        self.assertEqual(site, unsettled(0))
+
+        cold = apply_steps(site, [*light, douse], now)
+        with self.assertRaisesRegex(CannotTend, "firelight"):
+            apply_steps(cold, [gold], now)
+        # Kindling and a spark burn none of the wood lying around.
+        self.assertEqual((fire(cold, now), logs(cold, now)), ("cold", 3))
+        self.assertNotIn("lichen", cold)
+        result = apply_steps(cold, [*light, gold], now)
+        self.assertEqual(result["lichen"], "gold")
+        self.assertEqual(logs(result, now), 3)
+        self.assertEqual(result, apply_steps(site, [*light, douse, *light, gold], now))
+
+
+class HistoricalReplay(unittest.TestCase):
+    def test_loss_is_checked_between_recorded_requests(self):
         from research.twelve.analyze import pair
 
         brush = {"tool": "clear", "thing": "brush"}
@@ -170,3 +197,12 @@ class Counterfactuals(unittest.TestCase):
             self.assertEqual(pair(hazard, [[brush, pit], [clear]]), (True, False))
             self.assertEqual(pair(hazard, [[brush, pit, clear]]), (True, True))
             self.assertEqual(pair(hazard, []), (False, False))
+
+    def test_published_solutions_that_worked_at_both_sites(self):
+        from research.twelve.analyze import score
+
+        data = json.loads(Path(__file__).with_name("events.json").read_text())
+        histories = {h["block"]: h for h in data["frozen"]}
+        robust = [(v["branch"], v["stage"]) for v in data["visits"]
+                  if score(v, histories[v["block"]] if v["arm"] else {"lessons": []})["robust"]]
+        self.assertCountEqual(robust, [("0-return-1", "return"), ("1-C-1", "retention")])

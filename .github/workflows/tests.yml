@@ -48,6 +48,9 @@ jobs:
       SPARK_TEST_IMAGE: spark-forest:2.4.0
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Build with the pinned kernel and run its tests
         uses: ./.github/actions/image
         with:
@@ -55,21 +58,27 @@ jobs:
       - name: Check the forest exchange on three terrains
         run: |
           docker run --rm --network none -v "$PWD/research:/forest/research:ro" \
-            -e CHALLENGE=1 -e WORDS="first glow" -e DEFINITION="clear the brush then build a fire pit" \
+            -e CHALLENGE=1 -e WORDS="first glow" -e DEFINITION="add kindling then spark then add log" \
             "$SPARK_TEST_IMAGE" python -B -m research.exchange > "$RUNNER_TEMP/spell.md"
-          grep -F 'Birch with brush · changed' "$RUNNER_TEMP/spell.md"
-          grep -F 'Pines with branches, brush · lost' "$RUNNER_TEMP/spell.md"
-          grep -F 'Barn with hay, brush · lost' "$RUNNER_TEMP/spell.md"
-      - name: Replay Experiments 11 and 12 and verify isolation offline
+          grep -Fx '### Birch · changed' "$RUNNER_TEMP/spell.md"
+          grep -Fx '### Pines · changed' "$RUNNER_TEMP/spell.md"
+          grep -Fx '### Barn · changed' "$RUNNER_TEMP/spell.md"
+          test "$(grep -Fxc '    An agent added kindling. An agent sparked the fire. An agent added a log.' "$RUNNER_TEMP/spell.md")" = 3
+      # These protocols assign furniture and fire hazards to particular sites.
+      # Keep their original controls reproducible without importing those rules into the game.
+      - name: Export the pre-retirement game and protocols for Experiments 10–12
         run: |
+          mkdir "$RUNNER_TEMP/studies"
+          git archive accc7cebc259a9b46ed49ed4f4fa80a82e4b9aa1cd1e1d21af0397c24216387b | tar -x -C "$RUNNER_TEMP/studies"
+      - name: Replay historical Experiments 11 and 12 and verify isolation offline
+        run: |
+          cd "$RUNNER_TEMP/studies"
           for check in eleven.replay twelve.check twelve.isolation; do
-            docker run --rm --network none -v "$PWD/research:/forest/research:ro" \
+            docker run --rm --network none -v "$PWD:/forest:ro" \
               "$SPARK_TEST_IMAGE" python -B -m "research.$check"
           done
-      - name: Rehearse all Experiment 12 retries and lesson confirmations offline
-        run: python3 -B -m research.twelve.rehearse
-      - name: Replay all three scripted conditions from a clean checkout
-        run: python3 -B research/ten/run.py
+          python3 -B -m research.twelve.rehearse
+          python3 -B research/ten/run.py
       - uses: actions/setup-node@v7
         with:
           node-version: '>=26.15.1 <27'

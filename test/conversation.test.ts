@@ -4,7 +4,7 @@ import { APPROVAL, Conversation } from "../web/src/conversation.ts";
 import type { Action, Heard, Lesson, Request, Source } from "../web/src/conversation.ts";
 import { Mark, TurnId } from "../web/src/contract.ts";
 import type { Forest, Turn } from "../web/src/contract.ts";
-import { arrive, discover, loadLesson as storedLesson, saveLesson, seen } from "../web/src/session.ts";
+import { arrive, discover, loadLesson as storedLesson, noteOwnTurn, ownTurn, saveLesson, seen } from "../web/src/session.ts";
 
 const cue = {cue:"observe"};
 const reading = {words:"wake the coals", reading:"before", origin:"Silver Fold"};
@@ -56,7 +56,7 @@ function tabStorage(t: TestContext) {
   return items;
 }
 
-test("entry waits for its clearing, and reset invalidates earlier replies", () => {
+test("entry waits for its campsite, and reset invalidates earlier replies", () => {
   const c = new Conversation();
   c.type("Ash");
   reply(c, "enter", {mark:"local"}, "Ash");
@@ -67,6 +67,26 @@ test("entry waits for its clearing, and reset invalidates earlier replies", () =
   c.reset(true);
   assert.equal(c.receive(pending, heard(review)), false);
   assert.deepEqual(c.prompt, {mode:"enter", value:""});
+});
+
+test("map travel waits for both visible and suspended drafts", () => {
+  const c = settled();
+  const draft = "before the last light ";
+  c.type(draft);
+  assert.equal(c.canEnter, false);
+  assert.equal(c.begin("enter", "Birch", "map"), null);
+  assert.deepEqual(c.prompt, {mode:"say", value:draft});
+
+  reply(c, "preview", reading, reading.words, "book");
+  c.type("");
+  assert.equal(c.canEnter, false);
+  assert.equal(c.begin("enter", "Birch", "map"), null);
+  c.dismiss();
+  assert.deepEqual(c.prompt, {mode:"say", value:draft});
+  c.type("");
+  assert.ok(c.canEnter);
+  assert.ok(c.begin("enter", "Birch", "map"));
+  assert.equal(c.canEnter, false);
 });
 
 test("late ideas cannot replace typing, even after erasing the text", () => {
@@ -109,45 +129,11 @@ test("a change in the hearth invalidates a preview that would spend wood", () =>
   assert.deepEqual(extra(c.begin("say", reading.words)).hearth, hearth);
 });
 
-test("forest loss belongs only to the active reading and never travels with a cast", () => {
-  const c = settled();
-  const risk = {...reading, forest_loss:true, hearth:[1,"embers",2,3,0]};
-  function preview() {
-    reply(c, "preview", risk, reading.words, "book");
-    assert.equal(read(c.prompt, "forest_loss"), true);
-  }
-  c.type("unfinished");
-  preview();
-  c.dismiss();
-  assert.deepEqual(c.prompt, {mode:"say", value:"unfinished"});
-  preview();
-  c.type("a different spell");
-  assert.equal(read(c.prompt, "forest_loss"), undefined);
-  preview();
-  assert.ok(c.hearthChanged());
-  assert.equal(read(c.prompt, "forest_loss"), undefined);
-  preview();
-  reply(c, "preview", {...reading, forest_loss:false}, reading.words, "book");
-  assert.equal(read(c.prompt, "forest_loss"), false);
-  preview();
-  const cast = c.begin("say", reading.words);
-  assert.equal(read(c.prompt, "forest_loss"), false);
-  assert.deepEqual(extra(cast), {source:"book", reading:reading.reading, hearth:risk.hearth});
-  assert.equal(c.begin("say", reading.words), null);
-  c.receive(cast, heard({failed:true}));
-  assert.deepEqual(c.prompt, {mode:"say", value:"a different spell", resume:["unfinished"]});
-  reply(c, "say", {...risk, reading:"revised"}, reading.words);
-  assert.equal(read(c.prompt, "forest_loss"), true);
-  reply(c, "say", {issue:10}, reading.words);
-  assert.equal(read(c.prompt, "forest_loss"), undefined);
-  assert.equal(c.castingPreview, undefined);
-});
-
 test("a lost replacement preview drops the old reading and restores the player's draft", () => {
   const c = settled();
   for (const draft of ["", "gather wood, then "]) {
     c.type(draft);
-    reply(c, "preview", {...reading, forest_loss:true}, reading.words, "book");
+    reply(c, "preview", reading, reading.words, "book");
     reply(c, "preview", {failed:true}, "evening mist", "book");
     assert.deepEqual(c.prompt, {mode:"say", value:draft});
     assert.deepEqual(c.submit(), draft ? {action:"say", text:draft.trim()} : null);
@@ -160,7 +146,7 @@ test("a failed lesson edit stays editable and erasing it cannot approve the old 
   tabStorage(t);
   const c = settled("pine");
   const question = {mark:"pine"};
-  reply(c, "say", {...review, question, forest_loss:true, definition:"build a fire pit"});
+  reply(c, "say", {...review, question, definition:"build a fire pit"});
   c.type("wear copper");
   reply(c, "teach", {failed:true}, c.prompt.value);
   assert.equal(c.prompt.mode, "teach");
@@ -176,28 +162,16 @@ test("a failed lesson edit stays editable and erasing it cannot approve the old 
   assert.equal(extra(c.begin("confirm")).proposal, "p2");
 });
 
-test("trial risk belongs to the review, never to a draft or approval", t => {
+test("a typed answer to a review says whether to try the lesson here", t => {
   tabStorage(t);
   const c = settled("pine");
-  const risky = {...review, forest_loss:true, question:{mark:"pine"}, definition:"build a fire pit"};
-  reply(c, "say", risky);
-  assert.equal(read(c.prompt, "forest_loss"), true);
-  assert.equal(read(loadLesson("pine"), "forest_loss"), undefined);
-  c.edit();
-  assert.equal(read(c.prompt, "forest_loss"), undefined);
-  reply(c, "teach", risky);
-  c.dismiss();
-  assert.ok(c.idle);
-  assert.equal(read(c.prompt, "forest_loss"), undefined);
-  // Where trying would end the forest, yes only remembers. Trying must be asked for.
-  for (const [words, tryNow] of [["", false], [APPROVAL.yes, false], ["Yes, try it", true], ["Yes, cast it", true],
+  const lesson = {...review, question:{mark:"pine"}, definition:"build a fire pit"};
+  for (const [words, tryNow] of [["", true], [APPROVAL.yes, true], ["Yes, try it", true], ["Yes, cast it", true],
                                  ["Try it here.", true], ["Just remember it", false], ["Not here.", false]] as const) {
-    reply(c, "say", risky);
+    reply(c, "say", lesson);
     c.type(words);
     const approval = c.begin("confirm");
     assert.equal(extra(approval).try_now, tryNow);
-    assert.ok(!("forest_loss" in extra(approval)));
-    assert.equal(read(c.prompt, "forest_loss"), false);
     c.receive(approval, heard({learned:true}));
     assert.ok(c.idle);
   }
@@ -564,7 +538,7 @@ test("a new trial retires the older Undo even when nothing changes", () => {
     c.complete(told(first));
     assert(c.canUndo(told(first)));
     reply(c, "say", review);
-    const trial = c.begin("confirm", "", "button", {reply:"try"});
+    const trial = c.begin("confirm", "", "button");
     assert.equal(extra(trial).try_now, true);
     c.receive(trial, heard({learned:true, issue:2, undo:"second"}));
     const last = {id:2, status, line:"No change.", undoable:1};
@@ -613,14 +587,14 @@ test("the visual lesson lives only in a review, never in the draft or approval",
   const c = new Conversation(draft => drafts.push(draft));
   c.reset();
   reply(c, "say", {ask:true, question:"q1"}, "moonlichen");
-  const shown = {...review, definition:"wear silver", demonstration:{lichen:"silver"}};
+  const shown = {...review, definition:"turn silver", demonstration:{lichen:"silver"}};
   reply(c, "teach", shown, shown.definition);
   assert.equal(read(read(c.prompt, "demonstration"), "lichen"), "silver");
-  // A review the clearing cannot picture whole is not previewed at all.
-  reply(c, "teach", {...shown, demonstration:{lichen:"silver", things:["lantern","sign"]}}, shown.definition);
-  assert.equal(read(c.prompt, "demonstration"), undefined);
-  reply(c, "teach", {...shown, demonstration:{things:["lantern"]}}, shown.definition);
-  assert.deepEqual(read(c.prompt, "demonstration"), {things:["lantern"]});
+  // A fire is never imagined, so a review that would make one is not previewed at all.
+  for (const demonstration of [{lichen:"silver", things:["fire pit"]}, {things:["fire pit"]}]) {
+    reply(c, "teach", {...shown, demonstration}, shown.definition);
+    assert.equal(read(c.prompt, "demonstration"), undefined);
+  }
   reply(c, "teach", shown, shown.definition);
   assert(!JSON.stringify(drafts).includes("demonstration"));
   const extra = reply(c, "confirm", {...review, proposal:"new"});
@@ -633,7 +607,7 @@ test("the visual lesson lives only in a review, never in the draft or approval",
 });
 
 test("only a pending trial carries its private drawing across polls", () => {
-  const demonstration = {lichen:"silver",mist:false,aurora:true};
+  const demonstration = {lichen:"silver"};
   function confirm(response: Loose, words="Yes, try it") {
     const c = settled();
     reply(c,"say",{...review,question:{mark:"pine",words:"veil"},demonstration});
@@ -758,11 +732,10 @@ test("one-click sharing binds only the current review and never survives a reloa
   assert.equal(c.begin("confirm"), null);
 });
 
-test("yes does what the spirit asked: try a safe lesson, never repeat a memory", () => {
-  for (const [question,forest_loss,tryNow] of [[{}, false, true], [{}, true, false], [{memory:6}, false, false],
-                                               [{color_pattern:true}, false, true]] as const) {
+test("yes does what the spirit asked: try a lesson, never repeat a memory", () => {
+  for (const [question,tryNow] of [[{}, true], [{memory:6}, false], [{color_pattern:true}, true]] as const) {
     const c = settled();
-    reply(c, "say", {...review,question,forest_loss});
+    reply(c, "say", {...review,question});
     assert.equal(extra(c.begin("confirm")).try_now, tryNow);
   }
 });
@@ -802,6 +775,23 @@ test("a homecoming needs a previous visit, even without a single echo", t => {
   assert.equal(arrive(markOf("new-moss")), false);
   assert.equal(arrive(markOf("moss")), true);
   assert.equal(seen, 6);
+});
+
+test("a browser recognises the turns it asked for, and only those", t => {
+  tabStorage(t);
+  window.localStorage = window.sessionStorage;
+  assert.equal(ownTurn(7, "moss"), false);
+  noteOwnTurn(TurnId.make(7), "moss");
+  noteOwnTurn(TurnId.make(7), "moss");
+  assert.equal(ownTurn(7, "moss"), true);
+  assert.equal(ownTurn(8, "moss"), false);
+  // Turn numbers start again in a new forest, at campsites with new marks.
+  assert.equal(ownTurn(7, "new-moss"), false);
+  for (let id = 100; id < 400; id++) noteOwnTurn(TurnId.make(id), "moss");
+  assert.equal(ownTurn(7, "moss"), false);
+  assert.equal(ownTurn(399, "moss"), true);
+  window.localStorage.setItem("spark-turns", "{\"not\":\"a list\"}");
+  assert.equal(ownTurn(399, "moss"), false);
 });
 
 test("restoring or polling a return keeps the previous turn until the visitor acts", async t => {
@@ -905,4 +895,53 @@ test("an older read-only draft can be named and edited without the old approval"
   assert.equal(c.begin("confirm"), null);
   c.dismiss();
   assert.equal(c.prompt.value, "hello");
+});
+
+test("the spirit guesses at new words, and each guess it is refused is not offered again", () => {
+  const c = settled();
+  const question = {words:"turn yellow", mark:"m1"};
+  reply(c, "say", {ask:true, question}, "turn yellow");
+  assert.deepEqual(reply(c, "guess", {...review, question, guess:true, definition:"wear gold", demonstration:{lichen:"gold"}}).tried, []);
+  assert.equal(c.prompt.mode, "confirm");
+  assert.deepEqual(read(c.prompt, "guessed"), ["wear gold"]);
+  assert.equal(read(read(c.prompt, "demonstration"), "lichen"), "gold");
+  assert.deepEqual(reply(c, "guess", {...review, question, guess:true, definition:"clear the brush"}).tried, ["wear gold"]);
+  assert.deepEqual(read(c.prompt, "guessed"), ["wear gold", "clear the brush"]);
+  // Yes approves the guess on screen, exactly as it would the player's own meaning.
+  assert.equal(extra(c.begin("confirm")).definition, "clear the brush");
+});
+
+test("words the spirit already knows set its guess aside and are done", () => {
+  const c = settled();
+  const question = {words:"moonfrost", mark:"m1"};
+  reply(c, "say", {ask:true, question}, "moonfrost");
+  reply(c, "guess", {...review, question, guess:true, definition:"turn silver"});
+  for (const [text, known] of [["put out the fire", ["put out the fire"]], ["sunwake", []], ["Turn yellow.", []]] as const) {
+    c.type(text);
+    assert.deepEqual(c.submit(["sunwake"], known), {action:"say", text});
+  }
+  // Anything else still corrects the guess.
+  c.type("turn silver, then turn gold");
+  assert.deepEqual(c.submit(["sunwake"], ["put out the fire"]), {action:"teach", text:"turn silver, then turn gold"});
+  c.dismiss();
+  assert.equal(c.prompt.mode, "say");
+});
+
+test("a meaning in the player's own words ends the guessing, and a spirit out of guesses asks", () => {
+  const c = settled();
+  const question = {words:"zorp", mark:"m1"};
+  reply(c, "say", {ask:true, question}, "zorp");
+  reply(c, "guess", {...review, question, guess:true, definition:"clear the brush"});
+  c.type("hang a lantern");
+  assert.deepEqual(c.submit(), {action:"teach", text:"hang a lantern"});
+  reply(c, "teach", {...review, question, definition:"hang a lantern"}, "hang a lantern");
+  assert.equal(read(c.prompt, "guessed"), undefined);
+  assert.equal(c.begin(act("guess")), null);
+
+  const d = settled();
+  reply(d, "say", {ask:true, question}, "zorp");
+  reply(d, "guess", {...review, question, guess:true, definition:"clear the brush"});
+  reply(d, "guess", {ask:true, question});
+  assert.equal(d.prompt.mode, "teach");
+  assert.equal(d.prompt.value, "");
 });

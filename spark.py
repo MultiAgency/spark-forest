@@ -5,7 +5,6 @@ Corrections travel through dependent expressions and reset their standing.
 """
 import asyncio, json, tempfile, threading
 from contextlib import ExitStack
-from copy import copy
 from dataclasses import replace
 from pathlib import Path
 
@@ -19,32 +18,40 @@ from memory_kernel.runtime.store import ConstructionStore, load_store
 from memory_kernel.runtime.teach import FORM, TEACHER, TeachRequest, confirm, expand, resolver, teach
 from memory_kernel.serve.runtime import EmptyReader
 
+from world import FUEL
+
 FOREST = "spark"
 CATALOGUE = {"schema_version": "kernel-catalogue/v1", "tools": [
     {"name": "tint", "description": "Change the lichen spirit's color.",
      "input_schema": {"type": "object", "properties": {"thing": {"type": "string", "description": "a color"},
-                                                       "place": {"type": "string", "description": "which clearing"}},
+                                                       "place": {"type": "string", "description": "which campsite"}},
                       "required": ["thing", "place"]},
      "x-args": {"thing": {"role": "theme"}, "place": {"role": "location"}}, "x-side-effect": True,
-     "x-consent": "speaker_turn", "x-forms": ["wear {thing} at {place}"]},
-    {"name": "build", "description": "Build a thing in a clearing.",
-     "input_schema": {"type": "object", "properties": {"thing": {"type": "string", "description": "what to build"},
-                                                       "place": {"type": "string", "description": "which clearing"}},
-                      "required": ["thing", "place"]},
-     "x-args": {"thing": {"role": "theme"}, "place": {"role": "location"}}, "x-side-effect": True,
-     "x-consent": "speaker_turn", "x-forms": ["build {thing} at {place}", "build {thing} in {place}", "put {thing} at {place}"]},
-    {"name": "feed", "description": "Add a log to the fire in a clearing.",
-     "input_schema": {"type": "object", "properties": {"thing": {"type": "string", "description": "a log"},
-                                                       "place": {"type": "string", "description": "which clearing"}},
+     "x-consent": "speaker_turn", "x-forms": ["turn {thing} at {place}", "wear {thing} at {place}"]},
+    {"name": "add", "description": "Add kindling or a log to the fire in a campsite.",
+     "input_schema": {"type": "object", "properties": {"thing": {"type": "string", "description": "kindling or a log"},
+                                                       "place": {"type": "string", "description": "which campsite"}},
                       "required": ["thing", "place"]},
      "x-args": {"thing": {"role": "theme"}, "place": {"role": "location"}}, "x-side-effect": True,
      "x-consent": "speaker_turn", "x-forms": ["add {thing} at {place}"]},
-    {"name": "clear", "description": "Clear a thing away from a clearing.",
-     "input_schema": {"type": "object", "properties": {"thing": {"type": "string", "description": "what to clear"},
-                                                       "place": {"type": "string", "description": "which clearing"}},
+    {"name": "spark", "description": "Strike a spark into the kindling in a campsite.",
+     "input_schema": {"type": "object", "properties": {"place": {"type": "string", "description": "which campsite"}},
+                      "required": ["place"]},
+     "x-args": {"place": {"role": "location"}}, "x-side-effect": True,
+     "x-consent": "speaker_turn", "x-forms": ["spark at {place}"]},
+    {"name": "douse", "description": "Put out the fire in a campsite, keeping the pit and the wood.",
+     "input_schema": {"type": "object", "properties": {"thing": {"type": "string", "description": "a fire"},
+                                                       "place": {"type": "string", "description": "which campsite"}},
                       "required": ["thing", "place"]},
      "x-args": {"thing": {"role": "theme"}, "place": {"role": "location"}}, "x-side-effect": True,
-     "x-consent": "speaker_turn", "x-forms": ["clear {thing} from {place}", "clear {thing} at {place}", "remove {thing} from {place}", "remove {thing} at {place}"]}]}
+     "x-consent": "speaker_turn", "x-forms": ["put out {thing} at {place}"]}]}
+# A spark strikes the fire. It names nothing else.
+SPARKED = "fire"
+# Older forests had steps no tool takes now: "make fire" built a fire pit and lit it from a log, "add a log"
+# fed it, visitors built tents, signs and log piles, and anyone could call or clear the aurora by firelight. Spells that take such a step, or call a spell
+# that does, are forgotten when a save is opened.
+TOOLS = {tool["name"] for tool in CATALOGUE["tools"]}
+STRUCTURE = {"procedure", "seq", "invoke", "const"}
 
 
 LOCK = threading.RLock()  # the lock: one use of the engine at a time
@@ -72,6 +79,22 @@ class LocalGrammar:
         return {}
 
 
+def unworkable(rows):
+    """The forms of taught spells that take a step no tool takes now, directly or through another spell."""
+    def calls_old(row):
+        consts = {atom[1]: atom[2] for atom in row["meaning"] if atom[0] == "const"}
+        steps = [(atom[0], consts.get(atom[2])) for atom in row["meaning"] if atom[0] not in STRUCTURE]
+        return any(tool not in TOOLS or (tool == "add" and thing not in FUEL and thing != "logs") for tool, thing in steps)
+    taught = [row for row in rows if row["kind"] == "taught" and row["status"] == "live"]
+    if not any(map(calls_old, taught)): return set()
+    store = ConstructionStore(LocalGrammar(taught))
+    old = {row["id"] for row in taught if calls_old(row)}
+    for row in store.live():
+        _, uses, _ = expand(row.meaning, resolver(store, FOREST, row.provenance[TEACHER]), root=row.id)
+        if old & set(uses): old.add(row.id)
+    return {row["provenance"][FORM] for row in taught if row["id"] in old}
+
+
 class Spark:
     def __init__(self, grammar: Path, persist):
         self.persist = persist
@@ -94,7 +117,9 @@ class Spark:
         # Each save owns one shared grammar. Its forest ID is metadata, not
         # part of the player's words or the links between learned phrases.
         rows = json.loads(grammar.read_text()) if grammar.exists() else []
-        migrated = False
+        self.forgotten = unworkable(rows)
+        rows = [row for row in rows if row["provenance"].get(FORM) not in self.forgotten]
+        migrated = bool(self.forgotten)
         for row in rows:
             if row["kind"] == "taught" and row["provenance"].get("chat_id") != FOREST:
                 row["provenance"]["chat_id"] = FOREST
@@ -112,7 +137,7 @@ class Spark:
 
     def read(self, text, player, apply):
         """Read a turn and walk its program, each step through ``apply(step) -> bool`` (the architect's dry run).
-        Only a fully answered plan may become a build. Keep refused steps to identify other clearings."""
+        Only a fully answered plan may become a build. Keep refused steps to identify other campsites."""
         async def walk():
             plan = await self.rt.plan(Turn(text=text, speaker=player, addressee=None, participants=(player,),
                                            chat_id=FOREST, message_id=None), window=0)
@@ -121,7 +146,7 @@ class Spark:
             while plan.status == "needs_tools":
                 rows = []
                 for step in plan.tool_steps:
-                    ok = apply(step); steps.append({"tool": step["tool"], **step["args"]})
+                    ok = apply(step); steps.append({"tool": step["tool"], **({"thing": SPARKED} if step["tool"] == "spark" else {}), **step["args"]})
                     rows.append({"step_id": step["step_id"], "tool": step["tool"], "args": step["args"],
                                  "verdict": "committed" if ok else "precondition_failed", "value": None, "detail": None if ok else "not possible"})
                 plan = await self.rt.resume(plan.plan_id, rows)
@@ -178,20 +203,6 @@ class Spark:
                 self.store.update(removes=[s.id for s in draft.specs], replacing_taught=True)
                 load_store(self.store, self.engine)
         return list(draft.problems)
-
-    def read_proposed(self, form, body, player, read):
-        """Read in a private store without saving. Restore the shared engine before releasing it."""
-        with LOCK:
-            trial = copy(self)
-            try:
-                trial._load_rows([row.to_json() for row in self.rows()])
-                draft = trial.draft(form, body, player)
-                if draft.problems:
-                    return {}
-                confirm(trial.store, trial.engine, draft.draft_id, by=player)
-                return read(trial)
-            finally:
-                load_store(self.store, self.engine)
 
     def confirm(self, form, body, player, *, verify=None):
         """The phrase is the forest's, in place of the one it had; what is built on it starts afresh too."""

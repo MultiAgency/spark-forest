@@ -1,12 +1,13 @@
 # Follow one conversation
 
-Start with the exact utterance in a disposable scene. Record the active question, pending proposal, current clearing, known phrases and available resources. Trace [conversation state](../../../../web/src/conversation.ts) through [requests](../../../../web/src/dialogue.ts), the [move contract](../../../../web/play.md) and [Dialogue](../../../../game.py). Compare the spirit’s words with the request actually sent.
+Start with the exact utterance in a disposable scene. Record the active question, pending proposal, current campsite, known phrases and available resources. Trace [conversation state](../../../../web/src/conversation.ts) through [requests](../../../../web/src/dialogue.ts), the [move contract](../../../../web/play.md) and [Dialogue](../../../../game.py). Compare the spirit’s words with the request actually sent.
 
 ## Branch from the same question
 
 | Change one condition | Check |
 | --- | --- |
-| Ask the spirit what it sees, then start typing | An observation describes the clearing and spends nothing. Ordinary words such as “yes” retain their own meaning. |
+| Another campsite teaches the words in a question | Compare “Can you start a fire?” with a direct cast, with “I’m cold.” first, and with “How do I start a fire?”. Keep the hearth fixed. A preview should carry the exact words, reading and applicable hearth state without recording a turn. |
+| Ask the spirit what it sees, then start typing | An observation describes the campsite and spends nothing. Ordinary words such as “yes” retain their own meaning. |
 | Open a lesson review, edit it, then submit the old approval | Trace `teach` and `confirm`. A stale proposal cannot publish the edited meaning. Cancellation and renaming should preserve the right draft. |
 | Have another visitor act while a demonstration is being named | The original name and steps survive. The first “yes” brings them back for review. A fresh “yes” remembers them without replay. |
 | Change a nested lesson while review is open | Compare with an unrelated correction. Identify which proposal needs fresh approval, even if the nested meaning changed back. |
@@ -28,6 +29,7 @@ Run `node --test test/conversation.test.ts` and the dialogue journey in the [pla
 python -B test.py --kernel Spirit.test_unreadable_lesson_preserves_the_definition_and_old_grammar
 python -B test.py --kernel Spirit.test_independent_clauses_cannot_discredit_or_promote_a_lesson
 python -B test.py --kernel Spirit.test_polite_use_is_the_same_event_everywhere
+python -B test.py --kernel Spirit.test_question_about_a_shared_spell_waits_for_a_cast
 python -B test.py --kernel Spirit.test_edit_and_cancel_are_bound_to_one_question
 python -B test.py --kernel Spirit.test_changed_dependency_needs_a_new_confirmation
 python -B test.py --kernel Spirit.test_unrelated_lesson_does_not_invalidate_confirmation

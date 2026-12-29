@@ -2,48 +2,55 @@
 
 *A living chronicle of language, fire, and memory.*
 
-Tell the lichen spirit the name of a clearing. Try “Mosslight”. If the place
-exists, you step into it. If it’s new, choose **Create** or try another name.
-Anyone who finds the clearing can tend its fire, rearrange it, rename it and
-teach the spirit. You can return from any browser by remembering a name.
+Enter a **campsite name**, such as “Mosslight”. A new name creates a shared
+campsite. An existing name takes you back to it on the map. Select **Enter**
+beside its name to go in. Your visitor name is optional.
+
+Anyone who finds a campsite can rename it, tend its fire, change the color
+of the lichen or teach the spirit a spell. Remember the campsite’s name
+to return from any browser.
 
 ## What will become of these woods?
 
-Try “plant flowers”, then “let’s call that hello”. The spirit checks its
-understanding. Say **yes** to share the spell, **no** to let it go, or tell
-the spirit what you meant. Remembering a demonstration never repeats it.
-When someone says “hello” in another clearing, flowers can greet them.
+Say “add kindling”, then “spark”. By firelight, try “turn yellow”.
+When the lichen changes color, say “let’s call that hello”. The spirit
+checks its understanding. Say **yes** to share the spell, **no** to let it
+go, or tell the spirit what you meant. Naming a demonstration never repeats it.
+When someone says “hello” by another fire, the lichen there turns yellow too.
 
 If the spirit asks for a definition, type your own or open **Ideas** and tap steps in order.
 Say “yes” to remember it for the whole forest and try it here.
-Now someone else can use those words, even in another clearing. Tap the spirit to
+Now someone else can use those words, even in another campsite. Tap the spirit to
 hear what it sees. Open **Spells** in the
 Chronicle to explore what people taught or cast here. Tap a spell to hear what it
 would do here. **Cast** puts it to work.
+
+“How do I start a fire?” asks for help. If someone has taught “start a fire”,
+“Can you start a fire?” shows its steps first. Choose **Cast** or **Cancel**.
+Speaking the spell itself uses it immediately.
 
 If a definition needs work, say “edit” to bring it back. If someone else takes
 the name while you’re inventing a phrase, choose a new name and keep your definition.
 With session storage available, reloading the same tab restores your unfinished
 lesson, including any steps you tapped. Review it again before sharing. If you lost
-the reply to “yes, try it”, check the clearing and Chronicle first. The lesson
+the reply to “yes, try it”, check the campsite and Chronicle first. The lesson
 may already have been shared.
 
-The spirit keeps commands like “trace moon glow” and “bring flowers from Rowan”
-available to everyone. If an older lesson shares those words, typing them shows
+The spirit keeps commands like “trace moon glow” available to everyone. If an older lesson shares those words, typing them shows
 what the lesson would do. Choose **Use lesson**, choose the command or cancel.
 Nothing happens until you choose.
 
-**Undo** appears beside the fire status after you change the clearing. Use it
-once while your turn is still the latest here. Leaving the clearing or reloading
-ends the offer. Everyone sees the clearing restored. The spirit keeps the lesson.
+**Undo** appears beside the fire status after you change the campsite. Use it
+once while your turn is still the latest here. Leaving the campsite or reloading
+ends the offer. Everyone sees the campsite restored. The spirit keeps the lesson.
 
 To build on someone’s words, include them in your definition.
 Give your version a name, add a step and review it before sharing. Both versions
 remain available.
 
-Look up a clearing by name to see what someone’s words changed there. Preview
+Look up a campsite by name to see what someone’s words changed there. Preview
 the expression at home to see what it would do here. The [player guide](docs/playing.md)
-covers signs, supplies, the fire, the Living Chronicle and giving a look or ritual a name.
+covers the fire, its wood, the Living Chronicle and giving a look or ritual a name.
 
 For conduct concerns, open [Living Chronicle → Report](docs/playing.md#report-a-concern).
 For gameplay feedback, choose [Wish](docs/playing.md#wish), the shooting
@@ -79,7 +86,7 @@ game first if it’s using port 8791.
 
 After changing Python, restart to load the new code. With PixiJS prepared, run
 `python3 -B scripts/check_startup.py http://127.0.0.1:8791 --mode regular` to verify the kernel
-version, mode, worker, web assets, agent guide and forest API without creating a clearing.
+version, mode, worker, web assets, agent guide and forest API without creating a campsite.
 
 The spirit reads words through Memory Kernel. Previews and moves follow the same local
 rules. Only optional model residents and model-backed studies need a provider key.
@@ -137,13 +144,13 @@ Use the [Spark Forest skill](.agents/skills/spark-forest/SKILL.md) with the [reu
 
 Bonfires’ [Construction Games](https://github.com/Bonfires-ai/construction-games)
 explores how to build a world through conversation. Spark Forest asks what
-happens when someone else inherits your words. If “hello” plants flowers,
-another player can add a lantern and call the whole ritual “welcome home”.
+happens when someone else inherits your words. If “hello” turns the lichen yellow,
+another player can add a log and call the whole ritual “welcome home”.
 
-[Bonfires’ Living Chronicle](https://github.com/Bonfires-ai/living-chronicle)
+[Bonfires’ Living Chronicle](https://github.com/Bonfires-ai/living-chronicle/blob/da65d89e7c9488e0d5bb063c0e7ca2d04a175e85/docs/superpowers/specs/2026-07-01-living-chronicle-ui-design.md)
 inspired the notes in the margins and the botanical seal that closes each chapter.
 Open **Spells → Follow these words** in the book to trace a spell from its first lesson
-to the clearings it changed. Tap a passage to see what the words meant there.
+to the campsites it changed. Tap a passage to see what the words meant there.
 
 The spirit reads with the [Bonfires](https://bonfires.ai) Memory Kernel (Fluid Construction Grammar, no LLM).
 [Spark](spark.py) uses `spark` as the forest ID for the shared grammar. Each save directory holds its own grammar and history.

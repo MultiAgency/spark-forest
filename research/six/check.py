@@ -44,6 +44,6 @@ with TemporaryDirectory() as tmp:
         game.PENDING.join()
         things = game.look("Brook")["here"]
         assert "fire pit" in things and "brush" not in things and not game.WORLD.over()
-        print("An inherited safe expression worked in a different clearing after a global fire.")
+        print("An inherited safe expression worked in a different campsite after a global fire.")
     finally:
         game.stop()

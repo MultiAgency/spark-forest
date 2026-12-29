@@ -1,6 +1,6 @@
 ---
 name: spark-forest
-description: Design, review, prototype, develop or playtest Spark Forest. Use for shared language, the lichen spirit, customization, tending, named clearings, the Living Chronicle and deciding what to improve next. Include visuals that affect play. Skip unrelated graphics, Git and hosting work.
+description: Design, review, prototype, develop or playtest Spark Forest. Use for shared language, the lichen spirit, customization, tending, named campsites, the Living Chronicle and deciding what to improve next. Include visuals that affect play. Skip unrelated graphics, Git and hosting work.
 ---
 
 # Spark Forest
@@ -31,7 +31,7 @@ Distinguish rules the game enforces from conventions players invent. A common wa
 The user's brief sets the scope. Treat an earlier prompt or finding as a lead to verify.
 
 - **Review or "what next?"** Answer the question. For open work, recommend one move, show the scene behind it and explain the tradeoffs. Say what evidence would change your mind. Keep the working tree untouched.
-- **Playtest only.** Try the current build in a disposable forest. Capture the first unassisted choice before supplying words or help. Observe what the player expects and what happens. Leave source and real saves alone.
+- **Playtest only.** Try the current build in a disposable forest. Capture the opening screen and the first unassisted choice before supplying words or help. Record what the visitor expects their first input to do and the first words they try at the campsite. Leave source and real saves alone.
 - **Prototype locally.** Test one uncertainty in a disposable copy. Decide whether the idea merits development. Leave the working tree and real saves untouched.
 - **Develop locally.** Carry the agreed direction through implementation and verification. For open work, identify the smallest playable change supported by what you find. Leave staging, commits and deployment to the user.
 
@@ -81,39 +81,43 @@ If everything works, look for what players repeat, borrow or preserve independen
 
 ### What travels?
 
-The grammar belongs to the forest. The Chronicle opens on a place. A spell can work in another clearing before anyone there has heard it. Weaving another phrase into it carries later corrections too.
+The grammar belongs to the forest. The Chronicle opens on a place. A spell can work in another campsite before anyone there has heard it. Weaving another phrase into it carries later corrections too.
 
 Start a visitor with a name and a goal. Track where they could first encounter the words, what they could see them do and whether they chose to borrow or change them. Compare with someone who already knows the words. Never supply a global list to make a discovery test pass.
 
 Try a new definition in ordinary words when the speaker wants independence. Distinguish adopting a shared lesson from retaining a personal version.
 
-Read a new lesson back in a second clearing. Compare the reviewed steps with what the spirit understands there. Try the words alone and alongside an unrelated action. Which outcome can fairly change the lesson’s standing? Follow a correction through a borrowed phrase and an independent version.
+Read a new lesson back in a second campsite. Compare the reviewed steps with what the spirit understands there. Try the words alone and alongside an unrelated action. Which outcome can fairly change the lesson’s standing? Follow a correction through a borrowed phrase and an independent version.
 
 ### What stays local?
 
-A spell becomes familiar here through teaching or a direct cast with a lasting effect. Looking up a name, hearing about a variation or previewing it leaves that record untouched. Preserve the recipient's terrain, spirit shape and belongings unless the words change them.
+A spell becomes familiar here through teaching or a direct cast with a lasting effect. Looking up a name, hearing about a variation or previewing it leaves that record untouched. A borrowed spell keeps the local terrain and the spirit’s shape. If it adds a log, it uses wood from this campsite.
 
-Test reload and undo with “One phrase, two clearings” in the [playtest guide](references/playtest.md).
+Test reload and undo with “One phrase, two campsites” in the [playtest guide](references/playtest.md).
 
-A gesture while typing leaves the clearing untouched. Preview spends nothing. At review, “yes” agrees to exactly what the spirit asks, and the question says what that is. A new definition is remembered for the whole forest and tried here, unless trying would end the forest. A color pattern asks to remember and try together. Naming a demonstration never repeats it. Play the whole exchange through speech before testing shortcuts.
+A gesture while typing leaves the campsite untouched. Preview spends nothing. At review, “yes” agrees to exactly what the spirit asks, and the question says what that is. A new definition is remembered for the whole forest and tried here. “Just remember it” saves the definition without trying it. A color pattern asks to remember and try together. Naming a demonstration never repeats it. Play the whole exchange through speech before testing shortcuts.
 
-Check the first view before clicking. A test can scroll to a hidden choice or supply words a newcomer has never seen.
+Check the first view before clicking. On the map, tap where the painting shows the campsite before and after a lookup. A test that clicks a button by name can pass even when it has drifted away from its marker.
+
+Repeat a visitor’s question after someone elsewhere teaches the words it contains. A “Can you …?” request for a learned spell shows the reading first. Compare advice, preview, cancellation and direct casting against the actual wood supply. See the [arrival journey](../../../test/arrival.ts).
 
 ### What endures?
 
 Distinguish a witnessed use from today's possibilities.
 
-A correct reading can end a forest. Check that the spirit remembers the consequence after regrowth without treating the words as misunderstood.
+Light two fires and add a log to just one. The kindling alone should go out safely after five minutes. On any terrain, the other fire should burn the forest one hour after the last log. Repeat with a fresh forest to check that adding another log restarts the hour and putting out the fire removes the danger.
 
-A clearing's name can lead someone back to a story. Personal credit needs evidence of who spoke.
+After a fire spreads, check that the Chronicle records neglect separately from the original spell and that the spirit remembers shared words after regrowth.
+
+A campsite's name can lead someone back to a story. Personal credit needs evidence of who spoke.
 
 Compare the receipt, the spirit’s line and the Chronicle against the same turn. A phrase mentioned in a request may have contributed nothing to its effect. Keep earlier meanings and places distinct from today’s namesakes.
 
 ## Protect the experience
 
-Keep the clearing quiet. Let players type, decline or invent. Give the spirit short lines. Reserve golden threads for memory.
+Keep the campsite quiet. Let players type, decline or invent. Give the spirit short lines. Reserve golden threads for memory.
 
-Leave forest loss out of unsolicited hints. On a preview, a direct cast or a lesson review, the spirit hesitates and warns if the whole request would end the forest here. At review it then offers to remember without trying. The player can still go ahead with “yes, try it”.
+Leave forest loss out of unsolicited hints. Let the embers and drifting sparks show the danger. The spirit gives no warning before a spell. A preview explains what the words mean. When the spirit reviews a new definition, **Yes** teaches it and tries it here.
 
 Preserve touch, keyboard, silence and reduced motion. Don't make animation, sound, visual effects or social participation prerequisites for understanding or acting.
 
@@ -139,7 +143,7 @@ Separate observations, inferences and unknowns as described in “What counts as
 
 Report the player's intention, available choices, consequences, what changed and what was preserved.
 
-Cross-clearing use shows where words traveled. To study adoption across communities, follow “Independent forests” in the [research notes](../../../docs/research.md). Compare separately founded forks with controlled populations. Record what each participant could discover, what they encountered and what they chose. Regrowth and copies of one save share a history.
+Cross-campsite use shows where words traveled. To study adoption across communities, follow “Independent forests” in the [research notes](../../../docs/research.md). Compare separately founded forks with controlled populations. Record what each participant could discover, what they encountered and what they chose. Regrowth and copies of one save share a history.
 
 For a [forest challenge](../../../.github/ISSUE_TEMPLATE/forest-challenge.md), protect the private first attempts until the agreed reveal. An [exchange replay](../../../research/exchange.py) tests how a spell works elsewhere. Check the observations before crediting someone with choosing it or passing it on.
 

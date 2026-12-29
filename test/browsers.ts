@@ -1,9 +1,9 @@
 // One short visit in each browser engine, in a disposable forest: arrive, make
-// a change, teach and share a spell, cast it from a second visitor's context,
+// fire, teach and share a spell, cast it from a second visitor's context,
 // lose the connection and recover, and return. Pass engine names to run fewer.
 import assert from "node:assert/strict";
 import { chromium, firefox, webkit, type Page } from "playwright";
-import { ready, speak, withForest } from "./browser.ts";
+import { acquainted, arrive, goIn, light, ready, speak, withForest } from "./browser.ts";
 
 const engines = {chromium, firefox, webkit};
 // Buttons are pressed from the keyboard: headless WebKit on macOS can misplace the mouse.
@@ -22,57 +22,63 @@ await withForest({}, async ({url}) => {
       const errors: string[] = [];
       const visit = async () => {
         const context = await browser.newContext({viewport:{width:390, height:844}});
+        await acquainted(context);
         const page = await context.newPage();
         page.on("pageerror", error => errors.push(error.message));
         await page.goto(url);
         await ready(page);
         return page;
       };
-      const things = (page: Page, title: string) => page.evaluate(async title => {
+      // The disposable clock stays fixed, so only making and feeding fire spend wood.
+      const seen = (page: Page, title: string) => page.evaluate(async title => {
         const forest = await (await fetch("/api/forest?find=" + encodeURIComponent(title))).json();
-        return forest.match?.things ?? forest.clearings.find((c: {title: string}) => c.title === title)?.things;
+        const place = forest.campsites.find((c: {name: string}) => c.name === forest.match);
+        return {lichen:place.lichen ?? "", things:place.things, fire:place.fire, logs:place.logs, tended:place.tended ?? 0};
       }, title);
+      const lit = {lichen:"", things:["fire pit"], fire:"kindling", logs:3, tended:0};
+      const gold = {...lit, lichen:"gold"};
       const [here, spell] = [`Fern ${name}`, {chromium:"dewbell", firefox:"moonbeam", webkit:"glowtime"}[name]!];
 
       const first = await visit();
-      await speak(first, here, "create");
-      await press(first, "Create");
-      await ready(first, "say");
-      // The clearing is drawn, by the painter or by the SVG fallback.
+      await arrive(first, here);
+      // The campsite is drawn, by the painter or by the SVG fallback.
       await first.locator("#view.pixi #grove, #scene svg").first().waitFor();
 
-      assert.match(await speak(first, "build a bench"), /bench/);
+      // Magic wakes by firelight, so make the fire first.
+      await light(first);
       await first.locator("#undo:not([hidden])").waitFor();
-      await speak(first, `${spell} means plant flowers`, "confirm");
+      assert.deepEqual(await seen(first, here), lit);
+      await speak(first, `${spell} means turn gold`, "confirm");
       await first.getByRole("button", {name:"No thanks", exact:true}).waitFor();
-      assert.ok(!(await things(first, here)).includes("flowers"), "a review builds nothing");
+      assert.deepEqual(await seen(first, here), lit, "a review changes nothing");
       await press(first, "Yes");
-      await first.waitForFunction(() => /flowers/.test(document.querySelector("#line")!.textContent));
+      await first.locator("#scene[data-lichen=gold]").waitFor();
 
       // A second visitor, with nothing in common but the forest, has the words.
       const second = await visit();
-      await speak(second, `Moss ${name}`, "create");
-      await press(second, "Create");
-      await ready(second, "say");
+      await arrive(second, `Moss ${name}`);
+      await light(second);
       await speak(second, spell);
-      await second.waitForFunction(() => /flowers/.test(document.querySelector("#line")!.textContent));
+      await second.locator("#scene[data-lichen=gold]").waitFor();
       assert.ok(!await second.locator("#undo").isHidden(), "the second visitor may undo their own cast");
-      assert.deepEqual((await things(first, here)).filter((t: string) => t !== "brush"), ["bench", "flowers"], "the first clearing is untouched");
+      assert.deepEqual(await seen(second, `Moss ${name}`), gold);
+      assert.deepEqual(await seen(first, here), gold, "the first campsite is untouched");
 
       // The connection drops with words in the field. They stay, and go once it returns.
       await first.route("**/api/**", route => route.abort());
       await first.locator("#connection:not([hidden])").waitFor();
-      await first.fill("#text", "hang a lantern");
+      await first.fill("#text", "add log");
       await first.unroute("**/api/**");
       await first.locator("#connection").waitFor({state:"hidden"});
-      assert.equal(await first.inputValue("#text"), "hang a lantern");
+      assert.equal(await first.inputValue("#text"), "add log");
       await first.press("#text", "Enter");
-      await first.waitForFunction(() => /lantern/.test(document.querySelector("#line")!.textContent));
+      await first.waitForFunction(() => /added a log/i.test(document.querySelector("#line")!.textContent));
 
-      // Coming back finds the same clearing without asking again.
+      // Coming back finds the same campsite without asking again.
       await first.reload();
-      await ready(first, "say");
-      assert.deepEqual((await things(first, here)).filter((t: string) => t !== "brush"), ["bench", "flowers", "lantern"]);
+      await goIn(first);
+      assert.deepEqual(await seen(first, here), {...gold, logs:2, tended:1}, "the reconnected draft ran once");
+      assert.deepEqual(await seen(second, `Moss ${name}`), gold, "feeding the fire is local");
       assert.deepEqual(errors, [], "no page errors");
       console.log(`${name} ${browser.version()}: a visit works`);
     } finally {

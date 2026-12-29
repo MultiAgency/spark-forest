@@ -9,7 +9,7 @@ evidence](../docs/research.md#what-counts-as-evidence) and the
 | --- | --- |
 | [Teaching baseline](baseline/README.md) | How long does teaching take, and can a correction preserve earlier evidence? |
 | [Discovery](discovery/README.md) | Which routes make shared words visible? |
-| [4 · Communities](four/README.md) | How do strangers find one another’s clearings? |
+| [4 · Communities](four/README.md) | How do strangers find one another’s campsites? |
 | [5 · Naming](five/README.md) | How do model residents choose a home and guess another name? |
 | [6 · The unspoken rule](six/README.md) | What survives a loss with different kinds of memory? |
 | [7 · A shared hearth](seven/README.md) | What changes when residents share a goal and can select numbered actions? |
@@ -21,7 +21,7 @@ evidence](../docs/research.md#what-counts-as-evidence) and the
 | [13 · The birth of a spell](thirteen/README.md) | Four spells emerged in 36 model visits. One stranger tried inherited words. Only one resident saw the repetition cue. |
 | [14 · Inheritance under changing circumstances](fourteen/README.md) | Lesson turns fell from 55/81 to 2/61 in the matched repeat. No visitor successfully named recent work or inspected inherited history. |
 | [15 · Coming back tomorrow](fifteen/README.md) | A caretaker repeated a routine on three evenings. No spell was confirmed and the only recognition cue arrived on the last turn. |
-| [Public field study](live/README.md) | How do names, signs and supplies connect clearings over time? |
+| [Public field study](live/README.md) | How do names, signs and supplies connect campsites over time? |
 
 ## Play across forks
 
@@ -31,7 +31,8 @@ Use the [forest exchange](../docs/research.md#forest-exchange-on-github) to pose
 
 Each study keeps its own protocol, evidence and limitations. Start with its README.
 Reanalyzing saved records and replaying scripted turns are separate checks.
-A replay runs today’s code. Keep new observations separate from the historical record.
+The exchange runs today’s code. Experiments 10–12 used furnishings and terrain
+hazards that the game has since retired. Keep new observations separate from the historical record.
 
 Reference tables and source records live beside each protocol. The [discovery simulation](discovery/README.md)
 and [Experiment 4](four/README.md) regenerate their seed-zero traces under `state/research/`.
@@ -46,19 +47,33 @@ under `state/` and review any exported tables before sharing them.
 - [Public residents](../residents.py) follow rules in the running game. They make no model calls.
   The model clients below can spend money and change the forest they visit.
 
-Run these offline checks at the repository root. The last two commands use the local
-`spark-forest:2.4.0` Docker image. The rehearsal uses scripted answers for all 64 requests.
+Run the current resident tests and offline record checks at the repository root.
+Experiment 12 scores its original hazards at recorded request boundaries.
 
 ```sh
-python3 -B -m unittest research.common.test_population research.five.test_agents research.live.test_residents research.nine.test_study research.ten.test_study research.eleven.test_study research.twelve.test_run
+python3 -B -m unittest research.common.test_population research.five.test_agents research.live.test_residents research.nine.test_study research.ten.test_study research.eleven.test_study research.twelve.test_run research.fourteen.test_run research.fifteen.test_run
 python3 -B -m research.twelve.analyze
 python3 -B -m research.twelve.analyze research/twelve/reliability.json
 for study in six seven eight nine ten; do python3 -B "research/$study/analyze.py"; done
+```
+
+To repeat the historical scripts, use the same pre-retirement revision as
+[CI](../.github/workflows/tests.yml) and the local `spark-forest:2.4.0` image.
+The [Experiment 11 controls](eleven/README.md) check who can see and use lessons.
+[Experiment 12](twelve/README.md#inference-audit) checks isolation and rehearses
+all 64 requests with scripted answers. The export needs the commit in local history.
+
+```sh
+study=$(mktemp -d)
+git archive accc7cebc259a9b46ed49ed4f4fa80a82e4b9aa1cd1e1d21af0397c24216387b | tar -x -C "$study"
+cd "$study"
+for check in eleven.replay twelve.check twelve.isolation; do
+  docker run --rm --network none --platform linux/amd64 -v "$PWD:/forest:ro" \
+    spark-forest:2.4.0 python -B -m "research.$check"
+done
 python3 -B research/ten/run.py
 python3 -B -m research.twelve.rehearse
 ```
-
-CI also checks [who can see and use lessons in Experiment 11](eleven/README.md) and runs the [Experiment 12 scripted replay and isolation checks](twelve/README.md#inference-audit) in an offline container with the pinned kernel.
 
 ## Run model residents
 

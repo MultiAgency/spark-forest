@@ -1,18 +1,19 @@
 import { $, motionPreference } from "./dom.ts";
-import { added, clearingModel, memoryModel, carryPose, freshFire, hasFlames } from "./clearing-model.ts";
+import { changed, lichens, campsiteModel, memoryModel, carryPose, freshFire, hasFlames, skyAfter } from "./campsite-model.ts";
 import { scene } from "./art.ts";
 import { sound } from "./sound.ts";
-import type { Memory, Model, Opening } from "./clearing-model.ts";
+import type { Memory, Model, Opening, Sky } from "./campsite-model.ts";
 import type { Forest, Sprig } from "./contract.ts";
 import type { Drawing, Prompt } from "./conversation.ts";
 import type { createGrove } from "./grove.ts";
+import type { Sheet } from "./rings.ts";
 
 type Pose = ReturnType<typeof carryPose>;
 // How the spirit holds itself. Both renderers read the same cues.
 export type Cues = {
-  near: boolean; reduced: boolean; familiar: boolean; learning: boolean; mood: string;
-  hesitating: boolean; tuck: number; filamentScale: number;
-  carry?: Pose | null; wake?: number | null; echo?: number | null;
+  near: boolean; first: boolean; reduced: boolean; familiar: boolean; learning: boolean; mood: string; shy: boolean;
+  carry?: Pose | null; wake?: number | null; echo?: number | null; emerge?: number | null; heard?: number | null;
+  sky?: Sky | null;
 } & Partial<Memory>;
 type Grove = Awaited<ReturnType<typeof createGrove>>;
 
@@ -23,11 +24,10 @@ const vector = document.createElementNS("http://www.w3.org/2000/svg", "svg");
 vector.setAttribute("viewBox", "0 0 390 480");
 vector.setAttribute("preserveAspectRatio", "xMidYMax slice");
 vector.setAttribute("aria-hidden", "true");
-const cues: Cues = {near:true, reduced:motionPreference.matches, familiar:false, learning:false, mood:"",
-              hesitating:false, tuck:0, filamentScale:1};
-let grove: Grove | null | undefined, loading: Promise<boolean> | undefined, painted = true;
+const cues: Cues = {near:true, first:false, reduced:motionPreference.matches, familiar:false, learning:false, mood:"", shy:false};
+let grove: Grove | null | undefined, loading: Promise<boolean> | undefined, painted = true, late = false;
 let drawing: Model | null | undefined, displayed: Model | null | undefined, signature: string | undefined, tripFrame = 0;
-let previewingSky = false;
+let sheet: Sheet | null = null;
 
 function fallback(error: unknown) {
   const failed = grove;
@@ -35,10 +35,12 @@ function fallback(error: unknown) {
   painted = false;
   draw(drawing);
   failed?.destroy();
-  console.warn("Using the vector clearing.", error);
+  console.warn("Using the vector campsite.", error);
 }
 
 function load() {
+  // A painted stage that is slow to come is not waited for: the sheet is shown plain until it does.
+  setTimeout(() => { if (grove === undefined) { late = true; refresh(); } }, 1200);
   loading = import("./grove.ts").then(module => module.createGrove(fallback)).then(renderer => {
     grove = renderer;
     draw(drawing);
@@ -56,50 +58,61 @@ export async function useWatercolor(enabled: boolean) {
 }
 
 function refresh() {
+  // The painted stage shows the map too. Without it, #rings shows the same sheet as plain elements.
+  const charted = painted && !!grove && !!drawing && !!sheet;
+  $("view").classList.toggle("charted", charted);
+  view.classList.toggle("aloft", charted && !cues.near);
+  // While the painted stage is on its way the sheet waits a moment for it, so as not to be painted twice.
+  if (sheet && !charted && (grove !== undefined || !painted || late)) sheet.plain();
   if (!grove) return;
   try {
-    grove.update(cues, painted && !!drawing && cues.near && !document.hidden);
+    grove.survey(sheet);
+    grove.update(cues, painted && !!drawing && (cues.near || charted) && !document.hidden);
   } catch (error) { fallback(error); }
 }
 
-// One easing curve gathers the tips, folds the rosette and quiets its halo.
-// Reversals and renderer changes keep the current pose.
-let filamentFrame = 0;
-function moveFilaments() {
-  cancelAnimationFrame(filamentFrame);
-  const from = cues.tuck, tucked = cues.hesitating;
-  const to = tucked ? 1 : 0, duration = tucked ? 240 : 360;
-  const start = performance.now();
-  function step(now: number) {
-    const u = cues.reduced || from === to ? 1 : Math.min(1, Math.max(0, (now-start)/duration));
-    const ease = tucked ? u*u*(3-2*u) : 1-(1-u)**3;
-    cues.tuck = u === 1 ? to : from+(to-from)*ease;
-    cues.filamentScale = 1 - .25*cues.tuck;
-    view.style.setProperty("--tuck", String(cues.tuck));
-    view.style.setProperty("--filament-scale", String(cues.filamentScale));
-    if (u < 1) filamentFrame = requestAnimationFrame(step);
-  }
-  step(start);
+// The forest's map, and whether it is all a visitor sees yet.
+export function showChart(next: Sheet | null, first: boolean) {
+  sheet = next;
+  cues.first = first && !!next;
+  refresh();
 }
 
 export function spiritCue(change: Partial<Cues>) {
   if ((Object.keys(change) as (keyof Cues)[]).every(key => cues[key] === change[key])) return;
-  const wasHesitating = cues.hesitating;
   Object.assign(cues, change);
-  // A fast follow-up can arrive while the last lesson or echo is still glowing.
-  if (cues.hesitating) {
-    cues.learning = false;
-    cues.wake = cues.echo = null;
-    view.querySelector(".waking")?.classList.remove("waking");
-    view.querySelector(".echo")?.remove();
-  }
-  if (wasHesitating !== cues.hesitating) moveFilaments();
-  for (const key of ["familiar","learning","hesitating"] as const) view.classList.toggle(key, !!cues[key]);
+  for (const key of ["familiar","learning"] as const) view.classList.toggle(key, !!cues[key]);
   view.dataset.mood = cues.mood;
   refresh();
 }
 
-export function showClearing(near: boolean) {
+// The visitor is speaking. While the spirit is still only lichen, every patch glimmers faintly together: once at a
+// time, however fast they type, and as a steady brightening where motion is reduced.
+let hush = 0;
+export function heard() {
+  if (!cues.shy) return;
+  const now = performance.now();
+  if (cues.heard && now - cues.heard < 600) return;
+  cues.heard = now;
+  view.toggleAttribute("data-heard", true);
+  clearTimeout(hush);
+  hush = window.setTimeout(() => { view.removeAttribute("data-heard"); refresh(); }, 1100);
+  refresh();
+}
+
+// A fire lit in front of the visitor brings the spirit out of the trees.
+let arriving = 0;
+function reveal() {
+  cues.emerge = performance.now();
+  $("spirit")?.classList.add("emerging");
+  // Nothing to ask it until it has reached the fire.
+  view.classList.add("emerging");
+  clearTimeout(arriving);
+  arriving = window.setTimeout(() => view.classList.remove("emerging"), cues.reduced ? 600 : 1600);
+  sound?.chime();
+}
+
+export function showCampsite(near: boolean) {
   cues.near = near;
   view.classList.toggle("on", near);
   refresh();
@@ -108,26 +121,20 @@ export function showClearing(near: boolean) {
 document.addEventListener("visibilitychange", refresh);
 motionPreference.addEventListener("change", () => {
   cues.reduced = motionPreference.matches;
-  if (cues.reduced) moveFilaments();
   refresh();
 });
 
 // Fit the full width of the camp. On tall screens only the distant
 // landscape zooms to fill the extra sky above the bottom-aligned stage.
-function frameClearing() {
+function frameCampsite() {
   const scale=view.clientWidth/390;
   if (!scale) return;
   const height=Math.max(480,view.clientHeight/scale);
   const box=`0 ${480-height} 390 ${height}`;
   vector.setAttribute("viewBox",box);
   vector.style.setProperty("--landscape-scale",String(height/480));
-  const board=$("board");
-  board.style.left=84*scale+"px";
-  board.style.bottom=141*scale+"px";
-  board.style.width=120*scale+"px";
-  board.style.height=Math.max(44,36*scale)+"px";
 }
-new ResizeObserver(frameClearing).observe(view);
+new ResizeObserver(frameCampsite).observe(view);
 
 function draw(c: Model | null | undefined, was?: Model | null, opening?: Opening) {
   drawing = c;
@@ -170,16 +177,10 @@ function moveLog(pose: Pose) {
 }
 
 // A spell names the sprig of the cast that produced this snapshot, if any.
-export function renderClearing(data: Forest, near: boolean, prompt?: Prompt | Drawing, spell?: Sprig | null) {
+export function renderCampsite(data: Forest, near: boolean, prompt?: Prompt | Drawing, spell?: Sprig | null) {
   if (!loading) load();
-  const c = clearingModel(data, prompt);
+  const c = campsiteModel(data, prompt);
   const memory = memoryModel(data);
-  // Even an identical drawing can enter or leave a private review. Fade
-  // shared weather changes only, never the return to the live sky.
-  const weather = $("weather");
-  const privateSky = !!c?.dreamSky.length;
-  weather.classList.toggle("fade", !previewingSky && !privateSky);
-  previewingSky = privateSky;
   const key = JSON.stringify(c);
   if (signature === key) {
     spiritCue(memory);
@@ -192,30 +193,35 @@ export function renderClearing(data: Forest, near: boolean, prompt?: Prompt | Dr
   cancelAnimationFrame(tripFrame);
   cues.carry = null;
   view.classList.remove("carrying");
-  weather.classList.toggle("misty", !!c?.mist);
-  weather.classList.toggle("northern", !!c?.aurora);
-  weather.classList.toggle("dream-mist", !!c?.dreamSky.includes("mist"));
-  weather.classList.toggle("dream-aurora", !!c?.dreamSky.includes("aurora"));
+  cues.sky = skyAfter(cues.sky, c?.aurora, !!c && !!was && was.name === c.name && was.mark === c.mark && !document.hidden,
+    performance.now(), cues.reduced);
+  view.dataset.sky = c?.aurora || "";
   view.dataset.fire = c?.fire || "";
   view.dataset.lichen = c?.lichen === "green" ? "" : c?.lichen || "";
   view.dataset.threads = c?.threads === "green" ? "" : c?.threads || "";
-  view.classList.toggle("with-kettle", !!c?.things.includes("kettle"));
-  const tea = c && hasFlames(c) && c.things.includes("kettle");
+  // The spirit keeps to the trees wherever no fire has been lit.
+  const hid = cues.shy;
+  cues.shy = !!c && !c.fire;
+  // Revealed once the new drawing is in place: the vector fallback rebuilds the spirit's node.
+  const emerging = hid && !cues.shy && !!c && was?.mark === c.mark;
+  view.toggleAttribute("data-shy", cues.shy);
+  // Where the vector drawing's spirit hides among its own trees, and comes out from.
+  if (c) lichens(c.terrain, true).gather.forEach((at, i) => view.style.setProperty(i ? "--hide-y" : "--hide-x", at + "px"));
   view.setAttribute("aria-label", c?.mark
-    ? `${c.title || c.name}. ${c.look} Here: ${c.things.join(", ") || "nothing yet"}.${tea ? " The kettle steams." : ""}${c.fire === "cold" ? " The spirit is asleep beside the ashes." : ""}`
-    : "A forest clearing with a floating lichen spirit.");
+    ? `${c.title || c.name}. ${c.look} Here: ${c.things.join(", ") || "nothing yet"}.${c.fire === "cold" ? " The spirit is asleep beside the ashes." : ""}${cues.shy ? " The spirit keeps to the trees." : ""}`
+    : "A campsite in the forest.");
   if (!c) return draw(null);
   const prior = was && c.mark && was.mark === c.mark && !document.hidden && !data.over ? was : undefined;
   const fresh = prior && freshFire(c, prior);
-  const feed = fresh && prior?.lit && c.fire === "blazing";
-  if (prior && c.fed >= prior.fed && c.logs > prior.logs && data.last?.status === "merged") sound?.gather();
+  const feed = fresh && prior?.lit && (c.fire === "blazing" || c.fire === "kindling");
 
   const finish = () => {
     cues.carry = null;
     view.classList.remove("carrying");
-    const waking = fresh && prior?.fire === "cold" && hasFlames(c) && !cues.hesitating;
+    const waking = fresh && prior?.fire === "cold" && hasFlames(c);
     cues.wake = waking && !cues.reduced ? performance.now() : null;
-    draw(c, prior, prior && spell ? {spell, things:added(c, prior)} : undefined);
+    draw(c, prior, prior && spell ? {spell, things:changed(c, prior)} : undefined);
+    if (emerging) reveal();
     if (feed && !document.hidden) sound?.land();
     if (waking) {
       $("spirit")?.classList.add("waking");

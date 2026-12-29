@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "name": "unknown-name",
+  "about": "Looking up an unknown name creates nothing. A lost reply to taking a path enters the same campsite on retry, and Escape leaves a rename unchanged.",
+  "steps": [
+    { "do":"open", "as":"fern",
+      "see": {
+        "fern.busy": false,
+        "fern.dialog": null,
+        "fern.draft": null,
+        "fern.focus": "body",
+        "fern.ideas": null,
+        "fern.job": "",
+        "fern.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "fern.map": "",
+        "fern.mode": "enter",
+        "fern.news": "",
+        "fern.picks": [],
+        "fern.placard": "",
+        "fern.reconnecting": false,
+        "fern.scene": "A campsite in the forest.",
+        "fern.send": "Enter",
+        "fern.sky": [],
+        "fern.text": "",
+        "fern.threads": "",
+        "fern.undo": false,
+        "fern.visitor": "",
+        "forest.fires": 0,
+        "forest.over": null,
+        "forest.rings": 0
+      } },
+    { "do":"say", "as":"fern", "text":"Thicket",
+      "see": {
+        "fern.focus": "query",
+        "fern.line": "",
+        "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "fern.mode": "say",
+        "fern.scene": "Thicket. The old pines are still. Here: nothing yet. The spirit keeps to the trees.",
+        "fern.send": "",
+        "fern.visitor": null,
+        "forest.Thicket.fire": null,
+        "forest.Thicket.last": null,
+        "forest.Thicket.logs": 3,
+        "forest.Thicket.look": "The old pines are still.",
+        "forest.Thicket.sequence": null,
+        "forest.Thicket.things": [],
+        "fern.posts": ["enter"]
+      } },
+    { "do":"press", "as":"fern", "button":"Enter Thicket",
+      "see": {
+        "fern.focus": "text",
+        "fern.job": "The pine campsite · 3 logs",
+        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "fern.map": "",
+        "fern.placard": "Thicket",
+        "fern.send": "Ask"
+      } },
+    { "do":"send", "method":"GET", "path":"/api/forest?find=Fir",
+      "see": {
+        "sent.status": 200,
+        "sent.reply": {"you":null,"mark":null,"last":null,"sequence":null,"receipt":null,"campsites":[],"match":null,"memory":null,"arrival_memory":null,"echoes":[],"free":[{"name":"birch campsite","terrain":"birch","at":[0,1],"things":[]}],"fires":0,"rings":0,"over":null,"record":null,"standing":"less than a second","past":[],"age":0,"glades":[false],"lights":[null],"doused":[false],"skies":[null],"spots":[null],"remembers":false,"phrases":[],"ideas":[],"asks":[]}
+      } },
+    { "do":"open", "as":"moss",
+      "see": {
+        "moss.busy": false,
+        "moss.dialog": null,
+        "moss.draft": null,
+        "moss.focus": "body",
+        "moss.ideas": null,
+        "moss.job": "",
+        "moss.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "moss.map": "",
+        "moss.mode": "enter",
+        "moss.news": "",
+        "moss.picks": [],
+        "moss.placard": "",
+        "moss.reconnecting": false,
+        "moss.scene": "A campsite in the forest.",
+        "moss.send": "Enter",
+        "moss.sky": [],
+        "moss.text": "",
+        "moss.threads": "",
+        "moss.undo": false,
+        "moss.visitor": ""
+      } },
+    { "do":"hold", "as":"moss", "path":"enter", "at":"reply",
+      "see": {} },
+    { "do":"say", "as":"moss", "text":"Fir",
+      "see": {
+        "moss.busy": true,
+        "moss.focus": "text",
+        "moss.send": "Enter (disabled)",
+        "moss.text": "Fir",
+        "moss.posts": ["enter"]
+      } },
+    { "do":"lose", "as":"moss", "path":"enter",
+      "see": {
+        "moss.busy": false,
+        "moss.line": "I lost the reply. Try the same campsite name again.",
+        "moss.send": "Enter"
+      } },
+    { "do":"reload", "as":"moss",
+      "see": {
+        "moss.focus": "body",
+        "moss.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "moss.text": ""
+      } },
+    { "do":"say", "as":"moss", "text":"fir",
+      "see": {
+        "forest.Fir.fire": null,
+        "forest.Fir.last": null,
+        "forest.Fir.logs": 3,
+        "forest.Fir.look": "Pale birches lean in to listen.",
+        "forest.Fir.sequence": null,
+        "forest.Fir.things": [],
+        "moss.focus": "query",
+        "moss.line": "",
+        "moss.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "moss.mode": "say",
+        "moss.scene": "Fir. Pale birches lean in to listen. Here: nothing yet. The spirit keeps to the trees.",
+        "moss.send": "",
+        "moss.visitor": null,
+        "moss.posts": ["enter"]
+      } },
+    { "do":"press", "as":"moss", "button":"Enter Fir",
+      "see": {
+        "moss.focus": "text",
+        "moss.job": "The birch campsite · 3 logs",
+        "moss.line": "Pale birches lean in to listen.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "moss.map": "",
+        "moss.placard": "Fir",
+        "moss.send": "Ask"
+      } },
+    { "do":"press", "as":"fern", "button":"Rename Thicket",
+      "see": {
+        "fern.job": "Earlier names will still lead here.",
+        "fern.line": "We call this place “Thicket”. What shall we call it now?",
+        "fern.mode": "place",
+        "fern.picks": ["Cancel"],
+        "fern.send": "Rename",
+        "fern.text": "Thicket"
+      } },
+    { "do":"type", "as":"fern", "text":"Fir Hollow",
+      "see": {
+        "fern.placard": "Fir Hollow",
+        "fern.text": "Fir Hollow"
+      } },
+    { "do":"key", "as":"fern", "key":"Escape",
+      "see": {
+        "fern.job": "The pine campsite · 3 logs",
+        "fern.line": "I’ll be here.",
+        "fern.mode": "say",
+        "fern.picks": [],
+        "fern.placard": "Thicket",
+        "fern.send": "Ask",
+        "fern.text": ""
+      } }
+  ]
+}

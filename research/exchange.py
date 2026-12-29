@@ -15,7 +15,7 @@ SITES = (1, 6, 16)  # Early birch, farther pines, older barn in settlement order
 def trial(root, site, words, definition):
     fresh(root, site)
     for i in range(site + 1):
-        game.enter(f"Home {i}", create=True)
+        game.enter(f"Home {i}")
     reply = {}
     steps = (("invent", words, "ask"), ("teach", definition, "confirm"), ("save", "", "learned"))
     for move, text, expected in steps:
@@ -58,8 +58,10 @@ def report(words, definition, challenge, source):
                 meaning, place, outcome, effect = trial(root, site, words, definition)
                 if site == SITES[0]:
                     print(f"    The spirit learned to {meaning}.")
-                scene = ", ".join(place["things"])
-                print(f'\n### {place["terrain"].title()} with {scene} · {outcome}\n')
+                scene = place["terrain"].title()
+                if place["things"]:
+                    scene += " with " + ", ".join(place["things"])
+                print(f'\n### {scene} · {outcome}\n')
                 print("    " + effect.replace("\n", "\n    "))
         finally:
             game.stop()

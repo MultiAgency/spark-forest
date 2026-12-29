@@ -5,6 +5,7 @@
     "module": "nodenext",
     "types": ["node"],
     "noEmit": true,
+    "resolveJsonModule": true,
     "noEmitOnError": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,

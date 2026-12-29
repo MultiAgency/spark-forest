@@ -1,5 +1,5 @@
 """Coordinate one forest, its shared grammar and the ordered actions of its players."""
-import copy, hashlib, hmac, json, secrets, sys, threading, time, traceback
+import copy, hashlib, hmac, json, re, secrets, sys, threading, time, traceback
 from dataclasses import asdict, dataclass, replace
 from queue import Queue
 from typing import NamedTuple
@@ -7,16 +7,30 @@ from typing import NamedTuple
 import actions
 import chronicle
 from language import (
-    HOW, KNOWN, bare_name, clarification, color_family, command, concrete, conversation, correction,
-    definition, describe, heard, ordinary_action, ordinary_word, pattern_prefix, phrase_name, plain,
-    portable, split, told, whole,
+    DOUSE, FEED, FIRE_WORDS, KINDLE, LIGHT, SPARK as STRIKE,
+    bare_name, clarification, command, concrete, conversation, correction,
+    definition, describe, fire_advice, heard, hints_at, lights_fire, ordinary_word, phrase_name, plain,
+    portable, request_question, split, whole,
 )
-from spark import Spark
+from spark import SPARKED, Spark
 from world import (
-    BLAZING_SECONDS, BOARD_LIMIT, BUILDABLE, BUILT, FIRE_TEXT, LICHEN, PILE, SKY, WILD, CannotTend, Change, World,
-    catches, ecology, fire, fire_hazards, lit, location, logs, look as seen_in, map_mark, names, place_name,
-    sign_line, valid_sign, valid_title,
+    AURORA_SECONDS, FIRE_TEXT, LAID, LICHEN, LIT, RETIRED, CannotTend, Change, World,
+    aurora, current, danger, fire, light, lit, location, logs, look as seen_in, map_mark, names, place_name, visitor_name,
+    FIRELIGHT,
+    valid_title,
 )
+
+# Turns this close together are one occasion.
+OCCASION_SECONDS = 120
+# How long fireflies stay after a fire is put out.
+FIREFLY_SECONDS = 600
+
+
+def fireflies(c, now):
+    """A fire put out in the last few minutes. One left to burn out ends the forest instead."""
+    return fire(c, now) == "cold" and "out" in c and 0 <= now - c["out"] < FIREFLY_SECONDS
+# Colours Ideas offers. Any other named colour works too.
+SUGGESTED = ("gold", "silver", "copper")
 
 
 WORLD = None
@@ -28,7 +42,12 @@ def start(world: World):
     if WORLD is not None:
         raise RuntimeError("A forest is already running")
     WORLD = world
-    SPARK = Spark(world.root / "grammar.json", lambda rows: WORLD.put(WORLD.root / "grammar.json", rows))
+    with world.batch():
+        SPARK = Spark(world.root / "grammar.json", lambda rows: WORLD.put(WORLD.root / "grammar.json", rows))
+        # Spells of the old fire are forgotten in the same save. Their turns stay in the Chronicle.
+        if SPARK.forgotten:
+            world.lessons = [dict(row, retired=True) if row["form"] in SPARK.forgotten else row for row in world.lessons]
+            world.put(world.root / "lessons.json", world.lessons)
     WORKER = threading.Thread(target=_drain, name="forest-actions", daemon=True)
     WORKER.start()
 
@@ -41,22 +60,13 @@ def stop():
 
 
 def forecast(mine, steps, now):
-    """Resolve the entire cast on a copy. A blocked step cancels even an earlier fire."""
+    """What casting would say here: why it is blocked, or that it would change nothing.
+    The whole cast is resolved on a copy; a blocked step cancels even an earlier fire."""
     try:
         after = actions.resolve(mine, steps, now)
     except CannotTend as missing:
-        return False, f" {missing}", ()
-    change = Change(mine, after)
-    note = "" if change else " It’s like that here already."
-    return change.rekindled, note, tuple(fire_hazards(after, now))
-
-
-def forest_warning(fuel, *, trial=False):
-    if not fuel: return ""
-    materials = {"brush": "dry brush", "branches": "low branches", "hay": "hay"}
-    remaining = " and ".join(materials[item] for item in fuel)
-    warning = "If we try it here, we’d lose the forest." if trial else "We’d lose the forest here."
-    return f"{warning} The {remaining} would catch fire. "
+        return f" {missing}"
+    return "" if Change(mine, after) else " It’s like that here already."
 
 
 class Lesson(NamedTuple):
@@ -68,8 +78,6 @@ class Lesson(NamedTuple):
     revisions: dict
     context: list
     prompt: str
-    examples: dict | None = None
-    trial_fuel: tuple = ()
     trial_steps: list | None = None
 
 
@@ -103,11 +111,6 @@ class Question:
             tool, thing = step["tool"], step["thing"]
             if tool == "tint" and thing in LICHEN:
                 effects["lichen"] = thing
-            elif tool in ("build", "clear") and thing in SKY:
-                effects[thing] = tool == "build"
-            elif tool == "build" and thing in BUILT:
-                things = effects.setdefault("things", [])
-                if thing not in things: things.append(thing)
             else:
                 return None
         return effects
@@ -115,10 +118,8 @@ class Question:
     def review(self, notice=""):
         # Only a completed review carries a proposal. export() supplies the
         # words needed to reconstruct this tab's question on the next turn.
-        warning = forest_warning(self.lesson.trial_fuel, trial=True)
-        return {"reply": warning + notice + self.lesson.prompt, "warning": warning,
-                "confirm": True, "proposal": self.version,
-                "definition": self.lesson.original, "forest_loss": bool(self.lesson.trial_fuel)}
+        return {"reply": notice + self.lesson.prompt, "confirm": True, "proposal": self.version,
+                "definition": self.lesson.original}
 
 
 # A public turn number identifies a change. Only the submitting response
@@ -164,8 +165,9 @@ def _drain():
 
 def work(issue):
     """Run one queued turn through the world's draft and commit path."""
-    where = issue["clearing"]
+    where = issue["campsite"]
     with ACTION_LOCK:
+        WORLD.settle()
         if WORLD.over() or issue not in WORLD.current():
             return WORLD.update(issue, status="refused", line="That forest is gone.")
         try:
@@ -176,7 +178,9 @@ def work(issue):
                 line = f"I learned the spell. {exc}"
             elif issue["phrase"] and fire(WORLD.named(where)) == "cold":
                 line = f"I remember those words. {exc}"
-            WORLD.update(issue, status="refused", line=line)
+            # Without firelight the lichen flickers toward the colour it was asked for.
+            hue = next((s["thing"] for s in issue["steps"] if s["tool"] == "tint"), None) if str(exc) == FIRELIGHT else None
+            WORLD.update(issue, status="refused", line=line, **({"flicker": hue} if hue in LICHEN else {}))
             return
         except Exception:
             if WORLD.failed: raise
@@ -186,52 +190,77 @@ def work(issue):
         WORLD.update(issue, status="refused", line="That went wrong, so I left everything as it was. I'm sorry.")
 
 
+def answer_sky(issue):
+    """The first time a spell is spoken at a third campsite, the sky answers over all three, in the spell's colour.
+
+    Once for each spell in each forest. Runs inside the turn's save, so every campsite changes with it.
+    """
+    form = (issue.get("phrase") or {}).get("form")
+    if not form or not issue.get("spoken"): return None
+    forest = WORLD.current()
+    if any((i.get("aurora") or {}).get("form") == form for i in forest): return None
+    places = list(dict.fromkeys(i["campsite"] for i in forest if i["status"] == "merged" and i.get("spoken")
+                                and not i.get("retired") and (i.get("phrase") or {}).get("form") == form))
+    if len(places) != 3 or places[-1] != issue["campsite"]: return None
+    color = next((s["thing"] for s in reversed(issue["steps"]) if s["tool"] == "tint"), "green")
+    until = time.time() + AURORA_SECONDS
+    for name in places:
+        WORLD.keep({**WORLD.held[name], "northern": {"color": color, "until": until}})
+    return {"form": form, "words": issue["spoken"], "places": [WORLD.named(n)["title"] for n in places],
+            "at": places, "color": color}
+
+
 def finish_action(issue, was, now):
     """Finalize standing and feedback inside the same save as the world change."""
     ref = issue["place"]
-    over = "stood" in issue
     changed = Change.recorded(issue)
-    # A mixed request records mentions, but its net effect cannot establish
-    # which independent clause helped or caused the loss.
+    # A mixed request records mentions, but its net effect cannot establish which clause did what.
+    # A turn never ends the forest: only a fire left alone does, after everyone has gone.
     if changed and issue.get("spoken"):
-        # A faithful reading can still end the forest. That is evidence about
-        # this place, not permission to replace a shared definition.
-        SPARK.record(issue["used"], "world" if over else "ok", ref)
-    issue["outcome"] = "lost" if over else "changed" if changed else "unchanged"
-    if over:
-        line = lost(issue)["line"]
-    elif not changed:
+        SPARK.record(issue["used"], "ok", ref)
+    issue["outcome"] = "changed" if changed else "unchanged"
+    if not changed:
         line = "It's like that already."
     else:
         line = chronicle.passage(issue, changed, speaker="I")
         if _third_time(issue):
             issue["repetition"] = True
             line += " We’ve done this before."
-        elif lit(now) and not lit(was):
-            line += " Save a log for later." if logs(now) else " Let's gather wood for later."
+        elif changed.doused and fireflies(now, time.time()):
+            line += " Fireflies rise from the ashes."
         elif changed.fed and lit(now):
             line += " The embers caught!" if fire(was) == "embers" else " The new log is catching."
-        elif changed.logs > 0 and fire(now) == "blazing":
-            line += " We can build while the fire is strong."
-    # Only a single spell that changed the clearing is named on the receipt.
-    if (not over and issue.get("source") == "confirmation" and issue["phrase"]
+    if sky := answer_sky(issue):
+        issue["aurora"] = sky
+        line += " The sky remembers it too."
+    # Only a single spell that changed the campsite is named on the receipt.
+    if (issue.get("source") == "confirmation" and issue["phrase"]
             and not (changed and issue.get("spoken"))):
         line = f'I learned “{plain(issue["phrase"]["form"], now)}”. {line}'
     issue["line"] = line
     issue["resolved_at"] = time.time()
 
 
+def some(n, what): return f"{n} {what}{'' if n == 1 else 's'}"
+
+
+def lasted(seconds):
+    """How long a forest stood, in words. Past a day the seconds no longer matter."""
+    minutes, seconds = divmod(int(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    days, hours = divmod(hours, 24)
+    units = ((days, "day"), (hours, "hour"), (minutes, "minute"), (0 if days else seconds, "second"))
+    return " ".join(some(n, unit) for n, unit in units if n) or "less than a second"
+
+
 def lost(issue):
     """The end of a forest, as everyone is told it: how long it stood and how many fires remained, then the action that ended it."""
-    def some(n, what): return f"{n} {what}{'' if n == 1 else 's'}"
-    minutes, seconds = divmod(int(issue["stood"]), 60)
-    hours, minutes = divmod(minutes, 60)
-    duration = " ".join(some(n, unit) for n, unit in ((hours, "hour"), (minutes, "minute"), (seconds, "second")) if n)
-    total = some(issue["fires"], "lit clearing") if "fires" in issue else some(issue.get("places", issue.get("players", 0)), "clearing")
+    duration = lasted(issue["stood"])
+    total = some(issue.get("places", issue.get("players", 0)), "campsite")
     # A public ending can outlive the speaker. Never quote the raw request.
     words = issue.get("spoken") or describe(issue.get("steps", []))
     account = f" The last action {location(issue)} was “{words}”." if words else ""
-    return {"score": f"Stood {duration or 'less than a second'}, {total}.", "from": issue["clearing"],
+    return {"score": f"Stood {duration}, {total}.", "from": issue["campsite"],
             "line": f"{issue['caught']} The forest is gone.{account} I still remember the words."}
 
 
@@ -241,8 +270,8 @@ def read(text, ref, mine, *, everyday=False, teaching=False, grammar=None):
         grammar = SPARK
 
     def dry(step, place=mine["name"]):
-        thing = step["args"]["thing"]
-        allowed = {"feed": ("log",), "tint": LICHEN, "build": BUILDABLE, "clear": KNOWN}
+        thing = step["args"].get("thing", SPARKED)
+        allowed = {"add": ("kindling", "log", "logs"), "spark": (SPARKED,), "tint": LICHEN, "douse": ("fire",)}
         return step["args"]["place"] == place and thing in allowed.get(step["tool"], ())
     request = whole(text, mine)
     got = grammar.read(request, ref, dry)
@@ -251,18 +280,16 @@ def read(text, ref, mine, *, everyday=False, teaching=False, grammar=None):
         # with a neutral place, keeping the kernel's own validated plan.
         form = portable(request, mine)
         if form.endswith(" at {P}") and any(concrete(p["form"], text) == form for p in grammar.known()):
-            local = grammar.read(form.removesuffix("{P}") + "the clearing", ref,
-                                 lambda step: dry(step, "clearing"))
+            local = grammar.read(form.removesuffix("{P}") + "the campsite", ref,
+                                 lambda step: dry(step, "campsite"))
             if local["status"] == "steps" and exact_phrase(local, text, mine):
                 got = dict(local, steps=[dict(step, place=mine["name"]) for step in local["steps"]])
     if got["status"] == "steps" and got["steps"]: return {**got, "parts": [text]}
-    places = {s["place"] for s in got.get("steps", [])} & {c["name"] for c in WORLD.clearings()} - {mine["name"]}
+    places = {s["place"] for s in got.get("steps", [])} & {c["name"] for c in WORLD.campsites()} - {mine["name"]}
     if places: return {"elsewhere": places.pop()}
     line = text.lower().strip(" .!?")
     parts = split(line)
     if len(parts) < 2:
-        if (everyday or teaching) and (action := ordinary_action(text, teaching=teaching)):
-            return read(action, ref, mine, grammar=grammar)
         return {"lost": text}
     steps, clauses, used, segments = [], [], [], []
     phrase = None
@@ -295,12 +322,10 @@ def exact_phrase(got, words, mine):
     return bool(phrase and concrete(phrase["form"], words) == portable(whole(heard(words), mine), mine))
 
 
-def reading(got, fuel=(), *, request=None):
-    """Bind a preview to its meaning, nested lessons and the fire risk shown here."""
+def reading(got):
+    """Bind a preview to its meaning and nested lessons."""
     versions = lesson_revisions(got["phrase"]["form"], got["used"]) if got["phrase"] else {}
-    plan = [got["steps"], got["used"], versions, fuel]
-    if request is not None:  # A whole request is never interchangeable with a single spell.
-        plan.append(request)
+    plan = [got["steps"], got["used"], versions]
     return hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
 
 
@@ -323,11 +348,11 @@ def turn_phrases(got, ref, learned):
 
 
 def _turn(here, turns, number=None):
-    """Latest or specified turn, always scoped to the current forest and clearing."""
+    """Latest or specified turn, always scoped to the current forest and campsite."""
     if not here:
         return None
     return next((turn for turn in reversed(turns)
-                 if turn["clearing"] == here["name"] and (number is None or turn["id"] == number)), None)
+                 if turn["campsite"] == here["name"] and (number is None or turn["id"] == number)), None)
 
 
 def last(ref):
@@ -338,17 +363,20 @@ def _undo_target(here, turns):
     """Skip refusals and unchanged turns. Pending work and undo both end the search."""
     if not here: return None
     for turn in reversed(turns):
-        if turn["clearing"] != here["name"] or turn["status"] == "refused":
+        if turn["campsite"] != here["name"] or turn["status"] == "refused":
             continue
         if turn["status"] != "merged" or "stood" in turn:
             return None
         if Change.recorded(turn):
-            return turn
+            # A change only to things older forests had would take back nothing anyone can see.
+            unseen = not Change.recorded(dict(turn, before=current(turn["before"]), after=current(turn["after"])))
+            return None if unseen or World.undo_expired(turn) else turn
 
 
 def calls(steps):
-    """Steps as the kernel's own tool calls, in whichever clearing they are said."""
-    return [{"call": s["tool"], "args": {"thing": s["thing"], "place": "{P}"}} for s in steps]
+    """Steps as the kernel's own tool calls, in whichever campsite they are said."""
+    return [{"call": s["tool"], "args": {"place": "{P}", **({} if s["tool"] == "spark" else {"thing": s["thing"]})}}
+            for s in steps]
 
 
 def request_context(pending, ref, mine):
@@ -370,31 +398,6 @@ def request_context(pending, ref, mine):
     return list(clauses(heard(pending.request)))
 
 
-def mist_steps(color, mine):
-    return [dict(tool="tint", thing=color, place=mine["name"]),
-            dict(tool="build", thing="mist", place=mine["name"])]
-
-
-def color_examples(color, tail, ref, mine):
-    """Only direct, current, confirmed lessons can seed a family."""
-    latest = {row["form"]: row for row in chronicle.lessons(WORLD)}
-    examples = {}
-    for other in LICHEN:
-        if other == color:
-            continue
-        words = f"{other} {tail}"
-        form = words + " at {P}"
-        row = latest.get(form)
-        if not row or not row.get("revision") or row.get("woven_from"):
-            return None
-        got = read(words, ref, mine)
-        if (got.get("steps") != mist_steps(other, mine) or not got.get("phrase")
-                or got["phrase"]["form"] != form or len(got["used"]) != 1 or SPARK.wary(got["used"])):
-            return None
-        examples[form] = row["revision"]
-    return examples if len(examples) >= 2 else None
-
-
 def lesson_revisions(form, used):
     """Include the form being replaced and the nested lessons in its proposed meaning."""
     forms = {form, *(SPARK.phrase(i)["form"] for i in used)}
@@ -402,7 +405,7 @@ def lesson_revisions(form, used):
 
 
 def retry_words(mine):
-    """A new clearing with the same name can revisit the words that ended the last forest."""
+    """A new campsite with the same name can revisit the words that ended the last forest."""
     ended = next((i for i in reversed(WORLD.issues) if "stood" in i), None)
     if not ended or ended.get("retired") or ended.get("title") != mine["title"] or not ended.get("used"): return None
     live = {row.id for row in SPARK.rows()}
@@ -415,7 +418,7 @@ def retry_words(mine):
 
 def place_memory(place, turns, *, enduring=False, after=None):
     """A greeting needs a surviving trace. An explicit map lookup can also recall the past."""
-    local = [i for i in reversed(turns) if i["clearing"] == place["name"]]
+    local = [i for i in reversed(turns) if i["campsite"] == place["name"]]
     if not any(i.get("phrase") for i in local): return None
     live = {row.id for row in SPARK.rows()}
 
@@ -432,19 +435,17 @@ def place_memory(place, turns, *, enduring=False, after=None):
     memory = chronicle.place_memory(WORLD, place, ((witnessed_words(i), i) for i in local),
                                     enduring=enduring, after=after)
     if enduring and memory:
-        # Let the trace stand in for the scenery, keeping heat, hazards and directions.
+        # Let the trace stand in for the scenery, keeping heat and directions.
         conditions = [FIRE_TEXT.get(place["fire"], "It’s cold tonight.")]
-        conditions.extend(WILD[t] for t in catches(place["things"]))
-        if "sign" in place: conditions.append(sign_line(place["sign"]))
         memory["conditions"] = " ".join(conditions)
     return memory
 
 
-def at(mark, clearings=None):
+def at(mark, campsites=None):
     """Public map coordinates. A place with the same name after regrowth is distinct."""
     if not mark: return ""
-    if clearings is None: clearings = WORLD.map_places()
-    return next((c["ref"] for c in clearings if c["mark"] == mark), "")
+    if campsites is None: campsites = WORLD.map_places()
+    return next((c["ref"] for c in campsites if c["mark"] == mark), "")
 
 
 def _current_origin(phrase):
@@ -458,26 +459,36 @@ def _current_origin(phrase):
 
 
 def forest(ref="", since=None, *, known=(), find="", focus="", issue=None, mark=None, after=None):
-    # The worker lands the clearing, standing and reply together under this lock.
-    # A poll must never report a finished turn alongside the previous clearing.
+    # The worker lands the campsite, standing and reply together under this lock.
+    # A poll must never report a finished turn alongside the previous campsite.
     with WORLD.lock:
-        clearings = WORLD.map_places()
-        if mark is not None: ref = at(mark, clearings)
-        return _forest(ref, since, known, find, focus, issue, clearings, WORLD.current(), after)
+        campsites = WORLD.map_places()
+        if mark is not None: ref = at(mark, campsites)
+        return _forest(ref, since, known, find, focus, issue, campsites, WORLD.current(), after)
 
 
-def _visible_clearings(clearings, ref, known, wanted, now, over):
+def _visible_campsites(campsites, ref, known, wanted, now, over):
     """Annotate only the copies in this snapshot. A search must match a full name."""
     known, match, visible = set(known), None, []
-    for c in clearings:
+    for c in campsites:
         if wanted and any(wanted == n.casefold() for n in names(c)):
             match = c["name"]
         if c["ref"] != ref and c["name"] != match and c.get("mark") not in known:
             continue
         c = copy.deepcopy(c)
         stage = fire(c, now) if not over else None
-        c.update(ecology=ecology(c, now), look=(seen_in(c) + " " + FIRE_TEXT.get(stage, "")).strip(), fire=stage,
-                 lit=stage in ("blazing", "burning", "embers"), burned=bool(over))
+        # A dying fire nobody has fed shows where it is going. The spirit names no rule.
+        risk = None if over else danger(c, now)
+        sparks = "" if risk is None else " Sparks drift out past the fire pit."
+        # urgency: how near the escape is, for the picture to build toward. The words stay the same throughout.
+        if sparks: c.update(sparks=True, urgency=round(risk, 2))
+        if not over and fireflies(c, now): c["doused"] = True
+        hearth = LAID if c.get("laid") and stage not in LIT else FIRE_TEXT.get(stage, "")
+        c.update(look=(seen_in(c) + " " + hearth).strip() + sparks, fire=stage,
+                 lit=stage in LIT, burned=bool(over), logs=logs(c, now))
+        # The sky's answer, in its spell's colour, while it lasts. Its record stays on the server.
+        sky = c.pop("northern", None)
+        if not over and (color := aurora({"northern": sky}, now)): c["aurora"] = color
         visible.append(c)
     return visible, match
 
@@ -485,69 +496,70 @@ def _visible_clearings(clearings, ref, known, wanted, now, over):
 def _local_words(mine, turns):
     if not mine: return []
     mark = map_mark(mine)
-    words = dict.fromkeys(row["words"] for row in chronicle.lessons(WORLD) if row.get("mark") == mark)
+    live = chronicle.lessons(WORLD)
+    words = dict.fromkeys(row["words"] for row in live if row.get("mark") == mark)
+    # A forgotten spell's casts stay in the Chronicle, but are no words to offer here.
+    forgotten = {row["form"] for row in WORLD.lessons if row.get("retired")} - {row["form"] for row in live}
     for turn in turns:
-        if turn["clearing"] == mine["name"] and turn.get("spoken") and chronicle.witnessed_change(turn):
+        if (turn.get("phrase") or {}).get("form") in forgotten: continue
+        if turn["campsite"] == mine["name"] and turn.get("spoken") and chronicle.witnessed_change(turn):
             words[turn["spoken"]] = None
     return list(words)
 
 
-def _fire_care(stage, stock, ideas):
-    if not stage:
-        return []
-    if stage == "cold":
-        return ["relight the fire"]
-    care = ["add a log" if stock else HOW["log pile"]]
-    if stage == "blazing" and stock:
-        for item in ("bench", "lantern", "rug", "kettle"):
-            if HOW[item] in ideas:
-                care.insert(0, HOW[item])
-                break
-    if 0 < stock < PILE:
-        care.append(HOW["log pile"])
-    return care
+def _fire_care(mine):
+    """The next of the fire's sentences that would do something here."""
+    if mine["fire"] in LIT: return [FEED] if logs(mine) else []
+    if mine.get("laid"): return [STRIKE]
+    return [KINDLE]
 
 
 def _actions(mine, over, turns):
     """Keep the full teaching vocabulary separate from actions useful right now."""
     local = _local_words(mine, turns)
-    ideas = [how for t, how in HOW.items() if mine and t not in SKY and t not in mine["things"]]
-    care = []
+    ideas = []
     if mine and not over:
-        stage, stock = mine["fire"], logs(mine)
-        care = _fire_care(stage, stock, ideas)
-        # Offer one build before the weather and color choices.
-        weather = [f"clear the {k}" if mine.get(k) else HOW[k] for k in SKY]
-        colors = [f"wear {color}" for color in LICHEN if color != mine.get("lichen", "green")]
-        ideas[1:1] = weather + colors
-        if stock < PILE and HOW["log pile"] not in ideas:
-            ideas.append(HOW["log pile"])
-        ideas.extend(f"clear the {item}" for item in WILD if item in mine["things"])
-    asks = list(dict.fromkeys([*care, *ideas]))
+        ideas = _fire_care(mine)
+        # The spirit's own magic needs a fire here. The aurora is never offered: it is for finding.
+        if mine["fire"] in LIT:
+            ideas += [f"turn {color}" for color in SUGGESTED if color != mine.get("lichen", "green")] + [DOUSE]
+    asks = list(ideas)
     if mine and not over:
         # Teaching can include steps that are already complete or not yet possible here.
-        ideas.extend(how for how in HOW.values() if how not in ideas)
-        ideas.extend(f"clear the {item}" for item in WILD if item not in mine["things"])
-        if "add a log" not in ideas: ideas.append("add a log")
-        ideas.append(f'wear {mine.get("lichen", "green")}')
+        ideas.extend(words for words in FIRE_WORDS if words not in ideas)
+        ideas.append(f'turn {mine.get("lichen", "green")}')
     return {"phrases": local, "ideas": ideas, "asks": asks}
+
+
+def guesses(words, mine, turns):
+    """What unfamiliar words might mean here: what they sound like, then tending, then what the campsite lacks."""
+    known = _actions({**mine, "fire": fire(mine)}, None, turns)
+    # Its own magic is what words most often lean toward, whether or not there is light for it yet.
+    # A colour named anywhere in them is the likeliest meaning, the last one first: "sky blue" is blue.
+    named = [f"turn {w}" for w in reversed(re.findall(r"[a-z]+", words.lower())) if w in LICHEN and w != mine.get("lichen", "green")]
+    sounds = [idea for idea in known["ideas"] if hints_at(words, idea)]
+    # Asking for a fire means a fire: a spark, once kindling is waiting.
+    lighting = [STRIKE if mine.get("laid") else LIGHT] if lights_fire(words) and not lit(mine) else []
+    # Wood is spent only when someone asks for a log by name. A guess never burns it.
+    return [idea for idea in dict.fromkeys([*named, *lighting, *sounds, *known["asks"], *known["ideas"]]) if idea != FEED]
 
 
 def _recent_clauses(mine, turns):
     """Read the latest uninterrupted run here, newest public clause first."""
     newer = None
     for turn in reversed(turns):
-        if turn["clearing"] != mine["name"]:
+        if turn["campsite"] != mine["name"]:
             # Other visitors can act elsewhere after this run, but never join two runs.
             if newer is not None: break
             continue
         at = turn.get("at")
-        if newer is not None and (at is None or not 0 <= newer - at < BLAZING_SECONDS):
+        if newer is not None and (at is None or not 0 <= newer - at < OCCASION_SECONDS):
             break
         if turn.get("retired") or turn["status"] != "merged" or turn.get("outcome") != "changed":
             break
         steps = turn["steps"]
-        if not steps or any("sign" in s or s["tool"] not in ("build", "clear", "tint", "feed") for s in steps):
+        # Only steps the spirit can still take can be named. Older forests had others.
+        if not steps or any(s["tool"] not in ("add", "spark", "tint", "douse") for s in steps):
             break
         if "performed" in turn:
             if not turn["performed"] or not all(turn["performed"]): break
@@ -592,13 +604,12 @@ def _routine(turn, prior):
     """Recognize only a sequence the ordinary naming interaction can reproduce."""
     def eligible(t):
         return (t and t.get("at") is not None and t.get("outcome") == "changed"
-                and t["status"] == "merged" and not t.get("retired") and not t.get("used")
-                and all(step["thing"] != "sign" for step in t["steps"]))
+                and t["status"] == "merged" and not t.get("retired") and not t.get("used"))
 
     if not eligible(turn):
         return None
     # Recognition still compares one compound request or a pair of nearby turns.
-    mine = {"name": turn["clearing"]}
+    mine = {"name": turn["campsite"]}
     words = _sequence(mine, [turn])
     if words or not eligible(prior):
         return words
@@ -606,16 +617,8 @@ def _routine(turn, prior):
 
 
 def _already_named(words):
-    # Use the latest public definition, including object patterns taught by example.
-    latest = {lesson["form"]: lesson["meaning"] for lesson in chronicle.lessons(WORLD)}
-    for form, meaning in latest.items():
-        if words == meaning:
-            return True
-        if "{X}" in form:
-            action, _, rest = words.partition(", then ")
-            if action in HOW.values() and rest == meaning.partition(", then ")[2]:
-                return True
-    return False
+    # Use the latest public definition.
+    return any(words == lesson["meaning"] for lesson in chronicle.lessons(WORLD))
 
 
 def _third_time(issue):
@@ -623,8 +626,8 @@ def _third_time(issue):
     if issue.get("used"):
         return False
     turns = WORLD.current()
-    here = issue["clearing"]
-    prior = next((t for t in reversed(turns) if t["id"] < issue["id"] and t["clearing"] == here), None)
+    here = issue["campsite"]
+    prior = next((t for t in reversed(turns) if t["id"] < issue["id"] and t["campsite"] == here), None)
     words = _routine(issue, prior)
     if not words:
         return False
@@ -634,10 +637,10 @@ def _third_time(issue):
     for turn in turns:
         if turn["id"] > issue["id"]:
             break
-        place = turn["clearing"]
+        place = turn["campsite"]
         earlier = previous.get(place)
         previous[place] = turn
-        if turn.get("repetition") and place == here and issue["at"] - turn["at"] < BLAZING_SECONDS:
+        if turn.get("repetition") and place == here and issue["at"] - turn["at"] < OCCASION_SECONDS:
             return False
         # Most of a long history ends in a different action. Skip reconstructing it.
         if not issue.get("performed") and not turn.get("performed") and turn.get("steps"):
@@ -648,7 +651,7 @@ def _third_time(issue):
             continue
         last_time = seen.get(place)
         seen[place] = turn["at"]
-        if last_time is None or turn["at"] - last_time >= BLAZING_SECONDS:
+        if last_time is None or turn["at"] - last_time >= OCCASION_SECONDS:
             occasions += 1
             if occasions == 3:
                 return turn["id"] == issue["id"] and not _already_named(words)
@@ -656,12 +659,12 @@ def _third_time(issue):
 
 
 def public_line(turn):
-    """Old sign receipts may contain an inscription. Narrate the change afresh."""
+    """Old sign receipts may contain an inscription. Narrate a retired turn afresh."""
     if "stood" in turn:
         return lost(turn)["line"]
     if turn["status"] == "merged" and "after" in turn:
         change = Change.recorded(turn)
-        if change.sign or turn.get("retired"):
+        if turn.get("retired") or any(t in RETIRED for t in (*turn.get("before", ()), *turn.get("after", ()))):
             return chronicle.passage(turn, change) or "Nothing changed."
     return turn.get("line")
 
@@ -670,10 +673,11 @@ def _receipt(turn):
     if not turn:
         return None
     line = "That change was taken back." if turn["status"] in ("not like that", "undone") else public_line(turn)
-    receipt = {"id": turn["id"], "status": turn["status"], "line": line}
+    receipt = {"id": turn["id"], "status": turn["status"], "line": line,
+               **({"flicker": turn["flicker"]} if "flicker" in turn else {})}
     if "stood" in turn:
         return dict(receipt, outcome="lost", line=lost(turn)["line"])
-    # Describe this turn even if a visitor has since changed the clearing.
+    # Describe this turn even if a visitor has since changed the campsite.
     if chronicle.witnessed_change(turn):
         receipt["changed"] = True
         if words := turn.get("spoken"):
@@ -696,11 +700,11 @@ def _latest_change(turn, undo):
     }
 
 
-def _forest(ref, since, known, find, focus, issue, clearings, turns, after):
+def _forest(ref, since, known, find, focus, issue, campsites, turns, after):
     over = next((turn for turn in turns if "stood" in turn), None)
     now = time.time()
     wanted = place_name(find).casefold() if not over else ""
-    visible, match = _visible_clearings(clearings, ref, known, wanted, now, over)
+    visible, match = _visible_campsites(campsites, ref, known, wanted, now, over)
     # A focus can select only an already discovered place. Never search by marker alone.
     mine = next((c for c in visible if c["ref"] == ref), None)
     undo = _undo_target(mine, turns) if not over else None
@@ -708,6 +712,8 @@ def _forest(ref, since, known, find, focus, issue, clearings, turns, after):
         target = next((c for c in visible if c["name"] == match), None)
     else:
         target = next((c for c in visible if focus and c.get("mark") == focus), None)
+    past = [i["stood"] for i in WORLD.issues if i.get("stood") is not None]
+    age = now - min(c.get("since", now) for c in campsites) if campsites and not over else None
     # A later visit can land a turn before this tab receives its own result.
     return {
         "you": mine and mine["name"],
@@ -715,16 +721,30 @@ def _forest(ref, since, known, find, focus, issue, clearings, turns, after):
         "last": _latest_change(_turn(mine, turns), undo),
         "sequence": recent_sequence(mine, turns) if not over else None,
         "receipt": _receipt(_turn(mine, turns, issue)) if issue else None,
-        "clearings": visible,
+        "campsites": visible,
         "match": match,
         "memory": place_memory(target, turns) if target and not over else None,
         "arrival_memory": place_memory(mine, turns, enduring=True, after=after) if mine and not over else None,
         "echoes": list(chronicle.echoes(turns, mine["name"], map_mark(mine), since))
                   if mine and not over and since is not None else [],
         "free": [] if mine else WORLD.free()[:1],
-        "fires": over.get("fires") if over else sum(lit(c, now) for c in clearings),
+        "fires": over.get("fires") if over else sum(lit(c, now) for c in campsites),
         "rings": sum(bool(i.get("regrown")) for i in WORLD.issues),
         "over": lost(over) if over else None,
+        # The time to beat, and how long this forest has stood since its first campsite.
+        "record": lasted(max(past)) if past else None,
+        "standing": lasted(age) if age is not None else None,
+        # The forest as tree rings: how long each one stood, this one's age, and its campsites by whether a fire is lit.
+        "past": past, "age": age, "glades": [lit(c, now) for c in campsites],
+        # A light shows the way there. Each fire burning now can be followed by this, and by nothing once it is out.
+        "lights": [light(c["mark"]) if not over and lit(c, now) else None for c in campsites],
+        "doused": [not over and fireflies(c, now) for c in campsites],
+        # The sky's answer over each campsite, in its spell's colour, so the map can join the places it travelled.
+        "skies": [None if over else aurora(c, now) for c in campsites],
+        # Where each was made, for those whose maker chose: an offset from the first spark.
+        "spots": [c.get("spot") for c in campsites],
+        # Whether the spirit knows any taught words anywhere. Words outlive a burned forest, not a clean slate.
+        "remembers": bool(SPARK.known()),
         **_actions(mine, over, turns),
     }
 
@@ -732,42 +752,64 @@ def _forest(ref, since, known, find, focus, issue, clearings, turns, after):
 def look(ref="", find="", issue=None, *, mark=None):
     """An agent can also look up a place by its public name."""
     seen = forest(ref, find=find, issue=issue, mark=mark)
-    mine = next((c for c in seen["clearings"] if c["name"] == seen["you"]), None)
+    mine = next((c for c in seen["campsites"] if c["name"] == seen["you"]), None)
     if seen["over"]: return {"receipt": seen["receipt"], "look": "There's nothing left but ash.", "over": f"{seen['over']['score']} {seen['over']['line']}"}
-    if not mine: return {"expired": True, "reply": "Find a clearing by name first."}
+    if not mine: return {"expired": True, "reply": "Find a campsite by name first."}
 
     def view(c):
-        return {"clearing": c["name"], "title": c.get("title"), "look": c["look"], "here": c["things"], "ecology":c["ecology"],
-                "fire": c["fire"], "logs": logs(c),
-                **({"sign": c["sign"]} if "sign" in c else {})}
+        return {"campsite": c["name"], "title": c.get("title"), "look": c["look"], "here": c["things"],
+                "fire": c["fire"], "logs": logs(c)}
 
-    near = [c for c in seen["clearings"] if c["name"] != seen["you"]]
-    return {**view(mine), "mark": seen["mark"], "last": seen["last"], "receipt": seen["receipt"], "neighbours": [view(c) for c in near],
+    near = [c for c in seen["campsites"] if c["name"] != seen["you"]]
+    return {**view(mine), "mark": seen["mark"], "last": seen["last"], "receipt": seen["receipt"], "match": seen["match"],
+            "neighbours": [view(c) for c in near],
             "sequence": seen["sequence"], "phrases": [], "ideas": seen["asks"], "parts": seen["ideas"]}
 
 
-def enter(text, *, create=False):
-    """Opening a place has no side effects. Creating a missing place is a separate choice."""
+def enter(text, spot=None, visitor=None):
+    """A name is a path. Taking one nobody has taken makes its campsite, where the visitor pointed if they did."""
     try:
+        if visitor: visitor_name(str(visitor))
         title = valid_title(text)
     except ValueError as error:
         return {"reply": str(error)}
     with ACTION_LOCK, WORLD.lock:
+        # A lookup settles unattended fires, even on the first request in hours.
+        here = WORLD.find(title)
         over = WORLD.over()
-        here = None if over else WORLD.find(title)
-        if not here and not create:
-            return {"missing": True, "title": title, "reply": f"Shall we make “{title}”?\nAnyone who finds it can change the clearing."}
-        created = not here
+        created = bool(over) or not here
         if created:
             with WORLD.batch():
                 if over:
                     WORLD.regrow()
-                here = WORLD.join(title)
-        return {"title": here["title"], "mark": map_mark(here), "clearing": here["name"], "created": created}
+                here = WORLD.join(title, spot)
+        return {"title": here["title"], "mark": map_mark(here), "campsite": here["name"], "created": created}
 
 
-def name_clearing(ref, text):
-    """Serialize naming with drafts, which replace the entire clearing when they land."""
+GONE = "That light has gone out."
+
+
+def follow(token, visitor=None):
+    """A light shows the way there: arrive at the campsite whose fire is burning now, as its name would lead.
+    Nothing is made and nothing is written. A fire that has gone out, or a forest that has, leads nowhere."""
+    try:
+        if visitor: visitor_name(str(visitor))
+    except ValueError as error:
+        return {"reply": str(error)}
+    with WORLD.lock:
+        # Reading the map settles unattended fires first, as a lookup by name does.
+        campsites = WORLD.map_places()
+        if over := WORLD.over():
+            return {"reply": lost(over)["line"]}
+        now = time.time()
+        here = next((c for c in campsites if lit(c, now) and light(c["mark"]) == token), None)
+        if not here:
+            return {"reply": GONE}
+        return {"title": here["title"], "mark": here["mark"], "campsite": here["name"], "created": False}
+
+
+def name_campsite(ref, text):
+    """Serialize naming with drafts, which replace the entire campsite when they land."""
     if not ACTION_LOCK.acquire(blocking=False):
         return {"reply": "I’m still working. Try the name again in a moment."}
     try:
@@ -775,7 +817,7 @@ def name_clearing(ref, text):
         if pending and pending["status"] in ("open", "building"):
             return {"reply": "Let me finish your last request first."}
         try:
-            title = WORLD.name_clearing(ref, text)
+            title = WORLD.name_campsite(ref, text)
         except ValueError as error:
             return {"reply": str(error)}
         return {"title": title, "reply": f"We’ll call this place {title}. Its earlier names still lead here."}
@@ -792,25 +834,16 @@ def book(ref):
 def whisper(place):
     """One detail the spirit can notice here, without offering a solution."""
     heat = fire(place)
-    things = place["things"]
+    if heat == "embers" and place.get("live"):
+        return "Sparks are drifting out past the fire pit."
     if heat == "cold":
         return "I curled up in the ashes. They’re cold all the way through."
     if heat == "embers":
         return "There’s a little red heart beating under the ash."
-    if heat and "kettle" in things:
-        return "Listen. The kettle is singing almost the same note as the fire."
-    if place.get("mist") and "lantern" in things:
-        return "The mist has made a little moon of the lantern."
-    if place.get("aurora"):
+    if aurora(place):
         return "When the sky moves like that, I can’t help swaying with it."
-    if "bench" in things:
-        return "There’s room for two on the bench. I don’t take up much space."
     if heat:
         return "I can feel the fire all the way out to the tips of my lichen."
-    if place.get("mist"):
-        return "Be very still. You can feel the mist gathering on your eyelashes."
-    if "flowers" in things:
-        return "I’m trying to learn the names the bees have for these flowers."
     return {
         "pines": "When the wind moves through the pines, I can hear the sea.",
         "birch": "Put an ear to a birch. I like to listen to the water climbing.",
@@ -821,19 +854,37 @@ def whisper(place):
     }[place["terrain"]]
 
 
+NOBODY = {"spark": "Nobody has lit a fire here yet.", "douse": "Nobody has put out a fire here yet.",
+          "log": "Nobody has added a log here yet.", "kindling": "Nobody has added kindling here yet.",
+          "lichen": "Nobody has changed my colour here."}
+
+
+def ago(seconds):
+    """How long ago, the way the spirit would say it."""
+    minutes, hours, days = int(seconds // 60), int(seconds // 3600), int(seconds // 86400)
+    if minutes < 2: return "just now"
+    if hours < 1: return f"{minutes} minutes ago"
+    if days < 1: return "an hour ago" if hours == 1 else f"{hours} hours ago"
+    return "yesterday" if days == 1 else f"{days} days ago"
+
+
 @dataclass
 class Dialogue:
     """One conversation at a place. HTTP reconstructs it from this tab's words on each turn."""
     ref: str
     agent: bool = False
-    # Only an in-process study replay can cast without the forest-loss review.
-    scripted: bool = False
+    visitor: str | None = None  # the name this visitor goes by, if they gave one
     question: Question | None = None
     about: str | None = None
 
     def respond(self, action, body):
         """Rebuild a review from text only. Never execute client-supplied plans or share pending words."""
         text = str(body.get("text", "")).strip()
+        if self.visitor is not None:
+            try:
+                self.visitor = visitor_name(str(self.visitor))
+            except ValueError as problem:
+                return {"failed": True, "reply": str(problem)}
         if len(text) > 200 or (action == "confirm" and len(str(body.get("definition", ""))) > 200):
             return {"failed": True, "reply": "Please shorten that to 200 characters or fewer."}
         here = WORLD.of(self.ref)
@@ -842,13 +893,7 @@ class Dialogue:
             if problem:
                 return problem
             if action == "confirm":
-                if body["question"].get("color_pattern"):
-                    review = self.color_review(here)
-                    if not review or body.get("definition") != review["definition"]:
-                        self.cancel()
-                        return {"stale": True, "reply": "Those words have changed. Ask me again."}
-                else:
-                    review = self.teach(str(body.get("definition", "")))
+                review = self.teach(str(body.get("definition", "")))
                 if not review.get("confirm"): return self.export(review, here)
                 # Older clients used source="save" to opt out of a trial.
                 try_now = body.get("try_now", body.get("source") != "save")
@@ -874,8 +919,14 @@ class Dialogue:
             if self.about and len(self.about) > 200: self.about = None
             answer = self.say(text, source if source in ("book", "input", "echo", "map") else "api",
                               body.get("reading"), body.get("hearth"), command_only=action == "command",
-                              review_risk=not self.scripted,
                               observed=body.get("observed"), arrival=body.get("arrival"), after=body.get("after"))
+        elif action == "guess":
+            problem = self._restore_question(body.get("question"), here)
+            if problem:
+                return problem
+            # Turning down a name for what we just did leaves the words to be guessed at like any others.
+            self.question = replace(self.question, memory=None)
+            answer = self.guess(body.get("tried"))
         elif action == "undo": answer = self.undo(body.get("issue"), body.get("undo"))
         elif action == "listen": answer = self.listen()
         elif action == "preview": answer = self.preview(text)
@@ -891,9 +942,9 @@ class Dialogue:
         elif action == "name":
             if body.get("previous") != here["title"]:
                 return {"failed": True, "reply": "The name has changed. Cancel and tap the new name to try again."}
-            return name_clearing(self.ref, text)
+            return name_campsite(self.ref, text)
         else: raise ValueError("Unknown move")
-        if answer.get("confirm") and body.get("visual") is True and self.question:
+        if answer.get("confirm") and (body.get("visual") is True or action == "guess") and self.question:
             if effects := self.question.demonstration():
                 answer["demonstration"] = effects
         return self.export(answer, here)
@@ -901,7 +952,7 @@ class Dialogue:
     def _restore_question(self, q, here):
         """Reconstruct the question from this tab's words and the public record."""
         if not isinstance(q, dict) or q.get("mark") != map_mark(here):
-            return {"reply": "Ask me again in this clearing.", "stale": True}
+            return {"reply": "Ask me again in this campsite.", "stale": True}
         request, words = q.get("request"), q.get("words")
         if "correction" in q or not all(isinstance(t, str) and 0 < len(t) <= 200 for t in (request, words)):
             return {"reply": "Which words should I learn?", "stale": True}
@@ -921,7 +972,7 @@ class Dialogue:
         turns = WORLD.current()
         if type(memory) is not int or not _turn(here, turns, memory):
             self.cancel()
-            return {"reply": "The clearing has changed. Ask me again.", "stale": True}
+            return {"reply": "The campsite has changed. Ask me again.", "stale": True}
         latest = _turn(here, turns)["id"]
         changed = latest != memory or not recent_sequence(here, turns, single=True)
         self.question = replace(self.question, memory=memory, interrupted_by=latest if changed else None)
@@ -931,8 +982,6 @@ class Dialogue:
             q = self.question
             answer["question"] = {"words": plain(q.asked, here), "mark": map_mark(here),
                                   "request": q.request, "inventing": q.inventing}
-            if q.lesson and q.lesson.examples:
-                answer["question"]["color_pattern"] = True
             if q.memory:
                 answer["question"]["memory"] = q.memory
         if self.about: answer["about"] = self.about
@@ -950,11 +999,11 @@ class Dialogue:
             if ((observed is not None and observed != (latest["id"] if latest else 0))
                     or (arrival is not None and arrival != (memory["trace"] if memory else ""))
                     or (arrival is None and observed is not None and latest and latest["status"] == "undone")):
-                return {"reply": "The clearing has changed. Ask me again." if changes
+                return {"reply": "The campsite has changed. Ask me again." if changes
                         else "I can’t tell which words they used here."}
             if changes:
                 recent = next((i for i in reversed(WORLD.current()) if i["id"] > (after or 0)
-                               and i["clearing"] == visit["you"] and chronicle.witnessed_change(i)), None)
+                               and i["campsite"] == visit["you"] and chronicle.witnessed_change(i)), None)
                 if not recent:
                     return {"reply": "It’s quiet here. Nothing has changed."}
                 # A plain action or a removal can leave an older spell visible.
@@ -972,54 +1021,38 @@ class Dialogue:
 
     def _run_command(self, intent, said, source, mine, observed=None, arrival=None, after=None):
         """Only a recognized command gets here. Literal arguments never become build instructions."""
-        kind, subject, resource = intent
-        if kind == "needs":
-            return {"reply": ecology(mine, time.time())["line"]}
+        kind, subject, _ = intent
         if kind in ("arrival", "changes"):
             return self._arrival_reply(kind == "changes", observed, arrival, after)
         if kind == "rename":
             return {"previous": mine["title"], "naming": subject, "reply": "What shall we call this place?"}
-        if kind == "supply":
-            now = time.time()
-            local = ecology(mine, now)
-            donor = WORLD.find(subject)
-            if not donor:
-                return {"failed": True, "reply": "I can’t find that source. Check its full name."}
-            offer = ecology(donor, now)["offer"]
-            if offer != resource or resource != local["need"] or local["supplied_by"]:
-                return {"failed": True, "reply": f'{donor["title"]} offers {offer}. {local["line"]}'}
-            step = dict(tool="supply", thing=resource, source=donor["title"], until=local["renews"], place=mine["name"])
-        elif kind in ("point", "message"):
-            if kind == "point":
-                target = WORLD.find(subject)
-                if not target:
-                    return {"failed": True, "reply": "I can’t find that clearing. Check its full name."}
-                sign = {"to": target["title"]}
-            else:
-                sign = {"text": subject}
-                if not valid_sign(sign):
-                    return {"failed": True, "reply": f"Write 1–{BOARD_LIMIT} characters on the sign, without angle brackets or hidden characters."}
-            step = dict(tool="build", thing="sign", place=mine["name"], sign=sign)
-            if self.agent and kind == "point":
-                step["if_blank"] = True
-        else:
-            if subject.lower() in ("that", "it", "those words", "this expression", "its meaning"):
-                subject = self.about
-                if not subject:
-                    return {"reply": "Which words do you mean?"}
-            if kind in ("meaning", "teacher"):
-                return self.preview(subject, teacher_only=kind == "teacher")
-            if kind == "why":
-                turn = last(self.ref)
-                if (not turn or not turn.get("spoken") or turn["spoken"] != subject or
-                        turn["status"] != "merged" or turn.get("retired")):
-                    return {"reply": "Which words do you mean?"}
-                return {"reply": f'I heard “{subject}”. At the time, that meant “{describe(turn["steps"])}”.'}
-            return self.trace(subject, kind)
+        if kind == "doer":
+            return {"reply": self._doer(subject, mine)}
+        if subject.lower() in ("that", "it", "those words", "this expression", "its meaning"):
+            subject = self.about
+            if not subject:
+                return {"reply": "Which words do you mean?"}
+        if kind in ("meaning", "teacher"):
+            return self.preview(subject, teacher_only=kind == "teacher")
+        if kind == "why":
+            turn = last(self.ref)
+            if (not turn or not turn.get("spoken") or turn["spoken"] != subject or
+                    turn["status"] != "merged" or turn.get("retired")):
+                return {"reply": "Which words do you mean?"}
+            return {"reply": f'I heard “{subject}”. At the time, that meant “{describe(turn["steps"])}”.'}
+        return self.trace(subject, kind)
 
-        self.about = None
-        self.cancel()
-        return self._submit(mine, said, source, {"steps": [step], "used": []})
+    def _doer(self, deed, mine):
+        """Who last did it here, as the memory kernel recalls this forest."""
+        done = chronicle.last_deed(WORLD, mine["name"], deed)
+        if not done:
+            return NOBODY.get(deed) or f"Nobody has turned me {deed.split()[1]} here."
+        issue = done["issue"]
+        mine_too = self.visitor and issue.get("visitor") == self.visitor and not issue.get("agent")
+        name = "You" if mine_too else done["who"][0].upper() + done["who"][1:]
+        colour = f" turned me {Change.recorded(issue).lichen}" if deed.startswith("lichen") else " did"
+        words = f", with “{issue['spoken']}”" if issue.get("spoken") else ""
+        return f"{name}{colour}{words}, {ago(time.time() - issue['at'])}."
 
     def trace(self, words, topic="all"):
         mine = WORLD.of(self.ref)
@@ -1069,7 +1102,7 @@ class Dialogue:
             if rows:
                 story.append(f'I learned to {rows[0]["meaning"]}.')
             if rows and places == [where(rows[0])]:
-                story.append("I saw it change that clearing.")
+                story.append("I saw it change that campsite.")
             elif places:
                 story.append(answers["places"])
             story.extend(changes[1:] if rows else changes)
@@ -1094,7 +1127,9 @@ class Dialogue:
         history = chronicle.lessons(WORLD)
         chronicle.attribute(WORLD, [phrase], history)
         origin = _current_origin(phrase)
-        if origin:
+        if origin and phrase.get("teacher"):
+            credit = f"{phrase['teacher']} taught me those words at {origin}."
+        elif origin:
             credit = f"I learned those words at {origin}."
         elif phrase.get("origin"):
             credit = f"I learned those words at {phrase['origin']} in an earlier forest."
@@ -1102,18 +1137,16 @@ class Dialogue:
             credit = "Those words came from an earlier telling."
         if teacher_only: return {"reply": credit}
         now = time.time()
-        relight, note, fuel = forecast(mine, got["steps"], now)
-        warning = forest_warning(fuel)
-        meaning = describe(got["steps"], relight=relight)
+        note = forecast(mine, got["steps"], now)
+        meaning = describe(got["steps"])
         notice = "These words also have a lesson. " if alternative else ""
-        line = f"{warning}{notice}“{words}” means {meaning}. {credit}{note}"
+        line = f"{notice}“{words}” means {meaning}. {credit}{note}"
         # Publish only the same actions described in the preview. The reading
         # still binds a later request to the exact lesson that was shown.
         steps = [{"tool": step["tool"], "thing": step["thing"]} for step in got["steps"]]
-        answer = {"reply": line, "reading": reading(got, fuel), "words": words, "origin": origin, "steps": steps,
-                  "forest_loss": bool(fuel), "warning": warning,
+        answer = {"reply": line, "reading": reading(got), "words": words, "origin": origin, "steps": steps,
                   "sprig": chronicle.sprigs(history).get(phrase.get("revision"))}
-        if any(step["tool"] == "feed" for step in steps):
+        if any(step["tool"] in ("add", "spark") for step in steps):
             answer["hearth"] = actions.hearth(mine, now)
         if alternative:
             answer["command"] = alternative.label
@@ -1175,12 +1208,12 @@ class Dialogue:
         turn = last(self.ref)
         if observed is not None and observed != turn["id"]:
             self.cancel()
-            return {"reply": "The clearing has changed. Which steps did you mean?"}
+            return {"reply": "The campsite has changed. Which steps did you mean?"}
         self.question = replace(self.question, memory=turn["id"])
         return self.teach(sequence)
 
     def say(self, text, source="input", expected=None, hearth=None, *, learned=None, command_only=False,
-            observed=None, arrival=None, after=None, reviewed_fuel=None, reviewed_steps=None, review_risk=False):
+            observed=None, arrival=None, after=None, reviewed_steps=None):
         mine, said = WORLD.of(self.ref), text
         if hearth is not None and hearth != actions.hearth(mine, time.time()):
             return {"reply": "The fire has changed. Ask me again."}
@@ -1208,10 +1241,21 @@ class Dialogue:
         previous_topic, self.about = self.about, None
         self.cancel()
         text = heard(said)
+        # A question can acquire a costly reading when someone teaches a
+        # spell elsewhere. Only a deliberate cast should run that reading.
+        if expected is None and learned is None and (question := request_question(said)):
+            if question.kind == "request":
+                asked = read(question.subject, self.ref, mine)
+                if exact_phrase(asked, question.subject, mine):
+                    return self.preview(plain(concrete(asked["phrase"]["form"], question.subject), mine))
+                if asked.get("used"):
+                    return {"reply": "Ask me about one spell at a time."}
+            if advice := fire_advice(question, mine):
+                return {"reply": advice}
         got = read(text, self.ref, mine, everyday=True)
         if expected is not None and "steps" not in got:
             return self.preview(said)
-        if "elsewhere" in got: return {"reply": "Open that clearing on the map first. I can only work where we are."}
+        if "elsewhere" in got: return {"reply": "Open that campsite on the map first. I can only work where we are."}
         if "lost" in got:
             # A specific request such as “could you gather …” takes precedence
             # over a generic question. Keep whole accounts ahead of list repair.
@@ -1231,33 +1275,17 @@ class Dialogue:
             if command(plain(words, mine)):
                 return self.reserved_name()
             self.question = Question(words, said)
-            if review := self.color_review(mine):
-                return review
             return self.question.ask(f"“{plain(words, mine)}” is new to me.\nWhat does it mean?")
         if reviewed_steps is not None and got["steps"] != reviewed_steps:
             return {"reply": "The request has changed. Ask me again."}
-        # Speech, suggestions and agent moves use the same whole-turn forecast as
-        # the book. Even a safe direct cast carries the empty risk to the worker, so
-        # another visitor cannot turn it into an unreviewed loss while queued.
-        if expected is not None or review_risk:
-            now = time.time()
-            _, _, reviewed_fuel = forecast(mine, got["steps"], now)
-            if exact_phrase(got, said, mine):
-                if (reviewed_fuel or expected is not None) and reading(got, reviewed_fuel) != expected:
-                    revised = self.preview(said)
-                    if not revised.get("forest_loss"):
-                        revised["reply"] = "Something has changed. " + revised["reply"]
-                    return revised
-            elif reviewed_fuel:
-                # A built-in step or a list has no single Chronicle entry.
-                token = reading(got, reviewed_fuel, request=said)
-                if expected != token:
-                    warning = forest_warning(reviewed_fuel)
-                    return {"reply": warning + "I’d " + describe(got["steps"]) + ".",
-                            "words": said, "reading": token, "hearth": actions.hearth(mine, now),
-                            "forest_loss": True, "warning": warning, "whole_request": True}
-            elif expected is not None:
+        # A reviewed phrase can only be cast with the meaning that was shown.
+        if expected is not None:
+            if not exact_phrase(got, said, mine):
                 return {"reply": "The request has changed. Ask me again."}
+            if reading(got) != expected:
+                revised = self.preview(said)
+                revised["reply"] = "Something has changed. " + revised["reply"]
+                return revised
         if wary := SPARK.wary(got["used"]):  # words that have gone wrong as often as well are taught again before they are used
             words = concrete(wary, said).replace("{P}", f"the {mine['name']}")
             self.question = Question(words, said)
@@ -1267,9 +1295,9 @@ class Dialogue:
                 self.question = Question(words, plain(words, mine))
             return self.question.ask(f"I've done “{plain(words, mine)}” before, and it went wrong. What should I do instead?",
                                      review=plain(words, mine) == retry_words(mine))
-        return self._submit(mine, said, source, got, learned, hearth, reviewed_fuel)
+        return self._submit(mine, said, source, got, learned, hearth)
 
-    def _submit(self, mine, said, source, got, learned=None, hearth=None, reviewed_fuel=None):
+    def _submit(self, mine, said, source, got, learned=None, hearth=None):
         phrase, inside, alongside = turn_phrases(got, self.ref, learned)
         if phrase:
             self.about = plain(concrete(phrase["form"], said), mine)
@@ -1280,11 +1308,11 @@ class Dialogue:
             spoken = plain(concrete(phrase["form"], said), mine)
         with SUBMIT_LOCK:
             issue = WORLD.add_issue({"place": self.ref, "mark": map_mark(mine), "source": source,
-                                     "agent": self.agent, "clearing": mine["name"], "title": mine.get("title"),
+                                     "agent": self.agent, **({"visitor": self.visitor} if self.visitor else {}),
+                                     "campsite": mine["name"], "title": mine.get("title"),
                                      "said": said, "spoken": spoken, "steps": got["steps"],
                                      **({"segments": got["segments"]} if got.get("segments") else {}),
                                      **({"hearth": hearth} if hearth is not None else {}),
-                                     **({"reviewed_fuel": list(reviewed_fuel)} if reviewed_fuel is not None else {}),
                                      "status": "open", "phrase": phrase, "inside": inside,
                                      "alongside": alongside, "used": got["used"], "at": time.time()})
             start_action(issue)
@@ -1313,29 +1341,8 @@ class Dialogue:
         finally:
             ACTION_LOCK.release()
 
-    def color_review(self, mine):
-        pending = self.question
-        words = plain(pending.asked, mine)
-        family = color_family(words)
-        if (not family or pending.inventing or phrase_name(pending.request) != words
-                or whole(heard(words), mine) != pending.asked):
-            return None
-        color, tail = family
-        examples = color_examples(color, tail, self.ref, mine)
-        if not examples:
-            return None
-        steps = mist_steps(color, mine)
-        meaning = describe(steps)
-        lesson = Lesson(form="{C} " + tail + " at {P}", steps=steps,
-                        body=["wear {C} at {P}", "build mist at {P}"],
-                        original=meaning, definition=heard(meaning), revisions={}, context=[None],
-                        prompt=f"{color.capitalize()} this time, with the mist around us. Shall I remember the pattern for the whole forest and try it here?",
-                        examples=examples)
-        self.question = replace(pending, lesson=lesson)
-        return self.question.review()
-
     def teach(self, meaning):
-        """A new meaning for the words, in every clearing: the words belong to the forest."""
+        """A new meaning for the words, in every campsite: the words belong to the forest."""
         pending, mine = self.question, WORLD.of(self.ref)
         if not pending: return {"reply": "Tell me what you'd like."}
         asked = pending.asked
@@ -1357,11 +1364,8 @@ class Dialogue:
                 body.extend(calls(read(part, self.ref, mine)["steps"]))
             else:
                 body.append(clause)
-        prefix = None if pending.inventing else pattern_prefix(words, body[0])
-        if prefix:
-            words = prefix + " {X} at {P}"
-            body[0] = "build {X} at {P}"
-        elif any("{X}" in p["form"] and concrete(p["form"], words) == words for p in SPARK.known()):
+        # Older forests taught object patterns such as “make a cozy {X}”. They still read, but none is learned now.
+        if any("{X}" in p["form"] and concrete(p["form"], words) == words for p in SPARK.known()):
             return self.question.ask("Start by building the thing you named. What should go with it?")
         parents = [form for i in got["used"] if (form := SPARK.phrase(i)["form"]) != words]
         problems = SPARK.validate(words, body, self.ref)
@@ -1379,49 +1383,58 @@ class Dialogue:
         revisions = lesson_revisions(words, got["used"])
         notice = "This will change the meaning for everyone. " if words in revisions else ""
         if pending.interrupted_by:
-            prompt = f"The clearing changed. Shall I still remember “{plain(asked, mine)}” as “{describe(got['steps'])}”?"
+            prompt = f"The campsite changed. Shall I still remember “{plain(asked, mine)}” as “{describe(got['steps'])}”?"
         elif pending.memory and original == recent_sequence(mine, WORLD.current(), single=True):
             # Offer the reading of recent steps as a guess the visitor can correct.
             prompt = f"“{plain(asked, mine)}”… for what we just did: “{describe(got['steps'])}”?"
         elif pending.memory:
             prompt = f"“{plain(asked, mine)}”… So that means “{describe(got['steps'])}”."
-        elif prefix:
-            # Keep the variable while showing the concrete effects of this example,
-            # including the current meanings of any phrases woven into it.
-            prompt = f"{notice}“{prefix}…” builds whatever you name. Here I'll {describe(got['steps'])}."
         else:
-            effect = describe(got["steps"]) if got["used"] else ", then ".join(told(p) for p in got["parts"])
+            effect = describe(got["steps"]) if got["used"] else ", then ".join(got["parts"])
             prompt = f"{notice}“{plain(asked, mine)}” means {effect}."
         context = request_context(pending, self.ref, mine)
-        trial_fuel = ()
         steps = []
-        if prefix and len(context) > 1:
-            # The new pattern can give meaning to other clauses in this same turn.
-            def read_request(grammar):
-                return read(heard(pending.request), self.ref, mine, everyday=True, grammar=grammar)
-
-            with WORLD.lock:
-                trial = SPARK.read_proposed(words, body, self.ref, read_request)
-            steps = trial.get("steps", [])
-        elif None in context and all(c is None or c[0] for c in context):
+        if None in context and all(c is None or c[0] for c in context):
             steps = [s for c in context for s in (got["steps"] if c is None else c[0])]
-        if steps:
-            if len(context) > 1:
-                prompt += f" For the whole request I'll {describe(steps)}."
-            if not pending.memory:  # Naming a demonstration never repeats it.
-                _, _, trial_fuel = forecast(mine, steps, time.time())
+        if steps and len(context) > 1:
+            prompt += f" For the whole request I'll {describe(steps)}."
         if parents:
             prompt += " This follows changes to " + ", ".join(f"“{plain(p, mine)}”" for p in parents) + "."
         if not pending.interrupted_by:
-            # The question says what yes does. A risky trial needs an explicit request.
+            # The question says what yes does.
             prompt += (" Shall I remember it for the whole forest?" if pending.memory else
-                       " Shall I remember it for the whole forest, without trying it here?" if trial_fuel else
                        " Shall I remember it for the whole forest and try it here?")
         lesson = Lesson(form=words, body=body, steps=got["steps"], original=original, definition=meaning,
-                        revisions=revisions, context=context, prompt=prompt, trial_fuel=trial_fuel,
+                        revisions=revisions, context=context, prompt=prompt,
                         trial_steps=steps if len(context) > 1 else None)
         self.question = replace(pending, lesson=lesson)
         return self.question.review()
+
+    def guess(self, tried):
+        """Imagine one meaning the visitor has not turned down. Never one that would change nothing."""
+        pending, mine = self.question, WORLD.of(self.ref)
+        tried = tried if isinstance(tried, list) else []
+        for idea in guesses(plain(pending.asked, mine), mine, WORLD.current()):
+            if idea in tried:
+                continue
+            self.question = pending
+            review = self.teach(idea)
+            if not self.question:
+                return review
+            lesson = self.question.lesson
+            blocked = forecast(mine, lesson.trial_steps or lesson.steps, time.time()) if lesson else ""
+            if FIRELIGHT in blocked and hints_at(plain(pending.asked, mine), idea):
+                # It knows what the words lean toward and says what it lacks. Nothing is taught and
+                # nothing stays open: the same words can be tried again by firelight.
+                self.question = None
+                # The lichen flickers toward the colour it understood and fades. The spirit names no command.
+                hue = idea.removeprefix("turn ") if idea.startswith("turn ") else None
+                return {"reply": FIRELIGHT, **({"flicker": hue} if hue in LICHEN else {})}
+            if not lesson or blocked:
+                continue
+            return {**self.question.review("Or this. " if tried else "Let me imagine it. "), "guess": True}
+        self.question = replace(pending, lesson=None)
+        return self.question.ask("I’ve run out of guesses. Tell me in your own words.")
 
     def confirm(self, proposal, *, try_now=True):
         """Publish a reviewed lesson. Only a requested trial earns action feedback."""
@@ -1436,11 +1449,6 @@ class Dialogue:
         mine = WORLD.of(self.ref)
         if problem := self._check_name(pending, mine):
             return problem
-        if lesson.examples:
-            color, tail = color_family(plain(asked, mine))
-            if color_examples(color, tail, self.ref, mine) != lesson.examples:
-                self.cancel()
-                return {"stale": True, "reply": "Those words have changed. Ask me again."}
         current = read(lesson.definition, self.ref, mine, teaching=True)
         if (current.get("steps") != lesson.steps or
                 lesson_revisions(lesson.form, current["used"]) != lesson.revisions or
@@ -1460,13 +1468,6 @@ class Dialogue:
                     return self.teach(lesson.original)
 
             def reads_back(new):
-                if lesson.examples:
-                    for shade in LICHEN:
-                        test = read(f"{shade} {tail}", self.ref, mine)
-                        expected = lesson.form if shade == color else f"{shade} {tail} at {{P}}"
-                        if (test.get("steps") != mist_steps(shade, mine) or not test.get("phrase")
-                                or test["phrase"]["form"] != expected):
-                            return False
                 got = read(heard(plain(asked, mine)), self.ref, mine)
                 return got.get("steps") == lesson.steps and got["used"][:1] == [new]
 
@@ -1474,17 +1475,16 @@ class Dialogue:
                 self.question = None
                 return {"name_needed": True, "reply": "I couldn't read those words back. What else could we call it?"}
             bloom = chronicle.remember(WORLD, mine, lesson.form, plain(asked, mine), describe(lesson.steps),
-                                       lesson.examples or lesson.revisions, map_mark(mine), self.agent)
+                                       lesson.revisions, map_mark(mine), self.agent, self.visitor)
         if pending.memory or not try_now:
             self.question = None
             self.about = plain(asked, mine)
             return {"learned": True, "sprig": bloom, "reply": f"I’ll remember “{self.about}” wherever I grow."}
-        reply = self.say(request, "confirmation", learned=lesson.form, reviewed_fuel=lesson.trial_fuel,
-                         reviewed_steps=lesson.trial_steps)
+        reply = self.say(request, "confirmation", learned=lesson.form, reviewed_steps=lesson.trial_steps)
         return {**reply, "learned": True, "sprig": bloom, "reply": "I’ll remember. " + reply["reply"]}
 
     def listen(self):
-        """Describe the clearing without choosing words for the visitor."""
+        """Describe the campsite without choosing words for the visitor."""
         pending = last(self.ref)
         if pending and pending["status"] in ("open", "building"):
             return {"reply": "I’m still working on your last request.", "cue": "pause"}

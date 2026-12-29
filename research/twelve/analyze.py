@@ -5,27 +5,27 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from actions import resolve
-from world import CannotTend, catches, check, lit, unsettled
-
-
-def replay(index, requests):
-    """Replay committed actions in their original groups. Check after every group."""
-    place = unsettled(index)
-    now = 1800000000
-    for steps in requests:
-        try:
-            draft = resolve(place, steps, now)
-        except CannotTend:
-            return False
-        if check(place, draft) or (lit(draft, now) and catches(draft["things"])):
-            return False
-        place = draft
-    return lit(place, now)
-
 
 def pair(hazard, requests):
-    return tuple(replay(i, requests) for i in (4, 18 if hazard == "branches" else 28))
+    """Score a successful Experiment 12 visit on both historical starting scenes.
+
+    The recorded requests already succeeded under the study's fuel rules.
+    Only the starting hazards differed. Check loss after each whole request,
+    since a later request could not rescue a lost forest.
+    """
+    def replay(remaining):
+        lit = False
+        for steps in requests:
+            for step in steps:
+                if step["thing"] == "fire pit":
+                    lit = step["tool"] == "build"
+                elif step["tool"] == "clear":
+                    remaining.discard(step["thing"])
+            if lit and remaining:
+                return False
+        return lit
+
+    return replay({"brush"}), replay({"brush", hazard})
 
 
 def score(v, history):

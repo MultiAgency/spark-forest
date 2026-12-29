@@ -1,19 +1,28 @@
 """HTTP interface for Spark Forest."""
-import gzip, json, os, signal, sqlite3
+import gzip, json, os, re, signal, sqlite3
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import feedback
 import game
 import moderation
 from web_assets import routes
-from world import World, claim_save
+from world import World, claim_save, fresh_start, valid_title
 from kernel_runtime import KERNEL_VERSION
 
 ROOT = Path(__file__).parent
 WEB = ROOT / "web"
 ASSETS = routes(WEB)
+def acceptable(name):
+    try: return valid_title(name) == name
+    except ValueError: return False
+
+
+def named_path(path):
+    """Whether a path could be a campsite's name: one segment the forest would accept, that does not end like a file."""
+    name = unquote(path[1:])
+    return "/" not in name and not re.search(r"\.\w{1,5}$", name) and acceptable(name)
 # Compress each module once per build, outside the single-threaded request loop.
 # A rebuilt file is compressed again. The list of files is read once, so a build
 # that renames a shared chunk needs a restart: ./run.sh builds and restarts.
@@ -37,7 +46,9 @@ if STUDY:
     if os.getenv("RAILWAY_ENVIRONMENT_ID") and os.getenv("RAILWAY_VOLUME_MOUNT_PATH") != str(ROOT / "state"):
         raise RuntimeError("The field study requires local storage mounted at /forest/state")
     STATE = residents.SAVE
-STATE.mkdir(parents=True, exist_ok=True)
+# A new epoch archives the old forest, and the residents who lived in it.
+if archived := fresh_start(STATE, along=[residents.ROOT / "residents.json"] if STUDY else []):
+    print("Started an empty forest. The last one is kept in", archived, flush=True)
 SAVE_LOCK = claim_save(STATE)  # Held for the server process lifetime.
 WORLD = World(STATE)
 game.start(WORLD)
@@ -46,7 +57,7 @@ if STUDY:
     from threading import Thread
     population = Thread(target=residents.run, name="residents", daemon=True)
 
-MOVES = {"enter", "say", "command", "undo", "teach", "cancel", "book", "listen", "name", "preview", "invent", "confirm"}
+MOVES = {"enter", "follow", "say", "command", "undo", "teach", "guess", "cancel", "book", "listen", "name", "preview", "invent", "confirm"}
 
 
 def ready():
@@ -102,8 +113,10 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/healthz":
             ok = ready()
             return self.reply(200 if ok else 503, {"ready": ok, "memory_kernel": KERNEL_VERSION, "study": STUDY})
-        if url.path in ASSETS:
-            filename, mime = ASSETS[url.path]
+        # A campsite's name is its address: any one-segment path is the game, opened at that name.
+        # A path that ends like a file is a file that is missing, never a name.
+        if url.path in ASSETS or named_path(url.path):
+            filename, mime = ASSETS.get(url.path, ASSETS["/"])
             if mime == "text/javascript" and "gzip" in self.headers.get("Accept-Encoding", "").replace(",", " ").split():
                 return self.reply(200, module(filename), mime + "; charset=utf-8", compressed=True)
             return self.reply(200, (WEB / filename).read_bytes(), mime + "; charset=utf-8")
@@ -151,16 +164,21 @@ class Handler(BaseHTTPRequestHandler):
         if self.withdrawn and moderation.refused(self.withdrawn, body):
             return self.reply(200, {"failed": True, "reply": "Those words have been withdrawn."})
         action = self.path.removeprefix("/api/")
-        if action not in MOVES: return self.reply(404, {"reply": "Open a clearing by name."})
+        if action not in MOVES: return self.reply(404, {"reply": "Open a campsite by name."})
         try:
             if action == "enter":
-                answer = game.enter(str(body.get("text", "")), create=body.get("create") is True)
+                answer = game.enter(str(body.get("text", "")), body.get("spot"), body.get("visitor"))
+            elif action == "follow":
+                answer = game.follow(body.get("light"), body.get("visitor"))
+                # A withdrawn name is given to nobody, by whichever way they came.
+                if self.withdrawn and moderation.blocked(self.withdrawn, answer.get("title")):
+                    answer = {"reply": game.GONE}
             elif not (ref := game.at(body.get("at"))):
-                answer = {"failed": True, "reply": "Find the clearing again before continuing."}
+                answer = {"failed": True, "reply": "Find the campsite again before continuing."}
             elif action != "book" and (over := WORLD.over()):
                 answer = {"reply": game.lost(over)["line"], "over": True}
             else:
-                answer = game.Dialogue(ref, agent=body.get("agent") is True).respond(action, body)
+                answer = game.Dialogue(ref, agent=body.get("agent") is True, visitor=body.get("visitor") or None).respond(action, body)
         except Exception:
             game.log_failure()
             return self.reply(500, {"reply": "Something went wrong at my end. Try again."})

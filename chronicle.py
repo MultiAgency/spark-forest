@@ -6,9 +6,9 @@ import asyncio
 import hashlib
 import uuid
 from language import concrete, describe, plain
-from world import BUILT, Change, SKY, fire, location, logs
+from world import PAST_SKY, RETIRED, Change, fire, location, logs
 
-FURNISHINGS = BUILT - {"fire pit", "log pile", "sign"}
+FURNISHINGS = RETIRED - {"brush", "branches", "hay"}  # the comforts of older forests, told in their history
 
 
 def lessons(world):
@@ -16,14 +16,15 @@ def lessons(world):
     return [row for row in world.lessons if not row.get("retired")]
 
 
-def remember(world, mine, form, words, meaning, revisions, mark, agent):
+def remember(world, mine, form, words, meaning, revisions, mark, agent, visitor=None):
     with world.lock:
         rows = world.lessons.copy()
         parent = next((r.get("revision") for r in reversed(rows) if not r.get("retired") and r["form"] == form), None)
         rows.append(dict(expression=hashlib.sha256(form.encode()).hexdigest(), revision=uuid.uuid4().hex,
                          previous=parent, mark=mark, forest=1 + sum(bool(i.get("regrown")) for i in world.issues),
                          after_issue=len(world.issues), by=mine["ref"], agent=agent,
-                         clearing=mine["name"], title=mine.get("title"),
+                         **({"visitor": visitor} if visitor else {}),
+                         campsite=mine["name"], title=mine.get("title"),
                          woven_from=[v for k, v in revisions.items() if k != form and v],
                          form=form, words=words, meaning=meaning))
         world.put(world.root / "lessons.json", rows)
@@ -39,6 +40,7 @@ def attribute(world, phrases, history=None):
         lesson = latest.get(phrase["form"])
         if lesson and lesson["by"] == phrase["by"]:
             phrase["origin"] = lesson.get("title")
+            if lesson.get("visitor"): phrase["teacher"] = lesson["visitor"]
             for key in ("mark", "expression", "revision"):
                 if key in lesson: phrase[key] = lesson[key]
 
@@ -94,61 +96,113 @@ def last_telling(world, words):
                 line = passage(issue) or "Nothing changed."
                 effects = issue.get("step_changes", [])
                 if witnessed_change(issue) and False in effects and True in effects:
-                    line += f" Only {sum(effects)} of {len(effects)} steps changed the clearing."
+                    line += f" Only {sum(effects)} of {len(effects)} steps changed the campsite."
                 return f"Last time {where}, I heard “{words}”. " + line
     return "I have no memory of those words being spoken on their own."
 
 
-def passage(issue, change=None, *, speaker="Someone"):
+def old_fire(issue):
+    """A turn from before kindling and spark, when making fire built a pit and lit it from a log."""
+    return any(s["tool"] == "feed" or (s["tool"], s.get("thing")) == ("build", "fire pit") for s in issue.get("steps") or [])
+
+
+def who(row, unnamed="Someone"):
+    """Who did it: the name they gave, or nobody in particular. An agent always says so."""
+    name = row.get("visitor")
+    if row.get("agent"): return f"{name} (an agent)" if name else "An agent"
+    return name or unnamed
+
+
+def passage(issue, change=None, *, speaker=None):
     if change is None:
         change = Change.recorded(issue)
     lines = []
-    if issue.get("agent"): speaker = "An agent"
-    if change.delivery:
-        lines.append(f'{speaker} brought {change.delivery["resource"]} from {change.delivery["source"]}.')
+    speaker = speaker or who(issue)
+    older = old_fire(issue) or not issue.get("steps")
     if change.fed and "fire pit" in change.removed:
         lines.append(f"{speaker} fed the fire.")
     for item in change.removed:
-        lines.append("The last log left the pile." if item == "log pile" and change.fed and change.logs == -1
-                     else f"{speaker} cleared the {item}.")
+        lines.append(f"{speaker} cleared the {item}.")
     for item in change.added:
-        if item == "sign" and change.sign: continue
-        lines.append({"fire pit": f"{speaker} lit a fire.", "log pile": f"{speaker} stacked firewood.",
+        if item == "fire pit":
+            # Kindling brings a pit now, and is told as kindling.
+            if older: lines.append(f"{speaker} made fire.")
+            continue
+        lines.append({# Older forests
+                      "log pile": f"{speaker} stacked firewood.", "sign": f"{speaker} put up a sign.",
                       "flowers": f"{speaker} planted flowers.", "stones": f"{speaker} laid stones around the fire.",
                       "bunting": f"{speaker} hung bunting."}.get(item, f"{speaker} added a {item}."))
-    if change.sign:
-        action = "put up" if "sign" in change.added else "rewrote"
-        sign = change.sign
-        detail = f' pointing to {sign["to"]}' if "to" in sign else ""
-        lines.append(f'{speaker} {action} the sign{detail}.')
-    elif change.sign_changed and "sign" not in change.removed:
-        lines.append(f"{speaker} left the sign blank.")
+    if older:
+        if change.rekindled:
+            lines.append(f"{speaker} made fire.")
+    else:
+        if change.laid:
+            lines.append(f"{speaker} added kindling.")
+        if change.sparked:
+            lines.append(f"{speaker} sparked the fire.")
     if change.fed and "fire pit" not in change.removed:
-        lines.append(f"{speaker} fed the fire.")
-    elif change.rekindled:
-        lines.append(f"{speaker} rekindled the fire.")
-    if change.logs > 0 and "log pile" not in change.added:
-        lines.append(f"{speaker} replenished the woodpile.")
+        lines.append(f"{speaker} fed the fire." if older else f"{speaker} added a log.")
+    if change.doused and not (older and change.sparked):
+        lines.append(f"{speaker} put out the fire.")
     if change.lichen:
         lines.append(f"The lichen turned {change.lichen}.")
     for key, active in change.sky.items():
         line = "Mist gathered." if key == "mist" else "The aurora appeared."
         lines.append(line if active else f"The {key} faded.")
+    if sky := issue.get("aurora"):
+        *first, last = sky["places"]
+        lines.append(f"The sky answered “{sky['words']}”, spoken at {', '.join(first)} and {last}.")
     return " ".join(lines)
+
+
+# Tending a fire is told as one sitting: one visitor's fire steps, taken close together, become one line.
+SITTING = 15 * 60
+COUNTS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
+
+
+def tending(issue, change):
+    """A turn that only tended the fire, as its steps in order. None for anything else worth its own line."""
+    if old_fire(issue) or not issue.get("steps") or issue.get("aurora"): return None
+    if change.removed or set(change.added) - {"fire pit"} or change.lichen or change.sky: return None
+    before, after = issue.get("hearth_before", {}), issue.get("hearth_after", {})
+    added = max(1, after.get("tended", 0) - before.get("tended", 0)) if change.fed else 0
+    steps = ["kindling"] * change.laid + ["spark"] * change.sparked + ["log"] * added + ["douse"] * change.doused
+    return steps or None
+
+
+def sitting(speaker, steps):
+    """One sentence for a run of fire steps: “Wren lit the fire, added two logs and put it out.”"""
+    told, lit, at = [], False, 0
+    while at < len(steps):
+        step = steps[at]
+        if step == "kindling" and steps[at + 1:at + 2] == ["spark"]:
+            told.append("lit the fire again" if lit else "lit the fire")
+            lit, at = True, at + 2
+        elif step == "spark":
+            told.append("sparked the fire again" if lit else "sparked the fire")
+            lit, at = True, at + 1
+        elif step == "log":
+            run = next((n for n in range(at, len(steps)) if steps[n] != "log"), len(steps)) - at
+            told.append("added a log" if run == 1 else f"added {COUNTS.get(run, run)} logs")
+            at += run
+        else:
+            told.append("added kindling" if step == "kindling" else "put it out" if told else "put out the fire")
+            at += 1
+    return f"{speaker} {told[0] if len(told) == 1 else ', '.join(told[:-1]) + ' and ' + told[-1]}."
 
 
 def echoes(issues, home_name, mark, since):
     """Use the lesson's place of origin, without claiming who spoke it."""
     for issue in issues:
-        if issue.get("retired") or issue["id"] <= since or issue["clearing"] == home_name: continue
+        if issue.get("retired") or issue["id"] <= since or issue["campsite"] == home_name: continue
         phrases = ([issue["phrase"], *issue["inside"]] if issue["phrase"] else []) + issue.get("alongside", [])
         if not phrases: continue
         change = witnessed_change(issue)
         if not change: continue
-        words = [plain(concrete(p["form"], issue["said"]), {"name": issue["clearing"]}) for p in phrases if p.get("mark") == mark]
+        words = [plain(concrete(p["form"], issue["said"]), {"name": issue["campsite"]}) for p in phrases if p.get("mark") == mark]
         if words:
             names = ", ".join(f"“{w}”" for w in words)
-            spoken = issue["phrase"] and plain(concrete(issue["phrase"]["form"], issue["said"]), {"name": issue["clearing"]})
+            spoken = issue["phrase"] and plain(concrete(issue["phrase"]["form"], issue["said"]), {"name": issue["campsite"]})
             # Link only an exact use of the outer phrase. Never quote a free-form request.
             if issue["inside"] and spoken not in words and exact_use(issue, spoken):
                 verb = "wove" if issue.get("source") == "confirmation" else "used"
@@ -157,41 +211,37 @@ def echoes(issues, home_name, mark, since):
                 yield [issue["id"], line, spoken]
                 continue
             action = "used"
-            if len(issue["steps"]) == 1 and issue["steps"][0]["tool"] == "feed":
+            if len(issue["steps"]) == 1 and (issue["steps"][0]["tool"] == "feed"
+                                             or (issue["steps"][0]["tool"], issue["steps"][0]["thing"]) in (("add", "log"), ("add", "logs"))):
                 action = "added a log using"
-            elif len(words) == 1 and not issue["inside"] and all(s["thing"] in SKY for s in issue["steps"]):
+            elif len(words) == 1 and not issue["inside"] and all(s["thing"] in PAST_SKY for s in issue["steps"]):
                 changes = change.sky
                 if changes and exact_use(issue, words[0]):
                     effects = [("brought in the mist" if k == "mist" else "called the aurora")
                                if active else f"cleared the {k}" for k, active in changes.items()]
                     action = " and ".join(effects) + " using"
-            yield [issue["id"], f'Someone {action} {names} {location(issue)}.']
+            yield [issue["id"], f'{who(issue)} {action} {names} {location(issue)}.']
 
 
 def _arrival_change(issue, effect, trace, weaving=""):
     """Describe only the surviving part of a cast, never its full instructions."""
-    who = "An agent" if issue.get("agent") else "Someone"
+    doer = who(issue)
     if weaving:
-        who += f" {weaving} and"
+        doer += f" {weaving} and"
     if trace == "fire pit":
-        action = "fed" if effect.fed else "rekindled" if effect.rekindled else "lit"
-        return f"{who} {action} the fire here."
+        if effect.fed: return f"{doer} fed the fire here."
+        if old_fire(issue) or not effect.sparked and not effect.laid: return f"{doer} made fire here."
+        return f"{doer} sparked the fire here." if effect.sparked else f"{doer} laid kindling here."
     if trace == "lichen":
-        return f"{who} turned my lichen {effect.lichen}."
-    action = {"flowers": "planted flowers here", "stones": "laid these stones",
-              "bench": "built this bench", "lantern": "hung this lantern",
-              "log pile": "stacked this firewood", "bunting": "hung this bunting",
-              "mist": "brought in this mist", "aurora": "called this aurora"}.get(trace, f"added this {trace}")
-    return f"{who} {action}."
+        return f"{doer} turned my lichen {effect.lichen}."
+    return f"{doer} added this {trace}."
 
 
 def _visible_trace(place, visible, effect):
-    if "fire pit" in visible and (effect.fed or effect.rekindled or "fire pit" in effect.added):
+    if "fire pit" in visible and (effect.fed or effect.sparked or effect.rekindled or effect.laid or "fire pit" in effect.added):
         return "fire pit"
     if "lichen" in visible and effect.lichen == place.get("lichen", "green"):
         return "lichen"
-    for key, on in effect.sky.items():
-        if on and key in visible: return key
     return next((item for item in effect.added if item in visible), None)
 
 
@@ -210,13 +260,13 @@ def _weaving(issue, words, parents):
 def place_memory(world, place, candidates, *, enduring=False, after=None):
     """Favor a lit hearth unless a new trace carries an earlier local lesson."""
     history = lessons(world)
-    # A mark identifies a clearing, never a speaker. Name the shared words
+    # A mark identifies a campsite, never a speaker. Name the shared words
     # without guessing who taught them. Skip patterns with unbound slots.
     parents = {r["revision"]: r["words"] for r in history
                if r.get("revision") and r.get("mark") == place["mark"]
                and (after is None or r.get("after_issue", 0) <= after)
                and "{X}" not in r["form"] and "{C}" not in r["form"]} if enduring else {}
-    visible = set(place["things"]) | {key for key in SKY if place.get(key)} | {"lichen"}
+    visible = set(place["things"]) | {"lichen"}
     if not place["lit"]:
         visible.discard("fire pit")
     best, priority = None, 0
@@ -229,9 +279,7 @@ def place_memory(world, place, candidates, *, enduring=False, after=None):
             # relighting a cold hearth cannot revive credit for its old spell.
             visible.difference_update(effect.added, effect.removed, effect.sky)
             if effect.lichen: visible.discard("lichen")
-            if effect.fed or effect.rekindled: visible.discard("fire pit")
-            if effect.logs > 0: visible.discard("log pile")
-            if effect.sign_changed: visible.discard("sign")
+            if effect.fed or effect.sparked or effect.rekindled or effect.laid or effect.doused: visible.discard("fire pit")
             if not trace: continue
         fresh = enduring and after is not None and issue["id"] > after
         weaving = _weaving(issue, words, parents) if fresh or after is None and enduring else ""
@@ -249,10 +297,10 @@ def place_memory(world, place, candidates, *, enduring=False, after=None):
     if enduring:
         # Undo can expose an older cast without changing the latest turn ID.
         # Even a single cast can leave several different traces.
-        return {"mark": place["mark"], "words": words, "trace": f"{issue['id']}:{trace}",
+        return {"mark": place["mark"], "words": words, "trace": f"{issue['id']}:{trace}", "who": who(issue),
                 **({"woven": _arrival_change(issue, effect, trace, weaving)} if weaving else {}),
                 "change": _arrival_change(issue, effect, trace), "sprig": sprig}
-    return {"mark": place["mark"], "words": words, "meaning": describe(issue["steps"], relight=effect.rekindled),
+    return {"mark": place["mark"], "words": words, "meaning": describe(issue["steps"]),
             "change": passage(issue, effect), "sprig": sprig}
 
 
@@ -274,12 +322,12 @@ def book(world, ref, live, example, ending):
     for i in issues:
         if i.get("status") == "merged" and "after" in i and "stood" in i:
             # Preserve the public ending, even when nobody taught a phrase.
-            account = ending(i) if i.get("caught") and i.get("said") else None
+            account = ending(i) if i.get("caught") and (i.get("said") or i.get("source") == "neglect") else None
             chapters.append(dict(number=number, places=i.get("places", i.get("players")),
                                  fires=i.get("fires"), ending=account, words=chapter))
         elif change := witnessed_change(i):
             form = (i.get("phrase") or {}).get("form")
-            # A compound request cannot establish which part changed the clearing.
+            # A compound request cannot establish which part changed the campsite.
             words = example(form, i["said"]) if form in live else None
             if not exact_use(i, words):
                 words = None
@@ -288,13 +336,20 @@ def book(world, ref, live, example, ending):
                 uses[form].append((number, i))
                 if title and i.get("title") == title:
                     chapter[form] = words
-            if mine and i["clearing"] == mine["name"]:
-                page = dict(line=passage(i, change), words=words)
+            if mine and i["campsite"] == mine["name"]:
+                steps = None if words else tending(i, change)
+                last = pages[-1] if pages else None
+                if steps and "at" in i and last and "until" in last and last["who"] == who(i) and i["at"] - last["until"] <= SITTING:
+                    steps = last.pop("steps") + steps
+                    pages.pop()
+                page = dict(line=sitting(who(i), steps) if steps else passage(i, change), who=who(i), words=words)
+                if steps and "at" in i:
+                    page.update(steps=steps, until=i["at"])
                 if words:
                     known[form] = words
                     # The margin belongs to the edition spoken then, even after a correction.
                     origin = editions.get(i["phrase"].get("revision"))
-                    if origin and (origin["forest"] != number or origin["clearing"] != mine["name"]):
+                    if origin and (origin["forest"] != number or origin["campsite"] != mine["name"]):
                         page["margin"] = f'Taught {location(origin)}'
                         if origin["forest"] != number:
                             page["margin"] += f' · Forest {origin["forest"]}'
@@ -306,7 +361,7 @@ def book(world, ref, live, example, ending):
     for row in history:
         form = row["form"]
         if form not in live: continue
-        if row["forest"] == number and mine and row["clearing"] == mine["name"]:
+        if row["forest"] == number and mine and row["campsite"] == mine["name"]:
             known.setdefault(form, row["words"])
         if row["forest"] in sealed and title and row.get("title") == title:
             sealed[row["forest"]].setdefault(form, row["words"])
@@ -316,7 +371,7 @@ def book(world, ref, live, example, ending):
         events = [(n, i) for n, i in uses[form] if n <= through]
         notes, parents = [], []
         for row in rows:
-            author = "An agent" if row["agent"] else "Someone"
+            author = who(row)
             notes.append(f'Forest {row["forest"]} · {author} taught “{row["words"]}” {location(row)} to mean “{row["meaning"]}”.')
             for revision in row.get("woven_from", []):
                 parent = editions.get(revision)
@@ -336,20 +391,20 @@ def book(world, ref, live, example, ending):
                 if not lesson or lesson["forest"] > n or (outer, revision) in seen: continue
                 prior = lesson.get("previous")
                 if (outer, prior) in seen:
-                    notes.append(f'Forest {n} · “{words}” used the revision from {lesson.get("title") or lesson["clearing"]} of “{lesson["words"]}” '
+                    notes.append(f'Forest {n} · “{words}” used the revision from {lesson.get("title") or lesson["campsite"]} of “{lesson["words"]}” '
                                  f'{location(issue)}. The new lesson was “{lesson["meaning"]}”.')
                 seen.add((outer, revision))
         # Only compare names within the forest in which the lesson was confirmed.
         for n, i in events:
             origin = editions.get(i["phrase"].get("revision"))
-            if origin and origin["forest"] == n and origin["clearing"] != i["clearing"]:
-                who = "An agent" if i.get("agent") else "Someone"
-                notes.append(f'In Forest {n}, {who.lower()} borrowed the words {location(i)}.')
+            if origin and origin["forest"] == n and origin["campsite"] != i["campsite"]:
+                doer = who(i, "someone")
+                notes.append(f'In Forest {n}, {"an agent" if doer == "An agent" else doer} borrowed the words {location(i)}.')
                 break
         seed = art.get(rows[-1].get("revision")) if rows else None
         first = rows[0] if rows else None
         origin = first and dict(where=location(first), forest=first["forest"], parents=parents,
-                                meaning=first["meaning"], agent=first["agent"])
+                                meaning=first["meaning"], agent=first["agent"], who=who(first))
         memory = await recall(reader, form, through, editions, art)
         return dict(words=words, notes=notes, sprig=seed, origin=origin, memory=memory)
 
@@ -358,8 +413,9 @@ def book(world, ref, live, example, ending):
             c["words"] = [await entry(f, w, c["number"]) for f, w in c["words"].items()]
         entries = [await entry(f, w, number) for f, w in known.items()]
         available = {e["words"]: e["sprig"] for e in entries}
-        return dict(number=number, clearing=mine and mine["name"], title=mine and mine.get("title"),
-                    pages=pages[-30:][::-1], sprigs=available,
+        return dict(number=number, campsite=mine and mine["name"], title=mine and mine.get("title"),
+                    pages=[{k: v for k, v in p.items() if k not in ("steps", "until")} for p in pages[-30:][::-1]],
+                    sprigs=available,
                     words=entries, chapters=chapters[::-1])
 
     return asyncio.run(compose())
@@ -378,10 +434,21 @@ class ForestReader:
     def add(self, forest, issue, words):
         uid = f'change:{issue["id"]:012d}'
         stamp = datetime.fromtimestamp(issue["at"], timezone.utc).isoformat() if issue.get("at") else None
-        episode = dict(uuid=uid, valid_at=stamp, sender=issue.get("title") or issue["clearing"], content=words)
+        # The kernel's speaker: the name a visitor gave, or a visitor to the campsite where it happened.
+        sender = who(issue, f'a visitor to {issue.get("title") or issue["campsite"]}')
+        episode = dict(uuid=uid, valid_at=stamp, sender=sender, content=words)
         self.episodes[uid] = forest, issue, episode
         for form in {issue["phrase"]["form"], *(p["form"] for p in issue.get("inside", []))}:
             self.links[form].append(uid)
+
+    def add_deeds(self, forest, issue, deeds):
+        """A changed turn, mentioning what it did rather than any words."""
+        uid = f'deed:{issue["id"]:012d}'
+        stamp = datetime.fromtimestamp(issue["at"], timezone.utc).isoformat()
+        sender = who(issue, f'a visitor to {issue.get("title") or issue["campsite"]}')
+        self.episodes[uid] = forest, issue, dict(uuid=uid, valid_at=stamp, sender=sender, content=" ".join(deeds))
+        for deed in deeds:
+            self.links[deed].append(uid)
 
     def mentions(self, form):
         from kernel_runtime import ops_memory
@@ -401,13 +468,41 @@ class ForestReader:
             if cypher == ops_memory.SOURCE_CYPHER:
                 rows.append(dict(uuid=uid, message=issue["id"], saga=forest, session=f"Forest {forest}"))
             elif cypher == ops_memory.ROLE_FILLER_CYPHER:
-                for role, label, field in (("arg2", "Place", "clearing"),):
+                # arg0 is who did it, as the kernel's speaker names them. arg2 is where.
+                for role, label, name in (("arg0", "Person", self.episodes[uid][2]["sender"]), ("arg2", "Place", issue["campsite"])):
                     if [None, role] in params["pairs"]:
-                        name = issue[field]
                         rows.append(dict(event=uid, uuid=f"{forest}:{role}:{name}", name=name, labels=[label]))
             else:
                 raise ValueError("Unsupported chronicle query")
         return rows
+
+
+def deeds(change):
+    """What a turn did, as the who-questions name it."""
+    return [deed for deed, done in (("kindling", change.laid), ("spark", change.sparked), ("log", change.fed),
+                                    ("douse", change.doused), ("lichen", change.lichen),
+                                    (f"lichen {change.lichen}", change.lichen)) if done]
+
+
+def last_deed(world, campsite, deed):
+    """Who last did this here in this forest, asked of the memory kernel: the latest episode mentioning the deed,
+    and the person filling its first role. None if nobody has."""
+    reader = ForestReader()
+    for issue in world.current():
+        if issue["campsite"] == campsite and issue.get("at") and (change := witnessed_change(issue)):
+            if done := deeds(change):
+                reader.add_deeds(0, issue, done)
+
+    async def ask():
+        from kernel_runtime import ops_memory
+        memory = ops_memory.StoreMemory(reader, "chronicle")
+        mentions = await memory.run("mentions", {"entity": deed})
+        if not mentions: return None
+        latest = await memory.run("order", {"set": mentions, "end": "latest"})
+        doer, = await memory.run("role-filler", {"event": latest, "role": "arg0"})
+        return dict(who=doer["name"], issue=reader.episodes[latest["uuid"]][1])
+
+    return asyncio.run(ask())
 
 
 async def milestones(memory, reader, mentions):
@@ -424,7 +519,7 @@ async def milestones(memory, reader, mentions):
         uid = m["uuid"]
         forest, issue, _ = reader.episodes[uid]
         reading = tuple(p.get("revision") or p["form"] for p in [issue["phrase"], *issue.get("inside", [])])
-        place = (forest, issue["clearing"])
+        place = (forest, issue["campsite"])
         if forest not in lifetimes or reading not in readings or place not in places:
             candidates.append((forest in lifetimes, reading in readings, index))
             lifetimes.add(forest)
@@ -460,9 +555,9 @@ async def recall(reader, form, through, editions, art):
         furnishings = steps and all(s["tool"] == "build" and s["thing"] in FURNISHINGS for s in steps)
         already = [s["thing"] for s in steps if s["thing"] in issue.get("before", [])] if furnishings else []
         moments.append(dict(issue=source["message"], forest=source["saga"],
-                            agent=bool(issue.get("agent")), place=place["name"], title=issue.get("title"), words=episode["content"],
+                            agent=bool(issue.get("agent")), who=who(issue), place=place["name"], title=issue.get("title"), words=episode["content"],
                             taught=location(lesson) if lesson else None, sprig=art.get(revision),
-                            meaning=describe(steps, relight=change.rekindled) if steps else None,
+                            meaning=describe(steps) if steps else None,
                             already=list(dict.fromkeys(already)),
                             added=change.added if furnishings else [],
                             nested=issue["phrase"]["form"] != form, change=passage(issue, change)))
@@ -482,7 +577,7 @@ def _effect(issue):
     change = Change.recorded(issue)
     if not change:
         return "Nothing changed."
-    if change.added == ["fire pit"] and not change.fed and not change.lichen and not change.sky:
+    if change.sparked and not (change.fed or change.doused or change.lichen or change.sky):
         return "A fire came to life."
     if all(s["tool"] == "build" and s["thing"] in FURNISHINGS for s in issue["steps"]):
         names = {"stones": "a ring of stones", "flowers": "flowers", "bunting": "bunting"}
@@ -494,7 +589,8 @@ def _effect(issue):
             added = objects(change.added)
             return start + added[0].upper() + added[1:] + " appeared."
     # Bound a long ritual to the last two observed changes.
-    lines = passage(dict(issue, agent=False), change).split(". ")
+    # The sky's answer happens once; it is no part of what the words do each time.
+    lines = passage(dict(issue, agent=False, aurora=None), change).split(". ")
     return ". ".join(lines[-2:])
 
 
@@ -582,11 +678,11 @@ def provenance(world, form, history, dependencies, example):
 
     uses = []
     for chapter, i, _ in reader.mentions(form):
-        uses.append(dict(forest=chapter, title=i.get("title") or i["clearing"], issue=i["id"],
+        uses.append(dict(forest=chapter, title=i.get("title") or i["campsite"], issue=i["id"],
                          nested=i["phrase"]["form"] != form, revision=next(
                              (p.get("revision") for p in [i["phrase"], *i.get("inside", [])] if p["form"] == form), None)))
     def edition(r):
-        return dict(words=r["words"], forest=r["forest"], title=r.get("title") or r["clearing"],
+        return dict(words=r["words"], forest=r["forest"], title=r.get("title") or r["campsite"],
                     meaning=r["meaning"], revision=r.get("revision"), parents=r.get("woven_from", []))
     rows = [edition(r) for r in history if r["form"] == form]
     current = {r["form"]:r for r in history}

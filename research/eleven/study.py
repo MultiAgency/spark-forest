@@ -46,12 +46,12 @@ def respond(move, prior, home, pages):
     if op == "find":
         place = game.WORLD.find(text)
         if not place:
-            return {"reply": "No such clearing."}
+            return {"reply": "No such campsite."}
         return dict(title=place["title"], here=place["things"],
                     history=[page for title, page in pages if title in (None, place["title"])])
     # Keep the same public record boundary for typed commands and menu selections.
     if op == "say" and (intent := command(text)) and intent.kind not in ("message", "point", "supply", "needs"):
-        return {"reply": "Use find with an exact clearing name."}
+        return {"reply": "Use find with an exact campsite name."}
     if op not in ("say", "invent", "teach", "save", "confirm", "cancel", "wait", "preview"):
         return {"reply": "Unknown move."}
     return act(move, prior, home)

@@ -16,10 +16,10 @@ class Withdrawal(unittest.TestCase):
         self.assertTrue(moderation.update("hide", "Blue   moon", self.path))
         self.assertFalse(moderation.update("hide", "blue moon", self.path))
         rule = moderation.load(self.path)
-        data = dict(clearings=[dict(title="Blue Moon", aliases=["blue moon"], sign={"text":"BLUE MOON"})],
+        data = dict(campsites=[dict(title="Blue Moon", aliases=["blue moon"])],
                     arrival_memory={"words":"Blue moon", "change":"Someone fed the fire here."},
                     memory={"words":"Blue moon"}, words=[{"words":"blue moon"},{"words":"moonlight"}],
-                    sprigs={"Blue Moon":[1,2],"moonlight":[3,4]}, sequence="blue moon, then gather wood",
+                    sprigs={"Blue Moon":[1,2],"moonlight":[3,4]}, sequence="blue moon, then make fire",
                     echoes=[[3,"They said Blue Moon","Blue Moon"]], last={"line":"Blue moon!"},
                     chapters=[{"words":[{"words":"Blue Moon"}]}], pages=[{"line":"Blue moon","words":"blue moon"}])
         public = moderation.public(rule,data)
@@ -27,7 +27,6 @@ class Withdrawal(unittest.TestCase):
         self.assertIsNone(public["memory"])
         self.assertIsNone(public["arrival_memory"])
         self.assertIsNone(public["sequence"])
-        self.assertIsNone(public["clearings"][0]["sign"])
         self.assertEqual(public["sprigs"],{"moonlight":[3,4]})
         self.assertEqual(public["words"],[{"words":"moonlight"}])
         self.assertEqual(len(public["echoes"][0]),2)
@@ -38,8 +37,8 @@ class Withdrawal(unittest.TestCase):
     def test_pending_and_new_submissions(self):
         moderation.update("hide","dusk",self.path)
         rule = moderation.load(self.path)
-        for body in ({"text":"Dusk!"},{"text":"leave a sign saying dusk"},
-                     {"definition":"dusk, then gather wood"},{"question":{"words":"Dusk"}}):
+        for body in ({"text":"Dusk!"},{"text":"dusk means make fire"},
+                     {"definition":"dusk, then make fire"},{"question":{"words":"Dusk"}}):
             self.assertTrue(moderation.refused(rule,body))
         self.assertFalse(moderation.refused(rule,{"text":"dusky"}))
         self.assertEqual(moderation.public(rule,{"status":"dusk"}),{"status":"dusk"})

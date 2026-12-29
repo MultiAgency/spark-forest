@@ -109,7 +109,7 @@ class Branch:
             return (
                 dict(place=c["title"], now=scene(c), pages=self.history(c["title"]))
                 if c
-                else dict(reply="No such clearing.")
+                else dict(reply="No such campsite.")
             )
         # Every reference to the past goes through the same chronological projection.
         intent = command(text) if op == "say" else None

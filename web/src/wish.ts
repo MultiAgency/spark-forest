@@ -2,48 +2,34 @@ import * as Effect from "effect/Effect";
 import { Wish } from "./contract.ts";
 import { $, motionPreference } from "./dom.ts";
 import { hear, settle } from "./keeper.ts";
+import { sound } from "./sound.ts";
+import { burst } from "./effects.ts";
 
-// Follow the visitor's clock. Keep the flight in the sky or beside the paper,
-// even when the dialog fills almost the whole clearing on a phone.
+// A star crosses the campsite's night sky as the paper opens, above the paper and never behind it.
+// When the wish is sent, a light rises from it and leaves the sky.
 function wishLight(dialog: HTMLDialogElement) {
   if (motionPreference.matches) return;
-  const hour = new Date().getHours();
-  const view = $("view").getBoundingClientRect();
-  const paper = dialog.getBoundingClientRect();
-  const sky = Math.max(38, Math.min(paper.top - 12, view.top + view.height * .26));
-  const frame = (x: number, y: number, opacity: number, turn = 0, scale = 1) => ({
-    transform:`translate(${x}px,${y}px) rotate(${turn}deg) scale(${scale})`, opacity
-  });
-  if (hour < 6 || hour >= 20) {
-    const x = view.left + view.width * .09, distance = view.width * .78;
-    const drop = Math.min(sky - 10, distance * .23);
-    const angle = Math.atan2(drop, distance) * 180 / Math.PI;
-    $("wishMeteor").animate([0,.2,.55,.9,1].map((t,i) => ({
-      ...frame(x + distance*t, sky - drop*(1-t), [0,.9,1,.65,0][i]!, angle, [.1,.6,1,.45,.1][i]!),
-      offset:t
-    })), 800);
-  } else if (hour >= 17) {
-    const grass = view.top + view.height * .74;
-    const x = Math.min(view.left + view.width * .32, paper.left - 2);
-    const sway = Math.min(24, x * .36);
-    const rise = Math.max(60, grass - sky);
-    $("wishFirefly").animate([
-      frame(x, grass, 0, 0, .5), frame(x-sway, grass-rise*.19, 1, -14),
-      frame(x, grass-rise*.48, .65, 12, .8), frame(x-sway, grass-rise*.78, 1, -8, 1.2),
-      frame(x+12, sky, 0)
-    ], {duration:980, easing:"ease-in-out"});
-  } else {
-    const x = view.left + view.width * .38;
-    const lift = Math.min(90, sky - 14);
-    $("wishSeed").animate([
-      frame(x, sky, 0, -28), frame(x+18, sky-lift*.15, 1, -12),
-      frame(x+38, sky-lift*.46, 1, 20), frame(x+32, sky-lift*.74, .9, 8),
-      frame(x+60, sky-lift, 0, -22, .6)
-    ], {duration:980, easing:"ease-out"});
-  }
+  const view = $("view").getBoundingClientRect(), paper = dialog.getBoundingClientRect();
+  const sky = Math.max(46, Math.min(paper.top - 28, view.top + view.height * .22));
+  const x = view.left + view.width * .06, distance = view.width * .86;
+  const drop = Math.min(sky - 16, distance * .2), angle = Math.atan2(drop, distance) * 180 / Math.PI;
+  $("wishMeteor").animate([0, .15, .5, .85, 1].map((t, i) => ({
+    transform:`translate(${x + distance * t}px,${sky - drop * (1 - t)}px) rotate(${angle}deg) scale(${[.2, .9, 1.5, .9, .3][i]})`,
+    opacity:[0, .95, 1, .7, 0][i], offset:t
+  })), {duration:1500, easing:"cubic-bezier(.3,.1,.4,1)"});
+}
+function release(from: Element) {
+  if (motionPreference.matches) return;
+  const box = from.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top;
+  burst(x, y + box.height / 2, "star", from.closest("dialog")!);
+  $("wishMeteor").animate([
+    {transform:`translate(${x}px,${y}px) rotate(-90deg) scale(.3)`, opacity:0},
+    {transform:`translate(${x}px,${y - 70}px) rotate(-90deg) scale(1.6)`, opacity:1, offset:.25},
+    {transform:`translate(${x + 30}px,${-60}px) rotate(-80deg) scale(.6)`, opacity:0}
+  ], {duration:1300, easing:"cubic-bezier(.5,0,.7,1)"});
 }
 
-// Feedback is independent of the clearing, including during a failed first visit.
+// Feedback is independent of the campsite, including during a failed first visit.
 export function initWish() {
   const dialog = $("wish"), note = $("wishNote"), status = $("wishStatus");
   const send = $("sendWish"), clear = $("clearWish");
@@ -80,6 +66,8 @@ export function initWish() {
       body:JSON.stringify({text:note.value, receipt})
     }).pipe(Effect.map(wish => wish.received), Effect.orElseSucceed(() => false)));
     if (delivered) {
+      release(send);
+      sound?.chime();
       note.value = "";
       receipt = null;
       message = "Thank you. Your wish reached the forest team.";

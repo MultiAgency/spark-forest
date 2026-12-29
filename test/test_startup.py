@@ -16,7 +16,7 @@ class Startup(unittest.TestCase):
         web = Path(temp.name)
         self.enterContext(patch.object(check_startup, "WEB", web))
         self.health = dict(ready=True, memory_kernel="2.4.0", study=False)
-        self.forest = dict(clearings=[], receipt=None, mark=None)
+        self.forest = dict(campsites=[], receipt=None, mark=None)
         self.files = {
             "/": ("index.html", "text/html"),
             "/play.md": ("play.md", "text/markdown"),
@@ -72,7 +72,7 @@ class Startup(unittest.TestCase):
             with patch.dict(self.health, {field: value}), self.assertRaisesRegex(ValueError, message):
                 check_startup.check("http://forest")
         self.forest.pop("receipt")
-        with self.assertRaisesRegex(ValueError, "shared-clearing"):
+        with self.assertRaisesRegex(ValueError, "shared-campsite"):
             check_startup.check("http://forest")
         self.forest = []
         with self.assertRaisesRegex(ValueError, "/api/forest"):

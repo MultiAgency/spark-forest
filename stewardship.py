@@ -16,9 +16,11 @@ from world import LICHEN, World, claim_save, map_mark, names, place_name, valid_
 
 def snapshot(root):
     """Read without opening World, which would automatically recover a journal."""
-    places = root / "clearings"
+    places = root / "campsites"
+    if (root / "clearings").is_dir() and not places.exists():
+        raise ValueError("A save from before campsites. Start the game on it once to update it.")
     if not places.is_dir() or places.is_symlink():
-        raise ValueError("Select the save directory containing clearings.")
+        raise ValueError("Select the save directory containing campsites.")
     if (root / "pending.json").exists() or list(root.glob("*.new")) or list(places.glob("*.new")):
         raise ValueError("Unfinished save. Complete recovery and inspect temporary files first.")
     paths = [root / name for name in ("issues.json", "lessons.json", "grammar.json")]
@@ -132,11 +134,11 @@ def redact(data, match, counts):
             replacements[key] = "Grove " + uuid.uuid4().hex[:12]
         return replacements[key]
 
-    places = [v for k, v in data.items() if k.startswith("clearings/")]
+    places = [v for k, v in data.items() if k.startswith("campsites/")]
     destinations = {}
     for c in places:
         if "ref" not in c or "title" not in c:
-            raise ValueError("Legacy clearing. Migrate it before erasing.")
+            raise ValueError("Legacy campsite. Migrate it before erasing.")
         for name in names(c):
             if match(name):
                 destinations[name.casefold()] = alias(c["title"]) if match(c["title"]) else c["title"]
@@ -194,10 +196,10 @@ def redact(data, match, counts):
             turn["performed"] = []
             turn["retired"] = True
     counts["replacement place names"] = len(replacements)
-    places = [v for k, v in data.items() if k.startswith("clearings/")]
+    places = [v for k, v in data.items() if k.startswith("campsites/")]
     labels = [valid_title(n).casefold() for c in places for n in names(c)]
     if len(labels) != len(set(labels)) or len({c["ref"].casefold() for c in places}) != len(places):
-        raise ValueError("Conflicting clearing names. No changes made.")
+        raise ValueError("Conflicting campsite names. No changes made.")
     remaining = [k for k, v in data.items() if contains(v, match)]
     if remaining:
         raise ValueError(
@@ -228,7 +230,7 @@ def prepare(before, action, text, *, preview=None):
         if isinstance(value, list):
             counts[key] = len(changed_rows(key, before[key], value))
         else:
-            counts["clearing files"] += 1
+            counts["campsite files"] += 1
     if preview is not None:
         for index, form in dependents.items():
             name = form.removesuffix(" at {P}")
@@ -311,7 +313,7 @@ def commit(root, before, after):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("forget", "erase"))
-    parser.add_argument("save", type=Path, help="Offline directory containing clearings/")
+    parser.add_argument("save", type=Path, help="Offline directory containing campsites/")
     parser.add_argument("--apply", action="store_true", help="Ask for confirmation after preview")
     parser.add_argument(
         "--check-copies",

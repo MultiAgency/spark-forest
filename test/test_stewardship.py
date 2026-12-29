@@ -67,25 +67,22 @@ class Stewardship(TestCase):
     def test_casefolded_alias_and_current_title_both_lead_to_same_place(self):
         world = World(self.root)
         world.join("Straße")
-        world.name_clearing("Straße", "Neue Straße")
+        world.name_campsite("Straße", "Neue Straße")
         self.assertIsNotNone(world.find("STRASSE"))
-        for source, label in (("Brook", "Straße"), ("Pond", "Neue Straße")):
-            c = world.join(source)
-            c["things"].append("sign")
-            c["sign"] = {"to": label}
-            world.keep(c)
+        # Signs from before fire was the only thing made still point somewhere in this forest's history.
+        (self.root / "issues.json").write_text(json.dumps([{"id": n, "status": "merged", "hearth_after": {"sign": {"to": label}}} for n, label in enumerate(("Straße", "Neue Straße"), 1)]))
         before = snapshot(self.root)
         after, _, _ = prepare(before, "erase", "STRASSE")
         commit(self.root, before, after)
         world = World(self.root)
         self.assertIsNone(world.find("STRASSE"))
-        targets = {world.find(source)["sign"]["to"] for source in ("Brook", "Pond")}
+        targets = {turn["hearth_after"]["sign"]["to"] for turn in after["issues.json"]}
         self.assertEqual(len(targets), 1)
         self.assertIsNotNone(world.find(targets.pop()))
 
     def test_erased_alias_redirects_only_current_forest(self):
         world = World(self.root)
-        world.name_clearing("Test Orchid", "Vale")
+        world.name_campsite("Test Orchid", "Vale")
         before = snapshot(self.root)
         before["issues.json"] = [
             {"hearth_after": {"sign": {"to": "Test Orchid"}}},

@@ -1,4 +1,4 @@
-import { pictured } from "./clearing-model.ts";
+import { pictured } from "./campsite-model.ts";
 import type {
   Demonstration, Entry, Hearth, Mark, Proposal, Question, Reading, Receipt, Reply, Sprig, Trace, Turn, TurnId, UndoProof
 } from "./contract.ts";
@@ -13,19 +13,21 @@ type Detour = { readonly resume?: Resume | undefined };
 // One active prompt. A detour carries the player's original input until it
 // ends. Only a review has a proposal, and only a preview has a reading.
 export type Prompt =
-  | { readonly mode: "enter" | "create" | "arriving"; readonly value: string }
+  | { readonly mode: "enter" | "arriving"; readonly value: string }
   | Detour & { readonly mode: "say"; readonly value: string }
   | Detour & { readonly mode: "place"; readonly value: string; readonly previous: string | null | undefined }
   | Lesson
   | Detour & {
       readonly mode: "confirm"; readonly value: string; readonly question: Question;
       readonly proposal: Proposal | undefined; readonly definition: string | undefined;
-      readonly demonstration: Demonstration | undefined; readonly forest_loss: boolean; readonly tries: boolean;
+      readonly demonstration: Demonstration | undefined;
+      // Meanings the spirit has imagined for these words, the one on screen last.
+      readonly guessed?: readonly string[] | undefined;
     }
   | Detour & {
       readonly mode: "preview"; readonly value: string; readonly words: string; readonly reading: Reading;
       readonly origin: string | null | undefined; readonly hearth: Hearth | undefined; readonly draft: string | undefined;
-      readonly forest_loss: boolean; readonly whole_request: boolean | undefined; readonly command: string | undefined;
+      readonly command: string | undefined;
       readonly source: Source | undefined;
     };
 export type Mode = Prompt["mode"];
@@ -41,25 +43,28 @@ export type Drawing = { readonly mode: "confirm"; readonly question: { readonly 
 // What the player asks of the keeper. Each action carries only what it needs.
 type Told = { source: Source; about?: string };
 export type Request =
-  | { readonly action: "enter"; readonly text: string; readonly extra: { source: Source; create: boolean } }
+  | { readonly action: "enter"; readonly text: string; readonly extra: { source: Source } }
+  // A light followed to its fire. The text is the light itself, never a name.
+  | { readonly action: "follow"; readonly text: string; readonly extra: { source: Source } }
   | { readonly action: "listen" | "preview" | "invent"; readonly text: string; readonly extra: { source: Source } }
   | { readonly action: "say"; readonly text: string; readonly extra: Told | { source: Source | undefined; about?: string; reading: Reading; hearth: Hearth | undefined } }
   | { readonly action: "command"; readonly text: string; readonly extra: Told }
   | { readonly action: "undo"; readonly text: string; readonly extra: { source: Source } & Undo }
   | { readonly action: "name"; readonly text: string; readonly extra: { source: Source; previous: string | null | undefined } }
   | { readonly action: "teach"; readonly text: string; readonly extra: { source: Source; question: Question; definition?: string } }
+  | { readonly action: "guess"; readonly text: string; readonly extra: { source: Source; question: Question; tried: readonly string[] } }
   | { readonly action: "confirm"; readonly text: string;
       readonly extra: { try_now: boolean; proposal: Proposal; question: Question; definition: string | undefined } };
 export type Action = Request["action"];
 
 // The keeper's answer to a request, or word that the answer was lost.
-export type Heard = Reply | Exclude<Entry, { readonly reply: string; readonly missing?: never }>;
+export type Heard = Reply | Exclude<Entry, { readonly reply: string }>;
 
 // A visit's one receipt for its own latest change.
 type Undo = { readonly issue: TurnId; readonly undo: UndoProof };
 
 // A turn that settled, as the spirit tells it.
-export type Settled = { line: string; spell?: string; learned?: boolean | undefined; sprig?: Sprig | null | undefined };
+export type Settled = { line: string; spell?: string; learned?: boolean | undefined; sprig?: Sprig | null | undefined; flicker?: string | undefined };
 
 // What the player's words ask for before anything is sent.
 export type Command =
@@ -70,7 +75,6 @@ export type Command =
   | { readonly action: "enter" | "name" | "invent" | "teach" | "say"; readonly text: string };
 
 // Only a reading or a review can warn that the forest would be lost.
-export const warned = (p: Prompt): boolean => (p.mode === "preview" || p.mode === "confirm") && p.forest_loss;
 
 const say = (value = ""): Prompt & { mode: "say" } => ({mode:"say", value});
 const setAside = (p: Prompt) => "resume" in p ? p.resume : undefined;
@@ -89,12 +93,12 @@ const answer = (value: string) => value.trim().toLowerCase().replace(/[.!?]+$/, 
 
 // The spirit's question says what yes does. Typed replies can ask for more or less.
 export const APPROVAL = {yes:"Yes", no:"No thanks"};
-type Approval = "yes" | "try" | "remember";
+type Approval = "yes" | "remember";
 
 function reviewReply(value: string): Approval | "dismiss" | "edit" | null {
   const words = answer(value);
   if (words === "yes") return "yes";
-  if (/^(?:yes,? )?(?:and )?(?:try|cast) it(?: here| now)?$/.test(words)) return "try";
+  if (/^(?:yes,? )?(?:and )?(?:try|cast) it(?: here| now)?$/.test(words)) return "yes";
   if (/^(?:yes,? )?(?:just|only) remember it$/.test(words) || words === "not here") return "remember";
   if (/^no(?:,?\s+(?:thanks|thank you))?$/.test(words) ||
       ["nope", "not now", "never mind", "nevermind", "cancel"].includes(words)) return "dismiss";
@@ -102,11 +106,10 @@ function reviewReply(value: string): Approval | "dismiss" | "edit" | null {
   return null;
 }
 
-// Yes tries a lesson unless trying would end the forest. A pattern is always
-// tried. Naming past steps never repeats them.
-function approval({question, tries}: Prompt & { mode: "confirm" }, reply: Approval = "yes"): Command & { action: "confirm" } {
+// Yes tries a lesson. A pattern is always tried. Naming past steps never repeats them.
+function approval({question}: Prompt & { mode: "confirm" }, reply: Approval = "yes"): Command & { action: "confirm" } {
   if (question?.memory) return {action:"confirm", tryNow:false};
-  const tryNow = question?.color_pattern === true || (reply === "yes" ? tries === true : reply === "try");
+  const tryNow = question?.color_pattern === true || reply === "yes";
   return {action:"confirm", tryNow};
 }
 
@@ -163,14 +166,13 @@ export function familiar(value: string, phrases: readonly string[] | undefined):
 }
 
 const allowed: Partial<Record<Mode, readonly Action[]>> = {
-  enter: ["enter"],
-  create: ["enter"],
-  say: ["enter", "listen", "preview", "say", "command", "undo"],
+  enter: ["enter", "follow"],
+  say: ["enter", "follow", "listen", "preview", "say", "command", "undo"],
   preview: ["preview", "say", "command"],
   place: ["name"],
   name: ["invent"],
-  teach: ["teach"],
-  confirm: ["teach", "confirm"]
+  teach: ["teach", "guess"],
+  confirm: ["teach", "confirm", "guess"]
 };
 
 // Decide what the player can do next, independently of requests and storage.
@@ -188,19 +190,16 @@ function nextPrompt(p: Prompt, {action, text, extra}: Request, reply: Reply): Pr
   }
   if (reply.naming !== undefined) return {mode:"place", value:reply.naming, previous:reply.previous, resume};
   if (reply.confirm && question) return {mode:"confirm", value:"", question, proposal, definition, resume,
-                             demonstration:pictured(reply.demonstration), forest_loss:reply.forest_loss === true,
-                             tries:reply.forest_loss !== true};
+                             demonstration:pictured(reply.demonstration),
+                             ...(action === "guess" && definition && {guessed:[...extra.tried, definition]})};
   if (reply.ask && question) {
     // A compound request may ask about its next clause after learning this one.
-    return {mode:"teach", value:reply.learned ? "" : meaning || "", question, resume};
+    // A spirit out of guesses leaves the meaning to the player.
+    return {mode:"teach", value:reply.learned || action === "guess" ? "" : meaning || "", question, resume};
   }
   if (reading && typeof words === "string") {
-    // A direct warning interrupts the player's own draft. Cancel restores it,
-    // but casting consumes it, leaving any earlier suspended text intact.
-    const direct = action === "say" && p.mode === "say" && reply.forest_loss && text === words;
-    const draft = direct ? p.value : action === "say" && p.mode === "preview" ? p.draft : undefined;
+    const draft = action === "say" && p.mode === "preview" ? p.draft : undefined;
     return {mode:"preview", value:words, words, reading, origin, hearth, draft,
-            forest_loss:reply.forest_loss === true, whole_request:reply.whole_request,
             command:reply.command, source:"source" in extra ? extra.source : undefined, resume};
   }
   return restore(resume);
@@ -239,6 +238,9 @@ export class Conversation {
     const p = this.prompt;
     return !this.busy && p.mode === "say" && !p.value && !p.resume;
   }
+  get canEnter() {
+    return this.idle || (!this.busy && this.prompt.mode === "enter");
+  }
 
   reset(enter = false) {
     this.#request = this.#issue = this.#undo = this.#about = null;
@@ -264,9 +266,7 @@ export class Conversation {
     if (this.#request?.action === "listen") this.#request = null;
     if (this.busy) return;
     const p = this.prompt;
-    if (p.mode === "create") {
-      this.#setPrompt({mode:"enter", value});
-    } else if (p.mode === "preview") {
+    if (p.mode === "preview") {
       this.#setPrompt({...say(value), resume:p.resume});
     } else {
       this.#setPrompt({...p, value});
@@ -305,7 +305,8 @@ export class Conversation {
   }
 
   // Confirmation needs a deliberate choice. Unfamiliar map shortcuts are checked by the server.
-  submit(phrases: readonly string[] = []): Command | null {
+  // known: the sentences the spirit already understands here, such as its ideas.
+  submit(phrases: readonly string[] = [], known: readonly string[] = []): Command | null {
     const p = this.prompt;
     const text = p.value.replace(/[\r\n]+/g, " ").trim();
     if (this.busy || !text) return null;
@@ -314,13 +315,17 @@ export class Conversation {
       const reply = reviewReply(text);
       if (reply === "edit" || reply === "dismiss") return {action:reply};
       if (reply) return approval(p, reply);
+      // Words the spirit already knows set its own guess aside and are done. Anything else corrects the guess.
+      if (p.guessed && (familiar(text, phrases) || familiar(text, known) || /^turn [a-z]+$/.test(answer(text)))) {
+        return {action:"say", text};
+      }
       return {action:"teach", text};
     }
     if (p.mode === "say" && !familiar(text, phrases)) {
       const find = text.match(/^find (.+)$/i) || text.match(/^how(?:’s|'s| is) the fire at (.+?)\??$/i);
       if (find) return {action:"find", text:find[1]!};
     }
-    const actions = {enter:"enter", create:"enter", place:"name", name:"invent", teach:"teach"} as const;
+    const actions = {enter:"enter", place:"name", name:"invent", teach:"teach"} as const;
     return {action:p.mode in actions ? actions[p.mode as keyof typeof actions] : "say", text};
   }
 
@@ -340,19 +345,24 @@ export class Conversation {
     } else if (action === "name") {
       if (p.mode !== "place") return null;
       request = {action, text, extra:{source, previous:p.previous}};
-    } else if (action === "enter") {
-      request = {action, text, extra:{source, create:p.mode === "create" && text === p.value}};
+    } else if (action === "enter" || action === "follow") {
+      if (!this.canEnter) return null;
+      request = {action, text, extra:{source}};
     } else if (action === "teach") {
       if (p.mode !== "teach" && p.mode !== "confirm") return null;
       const definition = p.definition && /^(just|only) /i.test(text) ? {definition:p.definition} : {};
       request = {action, text, extra:{source, question:p.question, ...definition}};
+    } else if (action === "guess") {
+      // The spirit guesses at new words, or again after a guess of its own.
+      // Turning down a name for recent steps starts the guessing afresh.
+      const tried = p.mode === "teach" ? [] : p.mode === "confirm" ? p.guessed ?? (p.question.memory ? [] : undefined) : undefined;
+      if (!tried || (p.mode !== "teach" && p.mode !== "confirm")) return null;
+      request = {action, text, extra:{source, question:p.question, tried}};
     } else if (action === "say" && p.mode === "preview" && p.words === text) {
       request = {action, text, extra:{...about, source:p.source, reading:p.reading, hearth:p.hearth}};
     } else {
       request = {action, text, extra:{source, ...about}};
     }
-    // Release the pose as soon as the player acts. Only a fresh reading can restore it.
-    if ((p.mode === "preview" || p.mode === "confirm") && p.forest_loss) this.#setPrompt({...p, forest_loss:false});
     this.#request = request;
     return request;
   }
@@ -363,13 +373,13 @@ export class Conversation {
     if ("failed" in reply && reply.failed) {
       // Words the keeper will not hear are not carried into the next request.
       if ("about" in request.extra) this.#about = null;
-      // The error replaced the warning. Keep drafts, never the old approval.
+      // Keep drafts, never the old approval.
       if (this.prompt.mode === "preview") this.dismiss();
       else if (this.prompt.mode === "confirm") this.edit();
       return true;
     }
-    if (request.action === "enter" || "mark" in reply || "missing" in reply) {
-      this.#setPrompt("missing" in reply ? {mode:"create", value:reply.title} : {mode:"arriving", value:""});
+    if (request.action === "enter" || request.action === "follow" || "mark" in reply) {
+      this.#setPrompt({mode:"arriving", value:""});
       return true;
     }
     if (["say", "command", "preview", "confirm"].includes(request.action)) {
@@ -383,7 +393,7 @@ export class Conversation {
     if (reply.issue) {
       this.#issue = {id:reply.issue, undo:reply.undo};
       // Keep only the drawing instructions on this turn. The approval and
-      // draft are gone, and every poll still supplies the live clearing.
+      // draft are gone, and every poll still supplies the live campsite.
       if (trial && reviewed.mode === "confirm" && reviewed.question?.mark && reviewed.demonstration) {
         this.#issue.preview = {mode:"confirm", question:{mark:reviewed.question.mark}, demonstration:reviewed.demonstration};
       }
@@ -400,13 +410,14 @@ export class Conversation {
     if (!receipt?.line || receipt.id < this.#issue.id || receipt.status === "open" || receipt.status === "building") return null;
     const {id, undo} = this.#issue;
     this.#issue = null;
-    if (receipt.id !== id) return {line:"The clearing changed again. Check the Chronicle."};
+    if (receipt.id !== id) return {line:"The campsite changed again. Check the Chronicle."};
     const merged = receipt.status === "merged";
     const told = "changed" in receipt || "spell" in receipt ? receipt as Receipt : undefined;
     if (merged && undo && (undoable === id || (pending && told?.changed))) {
       this.#undo = {issue:id, undo};
     }
     const result: Settled = {line:receipt.line};
+    if (told?.flicker) result.flicker = told.flicker;
     if (merged && told?.spell) {
       result.spell = told.spell;
       result.learned = told.learned;

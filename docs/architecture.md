@@ -7,8 +7,8 @@ Run the commands below from the repository root.
 ## How a turn works
 
 1. [The server](../server.py) receives a request. [The world](../world.py) resolves names and
-   aliases to shared clearings. A map mark identifies one place in one forest for everyone.
-2. [Language](../language.py) handles English phrasing, such as recognizing “gather wood”
+   aliases to shared campsites. A map mark identifies one place in one forest for everyone.
+2. [Language](../language.py) handles English phrasing, such as recognizing “add a log to the fire” as “add log”
    and supplying the current location. [Spark](../spark.py) reads and teaches expressions
    through Memory Kernel. The grammar gets the whole request before the game tries
    individual clauses.
@@ -16,17 +16,23 @@ Run the commands below from the repository root.
    it depends on. A changed meaning requires another review. One worker processes
    accepted actions in issue order.
 4. [Actions](../actions.py) applies the same rules to previews and real turns.
-   `World.build` tests an isolated copy of one clearing and checks that the starting
+   `World.build` tests an isolated copy of one campsite and checks that the starting
    state still holds. It saves an accepted change with its outcome. The [Chronicle](../chronicle.py)
    reads the resulting record.
 
 The browser and agent runner keep a move whole. A request over 200 characters
-needs editing before it can run. Natural growth can be cleared. Construction
-is limited to buildable objects and sky effects, including slots in inherited spells.
+needs editing before it can run. Fire is the only thing anyone makes; it burns the dry wood lying around.
+Changing the sky or the spirit’s color requires firelight at that step of a spell.
 
 A preview exposes ordered `steps` with just `tool` and `thing` for inspection.
 The caller submits the words and the reviewed `reading`. The server reinterprets
 the words and checks that reading before acting. Clients never submit executable steps.
+
+`Dialogue.say` checks for questions before `whole()` removes polite phrasing.
+An exact learned phrase in a “Can you …?” or “Could you …?” request goes
+through `Dialogue.preview`. A compound request containing a lesson cannot
+borrow approval for just one clause. “How do I start a fire?” gets advice
+from the current hearth. Direct casts and basic actions retain their usual path.
 
 ## Reviewing a new lesson
 
@@ -41,42 +47,29 @@ of its own.
 
 `Dialogue.preview`, `Dialogue.teach` and direct requests share
 `forecast()`. The spirit tries the whole request on a copy using `actions.resolve`.
-If every step succeeds, `fire_hazards` checks what a lit fire would catch.
-When a direct cast risks the forest, the caller gets a preview with
-`forest_warning()` naming the fuel. The next cast must match that reading.
-Players and agents get the same review. Only an in-process study replay sets
-`Dialogue.scripted` to cast without it, so recorded runs keep their outcomes.
-The worker checks the fuel again, even for a direct cast that looked safe.
-The [controls](../web/src/controls.ts) use `forest_loss` to make the spirit
-hesitate while leaving the choice open.
+A blocked step cancels the whole request, even a fire lit earlier in it. A
+preview publishes its reading, and the next cast must match that reading.
 
-`Question.review` puts the warning before any notice and the lesson prompt.
+There is no separate fire warning or confirmation. Kindling and a spark are
+free. The kindling stage lasts five minutes from the spark. Without a log
+the fire then goes out safely. Each “add log” takes one log from the campsite
+and resets the clock for the later stages. After kindling, the fire blazes
+until 30 minutes after the last log, burns steadily until 45 minutes and
+leaves embers until 60 minutes. The first fire to reach that hour ends the
+forest. The Chronicle records this as neglect. Dousing cancels the deadline
+and leaves the pit and remaining logs.
+
+`Question.review` puts any notice before the lesson prompt.
 The server rebuilds the review on approval. The proposal covers the prompt,
-steps, request context, fuel at risk and relevant lesson revisions. A correction
+steps, request context and relevant lesson revisions. A correction
 to a woven phrase can require fresh approval even if its steps later change back.
 An unrelated correction leaves the plain proposal valid.
-
-## Learning a color pattern
-
-A visitor can try a familiar color followed by one word of their choosing.
-If two exact lessons already pair the other colors with that word, the spirit
-checks what each lesson does now. Both must change the spirit to the named color
-and then bring in mist. The visitor has to try the missing combination to
-see the question. Two separate confirmed lessons suffice, even from the same
-visitor. The forest has no player identities.
-
-The question stays private until confirmation. An edit follows the ordinary
-path for teaching an exact phrase. On approval the server rechecks the source
-editions and compiles a color slot in the shared grammar. Before saving, it
-reads all three colors back through the kernel. Each original must still
-resolve to its own construction. The Chronicle links the new pattern to both
-examples. Withdrawing either example retires the pattern too, so it cannot
-supply a withdrawn name.
 
 ## Who makes decisions?
 
 - [Live residents](../residents.py) use the public HTTP API. They check the steps of a preview
-  against the furnishing they want, so prose changes cannot change their decision. The
+  against the colour they want, so prose changes cannot change their decision. Each goes by a forest name, shown as an agent's. They add kindling and spark
+  a fire for their magic and always put it out before leaving. The
   [field study](../research/live/README.md) describes their schedule and save directory.
 - [Model residents](../agents.py) are optional clients. They choose moves through a
   [model provider](../provider.py) and can keep private notes outside the shared grammar.
@@ -88,17 +81,17 @@ The game starts without any experiment files. [The research index](../research/R
 explains how studies replay turns in their own forests.
 
 A taught form can fail to parse when the runtime appends a particular terrain name.
-For an unread exact local form, the game retries with “the clearing” in the location slot.
+For an unread exact local form, the game retries with “the campsite” in the location slot.
 The kernel must still return the matching construction and validate every tool at that
-location. The game binds those steps to the current clearing. An explicit destination
+location. The game binds those steps to the current campsite. An explicit destination
 elsewhere cannot take this path. Confirmation still checks the complete reading.
 
 ## When a routine feels familiar
 
 On the third occasion in this forest, the spirit can notice an unnamed routine.
 `_routine()` compares effective ordinary actions spoken together or in two
-nearby turns at the same clearing. Different clearings count separately.
-At one clearing, repetitions must be at least two minutes apart to count.
+nearby turns at the same campsite. Different campsites count separately.
+At one campsite, repetitions must be at least two minutes apart to count.
 The observation replaces the usual hint on the receipt. It creates no draft
 and supplies no name.
 
@@ -108,7 +101,7 @@ the previous one. It works backward from the latest change, keeping as many
 whole, effective clauses as fit in 200 characters, then restores their order.
 “Call that” can name a single change. An unfamiliar word alone needs a
 sequence. Approval shares the reviewed steps without repeating them.
-Learning words in a clearing closes the run before them, so named steps
+Learning words in a campsite closes the run before them, so named steps
 are never offered again. Repetition detection still reads the whole history.
 
 ## What the Living Chronicle remembers
@@ -121,7 +114,7 @@ fallen forest still belongs in its own chapter. `exact_use` checks whether the
 outer expression accounts for the whole request before crediting the change to it.
 
 “Do you remember …?” builds a separate view of direct casts for the kernel’s
-`mentions` operation. A loss, refusal or unchanged clearing may be recalled here.
+`mentions` operation. A loss, refusal or unchanged campsite may be recalled here.
 Undo, retirement and mixed requests are excluded. The spirit favors the current
 expanded meaning and similar starting scenes, then looks for a contrasting effect
 under the same meaning, preferring a different forest when possible. It can also
@@ -137,12 +130,12 @@ Only the net outcome contributes to the count of successful uses.
 
 The book reads saved issues and a local `lessons.json` beside them. Back up the entire state directory.
 Lesson records start with this version. Older changes may appear without a teaching history.
-The record follows places. Seeing a phrase in two clearings tells us where it traveled.
+The record follows places. Seeing a phrase in two campsites tells us where it traveled.
 It cannot tell us how many people used it.
 Historical meanings describe the steps at confirmation. Later changes to nested expressions can change
-what those words do. Counts exclude reversals, refusals, unchanged clearings and ambiguous compound requests.
+what those words do. Counts exclude reversals, refusals, unchanged campsites and ambiguous compound requests.
 
-The Chronicle shows the latest dated use that changed a clearing. **Follow these words**
+The Chronicle shows the latest dated use that changed a campsite. **Follow these words**
 opens the history of one spell. Within each chapter's cutoff, the book keeps the first and
 latest dated uses and up to four intervening uses, favoring new forests, new combinations
 of lesson revisions and new places. The count includes all eligible places, once per forest.
@@ -167,10 +160,9 @@ The generated modules stay out of Git.
 The [HTML](../web/index.html) holds the page structure and [game.css](../web/game.css) handles layout.
 
 - [Conversation](../web/src/conversation.ts) owns the current prompt, typed text, suspended draft and outstanding turn.
-  A preview carries a reading. A review carries a proposal. “Yes” agrees to the spirit’s
-  question, which says what yes does: a new lesson is remembered for the whole forest and
-  tried here, unless trying would end the forest. Then only “yes, try it” tries it, and
-  “just remember it” skips a safe trial. Naming recent steps saves them without repeating them.
+  A preview carries a reading. A review carries a proposal. “Yes” shares a new lesson
+  and tries it here. “Just remember it” skips the trial. Naming recent steps saves
+  them without repeating them. A blocked trial leaves the lesson available.
 - [Dialogue](../web/src/dialogue.ts) connects the model to [controls](../web/src/controls.ts) and the
   [session](../web/src/session.ts). The session asks through [the keeper](../web/src/keeper.ts),
   which gives every request a time limit, sends it once and checks the answer against
@@ -180,7 +172,7 @@ The [HTML](../web/index.html) holds the page structure and [game.css](../web/gam
   only for a standalone lesson made entirely of lichen, sky and building actions.
   The browser pictures it only if it can draw every built thing, as the spirit's
   daydream: imagined things and sky half there, the new color on its threads alone.
-- [The clearing](../web/src/clearing.ts) coordinates the drawing, [effects](../web/src/effects.ts)
+- [The campsite](../web/src/campsite.ts) coordinates the drawing, [effects](../web/src/effects.ts)
   and [sound](../web/src/sound.ts). Rendering never submits a turn.
 
 Editing a lesson saves its words in this tab. Redrawing the controls leaves the draft
@@ -192,26 +184,40 @@ attached to the draft. The server includes the intervening turn in the new propo
 and checks it again before saving. An issue number lets the browser find
 its own reply even if another turn has already landed. Only the submitting tab receives the
 one-use Undo proof. It stays in memory. The server checks the proof, the latest
-turn and the clearing’s current state before restoring a change. See [the move reference](../web/play.md).
+turn and the campsite’s current state before restoring a change. See [the move reference](../web/play.md).
 
-## Drawing a clearing
+## Drawing a campsite
 
-The [clearing model](../web/src/clearing-model.ts) describes the visible place. The server decides
-which fires are lit, which clearing matches a name and how much wood remains. The client uses the
-stable internal place name to seed the landscape and lichen. Renaming the sign preserves both.
+The [campsite model](../web/src/campsite-model.ts) describes the visible place. The server decides
+which fires are lit, which campsite matches a name and how much wood remains. The client uses the
+stable internal place name to seed the landscape and lichen. Renaming a campsite preserves both.
 
 The [PixiJS stage](../web/src/grove.ts) draws [procedural textures](../web/src/procedural.ts) and animates
 [the spirit and hearth](../web/src/watercolor.ts). It tracks changes in device pixel ratio
 even at a fixed CSS size, capping the drawing resolution at 2×.
 A shared lesson can grow a filament without interrupting a trip to the woodpile.
-The threads intertwine when the latest turn used a woven phrase and changed the clearing.
+The threads intertwine when the latest turn used a woven phrase and changed the campsite.
 The [SVG drawing](../web/src/art.ts) appears while PixiJS loads and takes over if WebGL fails.
 Both renderers share the same model, spirit shape, touch positions and tending path.
-The map, weather overlay and Chronicle illustrations remain vector art.
+The SVG drawing is the simpler of the two on purpose: it shows every state of the game and makes no promise of the
+painted stage's motion or finish. The Chronicle illustrations are vector art.
+
+The [map painting](../web/src/rings.ts) fits a centered 390 × 480 sheet into
+the available view. [Map controls](../web/src/map.ts) use the same campsite
+positions, including visitor-selected spots. The SVG overlay must fill that
+view even when a lookup expands the details panel. Scrolling the overlay
+would separate the buttons from the painting. The [arrival journey](../test/arrival.ts)
+derives a tap from the painted home circle independently of the SVG button.
+
+When the sky answers a spell, the spirit unfurls into it. Both drawings hang the same curtains, from the
+[shared model](../web/src/campsite-model.ts)'s shapes and colours, behind the moon, the ridge and the trees, and the
+spirit streams light and spores in the spell's colour. The painted stage unfolds them for whoever is at the campsite
+when the sky answers, sways them, and folds them away on undo. The SVG drawing hangs them open and still. The map
+runs one ribbon of the same light over the three campsites.
 
 To add a customization, first decide what another speaker should inherit. When someone learns
-“moonlichen” as “wear silver, then bring in the mist”, the colors and weather travel.
-The recipient keeps their own spirit's outline, terrain and belongings. Keep effects that
+“moonlichen” as “add kindling, then spark, then turn silver”, the fire and the color travel.
+The recipient keeps their own spirit's outline, terrain and supply of logs. Keep effects that
 must survive a reload in the world's action and undo rules. A gesture while typing stays local.
 
 ## Local saves and recovery
@@ -220,8 +226,29 @@ Run one server per state directory. The default data lives under `state/local` o
 `state/pixi/save/local` for `./run.sh preview`. Back up the complete directory with the
 server stopped. Keep these files private. They contain submitted messages.
 Older saves may also contain former player records and keys. The game ignores these
-files. Existing named clearings become shared, and unnamed places take a unique
-terrain name. Review a copy of a legacy save before opening it to visitors.
+files. Existing named campsites become shared, and unnamed places take a unique
+terrain name. Older forests made fire in one step (“make fire” built a pit and lit
+it from a log, “add a log” fed it). When such a save opens, [Spark](../spark.py) forgets the
+spells that call those steps, and the spells built on them, because no step does that now.
+The aurora could once be called and cleared like a step; spells that did so are forgotten the same way.
+Their casts stay in the Chronicle; colour spells are untouched.
+
+**The aurora is found, not called.** Nothing offers it and no words make it. The first time a spell is
+spoken at a third different campsite in a forest, [`answer_sky`](../game.py) records the answer on that turn
+and, in the same save, lights an aurora in the spell's colour (its last tint, otherwise green) over all three
+campsites for an hour. It happens once for each spell in each forest. The receipt adds “The sky remembers it
+too.” and the Chronicle tells where the words travelled. Undoing the cast that brought it withdraws it, so the
+next cast at a third campsite can bring it again.
+Review a copy of a legacy save before opening it to visitors.
+
+On startup, the server intentionally begins a fresh forest if the save has no `epoch` file
+or its date predates the [current epoch](../world.py) of `2026-12-22`. It locks the save and moves it, along with
+the field study's resident roster when applicable, into `backups/before-<epoch>-<time>/` beside it.
+The new forest starts without campsites, Chronicle entries or taught words. The server refuses to
+start while another server holds the save lock. Later restarts preserve saves marked with the same
+or a newer epoch. Rolling back does not restore the archive. Raise
+`EPOCH` to give every forest a clean slate on its next start. The archive keeps submitted messages;
+erasure checks it with the other standard backups.
 
 For local saves, `pending.json` holds the complete file replacements for an interrupted operation.
 Leave it in place. Startup finishes applying it before loading the world and grammar. An unfinished
@@ -235,16 +262,16 @@ This covers process restarts on persistent storage. It cannot recover a discarde
 The grammar is shared. Typing hints use local lessons and witnessed casts.
 The browser receives one list of local expressions in `phrases`. A poll copies
 only visible places from the cached map, recomputes fire stages and counts, and
-uses the lesson history loaded at startup. A clearing write or regrowth invalidates
+uses the lesson history loaded at startup. A campsite write or regrowth invalidates
 the map. Confirmation replaces the in-memory history with the journaled edition.
 
 When [naming recent steps](#when-a-routine-feels-familiar), the draft keeps
 each effective clause in its public wording. Repeated actions count separately
-when both change the clearing. A review is bound to the observed turn.
+when both change the campsite. A review is bound to the observed turn.
 Confirmation links the new lesson to the expressions in the reviewed definition.
 An ambiguous mixed turn never earns direct credit for its whole effect.
 
-For a direct cast that changes the clearing, the kernel records `ok` or,
+For a direct cast that changes the campsite, the kernel records `ok` or,
 if the forest falls, `world`. The latter stays neutral in the grammar.
 The Chronicle keeps the ending separately from successful uses. Asking about
 the last telling can recall either outcome without changing the spell’s standing.
@@ -252,13 +279,14 @@ the last telling can recall either outcome without changing the spell’s standi
 The Chronicle only indexes spells taught here or directly responsible for a
 local change. Their histories can lead to other places. A named lookup
 can show a witnessed change there for a fixed expression whose revisions
-are still current. A pattern such as “make a cozy …” can match many objects.
-The book groups its casts under the latest local example. The map omits
-patterns so one example cannot stand in for every variation.
+are still current. Older forests also taught patterns such as “make a cozy …”,
+which can match many objects; none is learned now. The book groups their casts
+under the latest local example, and the map omits them so one example cannot
+stand in for every variation.
 
 For `arrival_memory`, `place_memory(..., enduring=True)` follows local changes
-backward to find a surviving trace of a direct cast. Rebuilding a bench
-cannot restore credit to the spell that built the old one. Only the map
+backward to find a surviving trace of a direct cast. Lighting a fire again
+cannot restore credit to the spell that lit the old one. Only the map
 lookup can fall back to a purely historical use.
 
 The memory includes the spell’s `words`, `sprig` and `trace`. On a first visit,
@@ -273,7 +301,7 @@ then uses `arrival_memory.woven` to name both spells. “What changed?” uses
 the same `after` to recount the latest local change, even if it came from
 a different action.
 
-The spirit describes the clearing and teaching controls offer basic actions.
+The spirit describes the campsite and teaching controls offer basic actions.
 Players supply spell names.
 
 ## Verification
@@ -307,7 +335,7 @@ reply the real server gave in disposable forests, with its status. Three checks 
   after every scenario passes. Read the diff before keeping it.
 
 - **Replay.** Each [scenario](../test/replay/scenarios/) lists a visit's steps and what was
-  seen after each one: the spirit's words, the controls, the requests sent and the clearing.
+  seen after each one: the spirit's words, the controls, the requests sent and the campsite.
   [The replayer](../test/replay/replay.ts) plays the steps in a disposable forest with the
   server's clock and the browser's clock held, then names the first step that differs.
   Steps can hold, lose or fail a reply, drop the connection, hide a tab, stall the worker,
@@ -318,7 +346,7 @@ reply the real server gave in disposable forests, with its status. Three checks 
   unknown name or option ends the run before anything is played or written.
 - **Generated conversations.** [The property test](../test/property/conversation.test.ts)
   has fast-check write sequences of typing, lessons, approvals, edits, reloads and news from
-  the clearing, and delivers replies in any order. A small model of what a visitor was
+  the campsite, and delivers replies in any order. A small model of what a visitor was
   promised judges each step. [Drawing](../test/property/rendering.test.ts) is checked
   against frozen data. A failure prints the shortest sequence that still fails, with a
   `seed`, a `path` and, for conversations, a `replayPath`. Give all three back to run that
@@ -373,7 +401,7 @@ Use a reproducible playtest as an issue. Start with a disposable scene and inven
 Link the issue from a [pull request](../.github/pull_request_template.md) with a regression
 check and the observed change. [CI](../.github/workflows/tests.yml) replays the rules,
 kernel and browser journeys on pull requests to main. Review the effect on a second
-clearing before merging a shared language change.
+campsite before merging a shared language change.
 
 For [challenges across forks](research.md#forest-exchange-on-github), a maintainer can
 run the [exchange workflow](../.github/workflows/exchange.yml) on a chosen revision.
@@ -390,14 +418,14 @@ visibility. Repository access alone does not grant this power. The Report link
 opens an email draft. Wish remains a separate feedback channel.
 
 1. Check the report against the public contribution. Choose the most specific
-   wording possible, such as the entire sign inscription or spell name.
+   wording possible, such as the entire campsite or spell name.
    A rule applies throughout this installation, including older chapters.
    Avoid common words and game commands.
 2. In a private interactive shell in the running game container at `/forest`,
    run `python -m moderation hide`. For a local game started by `./run.sh`,
    use `docker exec -it spark-forest python -m moderation hide`. Enter the
    text at the hidden prompt so it stays out of shell history.
-3. Reload the affected clearing and reopen the Chronicle. Check both the
+3. Reload the affected campsite and reopen the Chronicle. Check both the
    reported entry and an unrelated spell. If the rule was too broad, run
    `python -m moderation restore` in the same container and enter the same
    wording. No restart is required.
@@ -434,9 +462,9 @@ python -m stewardship erase state/local
   history remain. Teaching the name again starts a fresh lineage. Keep a
   withdrawal rule if the wording must stay blocked.
 - **Erase** searches string values in `issues.json`, `lessons.json`,
-  `grammar.json` and `clearings/*.json`. It matches literal substrings
+  `grammar.json` and `campsites/*.json`. It matches literal substrings
   using the same whitespace normalization, Unicode composition and case
-  folding as clearing discovery.
+  folding as campsite discovery.
   Use specific wording. It can remove whole messages and lesson editions,
   retire spells and their dependents, and rename places. Current directions
   and undo records follow the destination’s surviving or replacement title.
@@ -450,12 +478,12 @@ and type `FORGET` or `ERASE` after checking that preview. Both operations
 are irreversible. The tool locks the save, checks for changes, journals
 the update and reads it back. If interrupted, keep visitors out, recover
 the journal with the game’s World loader and inspect the save again.
-Verify an unrelated spell and the affected clearing before reopening.
+Verify an unrelated spell and the affected campsite before reopening.
 
 Erasure covers the selected game records only. Add `--check-copies PATH`
 to an erase preview for each additional private export or research directory.
 The tool flags possible matches in common text files, including escaped
-JSON keys such as clearing names in study observations. It lists files needing
+JSON keys such as campsite names in study observations. It lists files needing
 manual review and checks extra files in the save, nearby study files
 and standard backups, feedback and moderation directories when present.
 This scan is best effort. Handle archives, provider snapshots, private reports,
@@ -466,7 +494,7 @@ copies are changed and no disk-level wipe is performed.
 
 ### Player feedback
 
-[Wish](../web/src/wish.ts) works even before anyone enters a clearing. The local
+[Wish](../web/src/wish.ts) works even before anyone enters a campsite. The local
 hour picks the animation on the device. The browser sends only the note and a
 random receipt to `POST /api/feedback`. Retrying an unchanged note in the same
 page reuses the receipt. Editing the note starts a new submission.
@@ -504,6 +532,6 @@ For a periodic review with an agent, share only anonymized observations.
 
 ## Visual study
 
-Run `./run.sh study` to compare PixiJS and SVG at [the local clearing](http://127.0.0.1:8797/study)
+Run `./run.sh study` to compare PixiJS and SVG at [the local campsite](http://127.0.0.1:8797/study)
 without Docker or a save. The [playtest guide](../.agents/skills/spark-forest/references/playtest.md#visual-study)
 covers the browser checks and the separate playable preview.

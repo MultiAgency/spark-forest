@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { chromium, type Browser, type BrowserContext, type Page, type Route } from "playwright";
-import { withForest } from "../browser.ts";
+import { acquainted, withForest } from "../browser.ts";
 import { filed, type Heard, type Json } from "../contracts/shapes.ts";
 import { keep } from "./baselines.ts";
 import { Hearing } from "./hearing.ts";
@@ -26,7 +26,8 @@ type Seen = Record<string, Json>;
 
 // Every step names one thing that happens. "as" is the visitor it happens to.
 export type Step = { see?: Seen; note?: string } & (
-  | { do: "open"; as: string; query?: string; width?: number; height?: number; storage?: "denied" }
+  // A visitor has met the spirit before, unless the step says they arrive as a stranger.
+  | { do: "open"; as: string; query?: string; width?: number; height?: number; storage?: "denied"; stranger?: true }
   | { do: "tab"; as: string; of: string; query?: string }
   | { do: "type"; as: string; text: string; field?: string }
   | { do: "say"; as: string; text: string }
@@ -43,7 +44,7 @@ export type Step = { see?: Seen; note?: string } & (
   | { do: "stall" | "resume" | "restart" | "inbox" }
   // The save refuses every write, or every move fails inside the keeper, until a restart.
   | { do: "jam" | "break" }
-  // The first clearing's file as a save from before clearings had titles.
+  // The first campsite's file as a save from before campsites had titles.
   | { do: "legacy" }
   // A request no page would send, straight to the keeper.
   | { do: "send"; method?: "GET" | "POST"; path: string; body?: Json; raw?: string; type?: string; site?: string }
@@ -141,7 +142,6 @@ function view() {
       return saved && { mode: saved.mode, value: saved.value, definition: saved.definition ?? null, approved: "proposal" in saved };
     } catch { return null; }
   })();
-  const weather = $("weather").classList;
   return {
     here,
     view: {
@@ -150,9 +150,11 @@ function view() {
       text: field.value, send: shown(send) ? send.innerText.trim() + (send.disabled ? " (disabled)" : "") : "",
       picks: [...$("picks").children].filter(shown).map(b => text(b) + ((b as HTMLButtonElement).disabled ? " (disabled)" : "")),
       ideas: shown($("ideas")) ? [...$("steps").children].map(text) : null,
-      undo: shown($("undo")), reconnecting: shown($("connection")), sign: text($("placard")),
+      undo: shown($("undo")), reconnecting: shown($("connection")), placard: text($("placard")),
+      visitor: shown($("visitorField")) ? ($("visitor") as HTMLInputElement).value : null,
       scene: $("scene").getAttribute("aria-label") ?? "", map: text($("result")) && text($("mapNotes")),
-      sky: ["misty", "northern", "dream-mist", "dream-aurora"].filter(name => weather.contains(name)),
+      // The sky answering a spell, by its colour.
+      sky: $("scene").dataset.sky ? [`aurora ${$("scene").dataset.sky}`] : [],
       threads: $("scene").dataset.threads ?? "",
       dialog: dialog && { id: dialog.id, text: text(dialog.querySelector("#paper, #wishStatus")) },
       focus: document.activeElement?.id || document.activeElement?.tagName.toLowerCase() || "",
@@ -299,7 +301,7 @@ async function play(browser: Browser, scenario: Scenario, capture: boolean) {
         if (!c || !c.title) continue;
         const last = c.last as Record<string, Json> | null;
         flatten({
-          things: c.here!, fire: c.fire!, logs: c.logs!, look: c.look!, sign: c.sign ?? null, sequence: c.sequence ?? null,
+          things: c.here!, fire: c.fire!, logs: c.logs!, look: c.look!, sequence: c.sequence ?? null,
           last: last && { id: last.id!, status: last.status!, line: last.line ?? null, undoable: last.undoable ?? null }
         }, `forest.${c.title}`, seen);
       }
@@ -317,6 +319,7 @@ async function play(browser: Browser, scenario: Scenario, capture: boolean) {
             for (const store of ["localStorage", "sessionStorage"])
               Object.defineProperty(window, store, { get() { throw new DOMException("denied", "SecurityError"); } });
           });
+          if (!step.stranger) await acquainted(context);
           await join(step.as, context, step.query);
           return;
         }
@@ -381,7 +384,7 @@ async function play(browser: Browser, scenario: Scenario, capture: boolean) {
         case "jam": case "break": flag(step.do, true); return;
         case "legacy":
           inspect(`import json, pathlib
-p = sorted(pathlib.Path("state/local/clearings").glob("*.json"))[0]
+p = sorted(pathlib.Path("state/local/campsites").glob("*.json"))[0]
 c = json.loads(p.read_text()); c.pop("ref", None); c.pop("title", None); c["owner"] = "A former keeper"
 p.write_text(json.dumps(c))`);
           return;

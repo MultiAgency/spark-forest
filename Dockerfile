@@ -9,6 +9,7 @@ COPY package.json package-lock.json tsconfig.json ./
 RUN npm ci --ignore-scripts
 COPY scripts/build.ts scripts/
 COPY web/src web/src
+COPY colours.json ./
 RUN node scripts/build.ts
 
 FROM python:3.12-slim AS kernel
@@ -32,13 +33,13 @@ WORKDIR /forest
 
 FROM kernel AS checked
 COPY actions.py agents.py chronicle.py feedback.py game.py kernel_runtime.py language.py moderation.py stewardship.py provider.py residents.py server.py spark.py web_assets.py world.py ./
-COPY test.py ./
+COPY colours.json test.py ./
 COPY test/*.py ./test/
 COPY scripts/*.py ./scripts/
 RUN python -B test.py --kernel && rm test.py
 
 FROM kernel AS game
-COPY --from=checked /forest/*.py ./
+COPY --from=checked /forest/*.py /forest/colours.json ./
 COPY web/index.html web/play.md web/game.css ./web/
 COPY --from=web /forest/web/*.mjs ./web/
 COPY --from=artwork /forest/web/pixi.min.mjs ./web/

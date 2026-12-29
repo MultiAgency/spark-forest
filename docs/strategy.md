@@ -1,14 +1,14 @@
 # Spark Forest · Strategic plan
 
-> Find a clearing.
+> Find a campsite.
 >
 > Speak to the forest spirit.
 >
 > Learn how to survive.
 
-**Make a clearing worth returning to and a language worth passing on.**
+**Make a campsite worth returning to and a language worth passing on.**
 
-Imagine coming back to a clearing you left silver with mist. Someone has hung a lantern there. In the Chronicle you find the words they used. Your spell is inside theirs.
+Imagine coming back to a campsite you left silver. Someone has kept the fire going and turned the lichen gold, and an aurora ripples overhead: words you taught were spoken at two other campsites, and the sky answered. In the Chronicle you find their name and the words they used. Your spell is inside theirs.
 
 **Meaningful play comes first.** Give a stranger the pleasure of discovering that the forest can learn, then let them find a reason to pass something on. A quiet evening alone should be satisfying even if nobody comes back.
 
@@ -28,7 +28,7 @@ Our bet is that **one person's invention can expand another person's choices**. 
 
 | Moment | Choice worth protecting | How to tell it matters |
 | --- | --- | --- |
-| Make a home | Tend a fire, name the clearing or change its character in ordinary words. | The first player can create a place worth revisiting in an empty forest. |
+| Make a home | Tend a fire, name the campsite or change its character in ordinary words. | The first player can create a place worth revisiting in an empty forest. |
 | Invent | Give a repeated action, a look or a personal ritual a name. | The name earns a second use when the occasion returns. |
 | Discover | Follow a place name or a trace in the Living Chronicle. | Someone can say what happened there and what they might try at home. |
 | Adapt | Borrow a phrase, weave in another step or give a different meaning its own name. | Both versions still work. A visitor can preserve a detail someone else left. |
@@ -36,10 +36,10 @@ Our bet is that **one person's invention can expand another person's choices**. 
 
 These moments can happen in any order. An evening alone should feel complete. A thriving forest should leave a newcomer as much room to invent as the first player had.
 
-## When a clearing feels like home
+## When a campsite feels like home
 
-A private clearing gives one person a reliable canvas. A shared one lets someone
-leave a lantern where another person will find it. **Choose shared clearings and
+A private campsite gives one person a reliable canvas. A shared one lets someone
+leave a change where another person will find it. **Choose shared campsites and
 give players a reason to recognize a place as home.** A name, a familiar silhouette,
 a worn path, remembered words and the changes someone chose to keep can all do that.
 
@@ -47,16 +47,17 @@ A name is also an invitation. Visitors can hear a full name or guess it.
 The game keeps no personal directory. Looking up a place reveals
 a trace of what happened there when one exists. Entering lets anyone act. This keeps
 solitude possible, though a name may travel through the Chronicle. A visitor
-can help without signing up. They can also rearrange something another person loved.
+can keep the fire going without signing up. They can also turn the lichen gold
+when someone else loved it silver.
 
 **Undo is local to a visit.** Only the tab that made the latest change can
-restore the clearing. The words still worked. Changing your mind about the
-lantern leaves the lesson and the spirit’s confidence in it intact. To adapt a
+restore the campsite. The words still worked. Changing your mind about the
+color leaves the lesson and the spirit’s confidence in it intact. To adapt a
 ritual, give the variation a name and let both versions travel.
 
 Language gives a player a second way to preserve an idea. If someone loves a
-silver spirit in the mist, they can give that combination a name and call it
-back when the scene changes. They can carry it to a quieter clearing or
+silver spirit by a fresh fire, they can give that combination a name and call it
+back when the scene changes. They can carry it to a quieter campsite or
 [weave in a variation](research.md#two-ways-to-keep-a-look). A phrase restores
 only the details it names. The rest of the place keeps its history.
 
@@ -84,9 +85,9 @@ Test one change against the current review. For a harmless visual lesson, the sp
 
 ### 3. Give visitors a reason to return
 
-Let the landscape show what changed, the Chronicle preserve the words, and a later encounter reveal where those words traveled. This is the opportunity for **stigmergy**. A lantern left by one visitor might inspire the next to name a ritual, carry it home or leave the place exactly as they found it.
+Let the landscape show what changed, the Chronicle preserve the words, and a later encounter reveal where those words traveled. This is the opportunity for **stigmergy**. A color left by one visitor might inspire the next to name a ritual, carry it home or leave the place exactly as they found it.
 
-Run the [lantern comparison](roadmap.md#the-next-decision). Compare a change at home with the same change elsewhere. Ask what the visitor noticed, valued and chose to keep. A trace should name the clearing and the event. With no player identity, the forest cannot know that the returning visitor invented the spell.
+Run the [gift comparison](roadmap.md#the-next-decision). Compare a change at home with the same change elsewhere. Ask what the visitor noticed, valued and chose to keep. A trace should name the campsite and the event. A visitor may give a name, but anyone can use any name, so the forest cannot know that the returning visitor invented the spell.
 
 **Decision.** If people miss a trace they would have cared about, improve the existing passage or visual effect. If they recognize the change but feel displaced, investigate what they wanted to preserve. Keep unsolicited spell suggestions out of both paths.
 
@@ -100,7 +101,7 @@ Use Memory Kernel to resolve the language and retrieve evidence. Let the game de
 
 ### 5. Test inherited wisdom
 
-Study independent adoption across [separately founded forks of multiagency/forest](research.md#independent-forests). Give each forest a controlled population and record its opportunities to discover a spell, including occasions when nobody uses it. A record of the same words in two clearings tells us where they traveled within one forest.
+Study independent adoption across [separately founded forks of multiagency/forest](research.md#independent-forests). Give each forest a controlled population and record its opportunities to discover a spell, including occasions when nobody uses it. A record of the same words in two campsites tells us where they traveled within one forest.
 
 Use the [GitHub exchange](research.md#forest-exchange-on-github) to bring discoveries back. One forest can offer a spell, a second can change it to suit another place, and the first can decide whether the change is worth keeping. Keep the first attempts private until the agreed reveal.
 
@@ -129,14 +130,14 @@ Collect recurring examples where visitors expect a known expression to work in a
 
 ## Decisions we intend to keep
 
-- **Open, quiet woods.** Anyone with the link can create or enter a clearing. Discover places by name. Leave room for solitude without visitor characters or public rankings. Make public teaching and the places words came from legible. Plan for [reporting and recovery](roadmap.md#open-play).
-- **Care without obligation.** A cold clearing stops contributing to the lit count. Its belongings remain. Let the fire show time passing without a countdown. Keep tending voluntary, without streaks or automatic upkeep. Let deeper consequences unfold through play.
+- **Open, quiet woods.** Anyone with the link can create or enter a campsite. Discover places by name. Leave room for solitude without visitor characters or public rankings. Make public teaching and the places words came from legible. Plan for [reporting and recovery](roadmap.md#open-play).
+- **Care without obligation.** Kindling alone gives five minutes of firelight and goes out safely. Adding a log keeps the fire going. Unless someone puts it out, the forest burns an hour after the last log. Let the fire show time passing without a countdown. Keep tending voluntary, without streaks or automatic upkeep. Let deeper consequences unfold through play.
 - **A shared language with a history.** Keep drafts private. Confirm a lesson deliberately. A correction can reach every phrase woven from it. A past use keeps its own meaning in the Chronicle. Shared language survives regrowth.
-- **Personal by design.** Share the actions a phrase names. Keep each clearing’s terrain, spirit shape and unrelated belongings its own. Check [what travels](../.agents/skills/spark-forest/references/playtest.md#one-phrase-two-clearings) before adding customization controls.
-- **A place to linger.** Let the watercolor landscape, amber firelight, floating lichen spirit and worn ground carry meaning. Reserve golden threads for memory. Support touch and keyboard, silence and reduced motion, on phone and desktop. Keep the clearing playable through both PixiJS and the [SVG fallback](../web/src/art.ts).
+- **Personal by design.** Share the actions a phrase names. Each campsite keeps its terrain, the shape of its spirit and its own supply of wood. Check [what travels](../.agents/skills/spark-forest/references/playtest.md#one-phrase-two-campsites) before adding customization controls.
+- **A place to linger.** Let the watercolor landscape, amber firelight, floating lichen spirit and worn ground carry meaning. Reserve golden threads for memory. Support touch and keyboard, silence and reduced motion, on phone and desktop. Keep the campsite playable through both PixiJS and the [SVG fallback](../web/src/art.ts).
 
 ## How we will judge progress
 
-Ask what the player intended and which alternatives they saw. Record the effect and its cost. Compare the same starting state with a different intention. A changed clearing can still miss the goal.
+Ask what the player intended and which alternatives they saw. Record the effect and its cost. Compare the same starting state with a different intention. A changed campsite can still miss the goal.
 
 Keep [evidence of learning](research.md) separate from evidence that a route works. For our question about collective intelligence, look for a discovery that travels between speakers, improves through use and comes back to help its first teacher.

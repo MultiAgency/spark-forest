@@ -80,7 +80,7 @@ class Visit:
         op, text = move["move"], move.get("text", "")
         if op == "find":
             c = game.WORLD.find(text)
-            return dict(reply=c["title"] if c else "No such clearing."), False
+            return dict(reply=c["title"] if c else "No such campsite."), False
         reply = act(move, prior, self.home)
         intent = command(text) if op == "say" else None
         subject = reply.get("words")

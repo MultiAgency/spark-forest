@@ -23,7 +23,7 @@ class Residents(unittest.TestCase):
             def observe(url, body=None):
                 if url.endswith("/api/enter"):
                     return {"mark": "x", "title": "Home"}
-                return {"clearing": "pines", "neighbours": []}
+                return {"campsite": "pines", "neighbours": []}
 
             def decide(messages):
                 seen.append(json.loads(messages[-1]["content"])["memory"])
@@ -39,13 +39,17 @@ class Residents(unittest.TestCase):
                     agents.play("http://test", "Home", 1, "", path)
             self.assertEqual(seen, ["", "", "note 1"])
 
-    def test_lookup_is_exact_and_visit_does_not_create(self):
-        look = {"clearing": "pines"}
-        calls = [{"mark": "x"}, look, {"neighbours": []}, look, {"missing": True}, look]
+    def test_lookup_is_exact_and_entry_uses_the_returned_mark(self):
+        look = {"campsite": "pine campsite"}
+        # An agent enters only a campsite the lookup found; it never makes one by going somewhere.
+        found = {"mark": "y", "title": "A & B", "created": False}
+        calls = [{"mark": "x"}, look, {"neighbours": []}, look, {"match": "birch campsite"}, found, {"campsite": "birch campsite"}]
         moves = [({"move": m, "text": "A & B"}, {}) for m in ("find", "enter")]
         with patch.object(agents, "call", side_effect=calls) as call, patch.object(
             agents, "ask", side_effect=moves
         ), patch.object(agents, "tell"):
             agents.play("http://test", "Home", 2, "")
-        self.assertTrue(call.call_args_list[2].args[0].endswith("find=A%20%26%20B"))
-        self.assertFalse(call.call_args_list[4].args[1]["create"])
+        self.assertEqual(call.call_args_list[2].args, ("http://test/api/look?at=x&find=A%20%26%20B",))
+        self.assertEqual(call.call_args_list[4].args, ("http://test/api/look?at=x&find=A%20%26%20B",))
+        self.assertEqual(call.call_args_list[5].args, ("http://test/api/enter", {"text": "A & B", "agent": True, "visitor": "Home"}))
+        call.assert_called_with("http://test/api/look?at=y")

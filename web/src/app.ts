@@ -1,4 +1,6 @@
 import { $ } from "./dom.ts";
+import { drawRings } from "./rings.ts";
+import { surveyPage } from "./terrain.ts";
 import { data, here, mine, snapshot, accept, saveLesson } from "./session.ts";
 import { Conversation } from "./conversation.ts";
 import { createDialogue } from "./dialogue.ts";
@@ -6,7 +8,7 @@ import { createMap } from "./map.ts";
 import { initSound } from "./sound.ts";
 import { initBook } from "./book.ts";
 import { initWish } from "./wish.ts";
-import { renderClearing } from "./clearing.ts";
+import { renderCampsite } from "./campsite.ts";
 import { showNews } from "./news.ts";
 import type { Forest } from "./contract.ts";
 import type { Dialogue } from "./dialogue.ts";
@@ -15,31 +17,35 @@ const conversation = new Conversation(draft => saveLesson(data?.mark, draft));
 const map = createMap({
   conversation, refresh, invalidate,
   enter: title => dialogue.act("enter", title, "map"),
-  supply: words => dialogue.act("command", words, "map"),
+  follow: light => dialogue.act("follow", light, "map"),
   preview: words => dialogue.act("preview", words, "map"),
   tell: line => dialogue.tell(line)
 });
 const dialogue: Dialogue = createDialogue(conversation, map, {refresh, entered});
 initBook(conversation, dialogue);
-const board = $("board");
-// Where the sign here points, if it points anywhere.
-function signpost() {
-  const sign = mine()?.sign;
-  return sign && "to" in sign ? sign.to : "";
-}
-board.onclick = () => {
-  if (map.near) map.findPlace(signpost());
-};
 initSound(() => ({over:data?.over, hearth:map.near ? mine() : map.selectedPlace()}));
 
+// Keep names that collide with the health check or file paths in the fragment, so the server serves the game.
+const addressed = (() => {
+  if (location.pathname === "/") return new URLSearchParams(location.hash.slice(1)).get("campsite");
+  try { return decodeURIComponent(location.pathname.slice(1)); } catch { return ""; }
+})();
+function address(title: string | undefined) {
+  if (!title) return;
+  const name = encodeURIComponent(title);
+  const path = title === "healthz" || /\/|\.\w{1,5}$/.test(title)
+    ? `/${location.search}#campsite=${name}` : `/${name}${location.search}`;
+  if (location.pathname + location.search + location.hash !== path) history.replaceState(null, "", path);
+}
+
 // A successful entry may outlive a failed or superseded first poll. Wait for
-// the new clearing before enabling the form or offering another entry.
-let arrival: { readonly returning: boolean } | null = null;
-async function entered(returning: boolean) {
+// the new campsite before enabling the form or offering another entry.
+let arrival: { readonly returning: boolean; readonly chosen: boolean } | null = null;
+async function entered(returning: boolean, chosen: boolean) {
   map.resetLookup();
-  arrival = {returning};
+  arrival = {returning, chosen};
   await refresh();
-  if (arrival) dialogue.tell("I’m looking for the clearing…");
+  if (arrival) dialogue.tell("I’m looking for the campsite…");
 }
 
 // An action or search can supersede a slow background poll. Only the newest
@@ -69,7 +75,7 @@ async function refresh(find = ""): Promise<Forest | undefined> {
     if (!now) {
       if (conversation.castingPreview) {
         conversation.clearCastingPreview();
-        if (data) renderClearing(data, map.near);
+        if (data) renderCampsite(data, map.near);
       }
       failures++;
       if (!data || failures >= 2) {
@@ -92,10 +98,7 @@ async function refresh(find = ""): Promise<Forest | undefined> {
 
 async function render(now: Forest, was: Forest | null) {
   const book = $("book");
-  const destination = !now.over && signpost();
-  board.hidden = !destination;
-  if (destination) board.setAttribute("aria-label", "Sign → "+destination);
-  else board.removeAttribute("aria-label");
+  drawRings(now, !now.you && !now.over);
   $("folio").hidden = !now.you;
   if (book.open && (was?.over?.score !== now.over?.score || !now.you)) book.close();
   const ending = now.over;
@@ -108,32 +111,49 @@ async function render(now: Forest, was: Forest | null) {
   // Color the arrival only when the cast is still the latest change here.
   const spell = finished && finished.sprig && now.last?.id === receipt?.id ? finished.sprig : undefined;
   const drawing = conversation.castingPreview || conversation.prompt;
-  if (!ending || (drawing.mode === "confirm" && drawing.demonstration)) renderClearing(now, map.near, staying ? drawing : undefined, spell);
+  renderCampsite(now, map.near, staying ? drawing : undefined, spell);
   if (ending && (arrival || changed)) {
     map.resetLookup();
     conversation.reset(true);
-    if (was) await map.burn(ending.from);
+    if (was) await map.burn();
     else map.look(false);
     dialogue.panel();
-    dialogue.tell(ending.line);
+    dialogue.tell(epitaph(now));
   }
   map.render();
+  address(mine()?.title);
   if (!ending && now.you) {
     if (!staying) {
       conversation.reset();
-      dialogue.greet(arrival?.returning ?? true);
+      dialogue.greet(arrival?.returning ?? true, arrival?.chosen);
     } else dialogue.update(was, finished);
   } else if (!ending && (arrival || !was || was.you || changed)) {
     conversation.reset(true);
     dialogue.panel();
     map.look(true);
+    // A bookmark outlives its campsite when the forest regrows, or starts over with nothing remembered.
     dialogue.tell(here
-      ? "The trees are young again. I still know the old words. Where shall we meet?"
-      : "I’m a lichen spirit.\nWhisper a name, old or new.\nI’ll meet you there.");
+      ? `The trees are young again. ${now.remembers ? "I still know the old words. " : ""}Where shall we meet?`
+      : ORIGIN);
   }
   arrival = null;
   showNews(map, conversation, dialogue);
 }
 
-refresh();
+// What a visitor reads before the forest has a name from them.
+const ORIGIN = "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.";
+
+// The end of a forest, measured against the longest any has stood.
+function epitaph({over, record, past}: Forest) {
+  // The first forest has nothing to measure against.
+  if (!over || !record || past.length < 2) return over?.line ?? "";
+  return over.line + (over.score.startsWith(`Stood ${record},`)
+    ? "\nNo forest has stood longer."
+    : `\nThe longest any forest has stood is ${record}.`);
+}
+
+refresh().then(() => {
+  if (addressed && !data?.over && addressed.toLowerCase() !== mine()?.title?.toLowerCase()) dialogue.act("enter", addressed, "map");
+});
+surveyPage();
 initWish();

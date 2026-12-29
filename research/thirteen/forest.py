@@ -38,7 +38,7 @@ def respond(arm, move, prior):
     ) as asked:
         if move["move"] == "find":
             place = game.WORLD.find(move["text"])
-            reply = dict(reply=place["title"] if place else "No such clearing.")
+            reply = dict(reply=place["title"] if place else "No such campsite.")
         else:
             reply = act(move, prior)
     return reply, asked.called

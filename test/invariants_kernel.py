@@ -17,9 +17,8 @@ from world import World
 
 VISITORS = ["Ann", "Bo", "Cy"]
 NAMES = ["dewbell", "moonbeam", "glowtime", "riversong", "duskgarden"]
-# Plain requests, and what each leaves in a clearing.
-PLAIN = {"plant flowers": "flowers", "build a bench": "bench", "hang a lantern": "lantern",
-         "lay a rug": "rug", "build a tent": "tent", "gather wood": "log pile"}
+# Plain requests, and what each leaves in a campsite: a thing, or the spirit's colour.
+PLAIN = {"add kindling": "fire pit", "turn copper": "copper"}
 VISITOR, NAME, WORDS = st.sampled_from(VISITORS), st.sampled_from(NAMES), st.sampled_from(sorted(PLAIN))
 CHOICE = st.sampled_from(["share", "share", "cast", "cast", "leave", "another proposal", "reopen first"])
 
@@ -33,10 +32,10 @@ class Lessons(RuleBasedStateMachine):
         self.direct = patch.object(game, "start_action", game.work)
         self.direct.start()
         self.open()
-        for name in VISITORS: game.enter(name, create=True)
+        for name in VISITORS: game.enter(name)
         self.spells = {}     # name -> what the model expects a cast to leave behind
         self.changes = {v: 0 for v in VISITORS}
-        self.made = {}       # turn id -> (visitor, their clearing's count of changes after it, what was there before)
+        self.made = {}       # turn id -> (visitor, their campsite's count of changes after it, what was there before)
 
     def open(self):
         game.WORLD = World(Path(self.tmp.name))
@@ -47,7 +46,7 @@ class Lessons(RuleBasedStateMachine):
         self.direct.stop()
         self.tmp.cleanup()
 
-    def land(self): return {c["ref"]: (c["things"], world.snapshot(c)) for c in game.WORLD.clearings()}
+    def land(self): return {c["ref"]: (c["things"], world.snapshot(c)) for c in game.WORLD.campsites()}
     def taught(self): return sorted(row["form"] for row in game.SPARK.known())
     def turns(self): return len(game.WORLD.issues)
     def visit(self, who, move, **body): return game.Dialogue(who).respond(move, body)
@@ -56,15 +55,16 @@ class Lessons(RuleBasedStateMachine):
         """Judge one visitor's turn against the land as it was."""
         after = self.land()
         assert {k: v for k, v in after.items() if k != who} == {k: v for k, v in before.items() if k != who}, \
-            "a turn touches only the clearing it was asked in"
+            "a turn touches only the campsite it was asked in"
         if "issue" not in reply:
             assert after == before, "words that start no turn change nothing"
             return None
         receipt = game.forest(who, issue=reply["issue"])["receipt"]
         if receipt["status"] != "merged":
-            assert after == before, "a refused turn leaves the clearing as it was"
+            assert after == before, "a refused turn leaves the campsite as it was"
             return None
-        assert set(expected) <= set(after[who][0]), "a spell does here what it was taught to do"
+        things, state = after[who]
+        assert set(expected) <= {*things, state.get("lichen")}, "a spell does here what it was taught to do"
         if after[who] != before[who]: self.changes[who] += 1
         self.made[reply["issue"]] = (who, self.changes[who], before[who])
         return {"issue": reply["issue"], "undo": reply.get("undo"), "who": who}
@@ -143,7 +143,7 @@ class Lessons(RuleBasedStateMachine):
     def the_forest_stands(self):
         assert not game.WORLD.over() and not game.WORLD.failed
         assert len(self.taught()) == len(self.spells)
-        for c in game.WORLD.clearings():
+        for c in game.WORLD.campsites():
             assert world.check(c, c) == [] and 0 <= world.logs(c) <= world.PILE
 
 

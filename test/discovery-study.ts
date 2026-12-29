@@ -1,7 +1,7 @@
 // One fresh server. No URL, saved map, account, model service or real forest.
 import assert from "node:assert/strict";
 import { chromium, type Browser } from "playwright";
-import { ready, submit, withForest } from "./browser.ts";
+import { acquainted, arrive, ready, submit, withForest } from "./browser.ts";
 import type { Forest } from "../web/src/contract.ts";
 
 type Fields = Record<string, unknown>;
@@ -25,15 +25,17 @@ const setup = `
 import os
 from unittest.mock import patch
 for name in ("Fern", "Moss", "Ash"):
-    game.enter(name, create=True)
+    game.enter(name)
     place = game.WORLD.of(name)
-    place.update(things=["fire pit", "log pile"], logs=3, fed=1699998800)
+    place.update(things=world.current(["fire pit"]), fed=world.time.time() - world.COLD_SECONDS)
+    assert world.fire(place) == "cold"
+    assert world.logs(place) == 3
     game.WORLD.keep(place)
 if os.environ["STUDY_SEED"] == "yes":
     with patch.object(game, "start_action", game.work):
         teacher = game.Dialogue("Fern")
         teacher.say("wake the coals")
-        review = teacher.teach("relight the fire")
+        review = teacher.teach("add kindling, then spark")
         assert teacher.confirm(review["proposal"])["learned"]
         assert game.last("Fern")["outcome"] == "changed"
 `;
@@ -94,6 +96,7 @@ function observe() {
 
 async function visit(browser: Browser, url: string, mode: string, place: string, human: boolean) {
   const p = await browser.newPage({viewport:{width:390,height:844}, reducedMotion:"reduce"});
+  await acquainted(p);
   p.setDefaultTimeout(15000);
   const shown: Exposure[] = [], previews: string[] = [], errors: string[] = [];
   const record = (fields: Fields) => report({mode,place,...fields});
@@ -116,11 +119,9 @@ async function visit(browser: Browser, url: string, mode: string, place: string,
       record({event:"preview",words:result.words,source});
     }
   });
-  const button = (name: string) => p.getByRole("button",{name,exact:true});
   await p.goto(url);
   await ready(p, "enter");
-  await submit(p, place);
-  await ready(p, "say");
+  await arrive(p, place);
   await p.waitForSelector('#scene[data-fire="cold"]');
   if (human) {
     p.on("request", request => {
@@ -139,7 +140,7 @@ async function visit(browser: Browser, url: string, mode: string, place: string,
   await p.click("#listen");
   await ready(p, "say");
   await p.click("#folio");
-  await button("Spells").click();
+  await p.getByRole("button",{name:"Spells",exact:true}).click();
   assert(!(await p.innerText("#paper")).includes(phrase));
   await p.click("#shut");
   await p.evaluate(()=>window.studyScan());
@@ -156,21 +157,21 @@ async function visit(browser: Browser, url: string, mode: string, place: string,
   assert.equal((await api("look?at="+at)).last,null);
   if (place==="Moss") await p.click("#send");
   else {
-    await submit(p, "Welcome home means "+phrase+", then hang a lantern");
+    await submit(p, "Welcome home means "+phrase+", then turn gold");
     await ready(p, "confirm");
     assert((await p.innerText("#line")).includes(phrase));
     assert.equal((await api("look?at="+at)).last,null);
     await submit(p, "Yes, try it");
   }
   await ready(p, "say");
-  await p.waitForSelector('#scene[data-fire="blazing"]');
+  await p.waitForSelector('#scene[data-fire="kindling"]');
   const after = await api("forest?at="+at) as Forest;
-  const home = after.clearings.find(c=>c.title===place)!;
-  assert.equal(home.logs,3);
-  assert.equal(home.things.includes("lantern"),place==="Ash");
+  const home = after.campsites.find(c=>c.title===place)!;
+  assert.equal(home.logs,3); // Kindling and a spark relight the fire without spending a log.
+  assert.equal(home.lichen ?? "green",place==="Ash" ? "gold" : "green");
   assert.equal(after.last!.status,"merged");
   assert.deepEqual(errors,[]);
-  record({event:"goal",issue:after.last!.id,fire:home.fire,logs:home.logs,lantern:home.things.includes("lantern")});
+  record({event:"goal",issue:after.last!.id,fire:home.fire,logs:home.logs,lichen:home.lichen ?? "green"});
   await p.close();
 }
 

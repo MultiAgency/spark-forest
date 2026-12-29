@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { chromium, type Page } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
-import { ready, speak, withForest } from "./browser.ts";
+import { acquainted, goIn, ready, speak, withForest } from "./browser.ts";
 
 const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const SCREENS = [{name:"phone", width:390, height:844}, {name:"desktop", width:1440, height:900}] as const;
@@ -21,6 +21,7 @@ await withForest({}, async ({url}) => {
   try {
     for (const screen of SCREENS) {
       const context = await browser.newContext({viewport:screen, reducedMotion:"reduce"});
+      await acquainted(context);
       const page = await context.newPage();
       const errors: string[] = [];
       page.on("pageerror", error => errors.push(error.message));
@@ -40,13 +41,12 @@ await withForest({}, async ({url}) => {
       await page.locator("#text").focus();
       await page.keyboard.type(title);
       await page.keyboard.press("Enter");
-      await ready(page, "create");
-      await at("naming a clearing");
-      await page.getByRole("button", {name:"Create", exact:true}).focus();
+      await page.locator("#glades .glade.mine").focus();
+      await at("the forest");
       await page.keyboard.press("Enter");
       await ready(page, "say");
-      await at("a new clearing");
-      await kept("after Create");
+      await at("a new campsite");
+      await kept("after going in");
 
       await page.locator("#suggest").focus();
       await page.keyboard.press("Enter");
@@ -57,14 +57,14 @@ await withForest({}, async ({url}) => {
 
       const before = await said(page);
       await page.locator("#text").focus();
-      await page.keyboard.type("build a bench");
+      await page.keyboard.type("add kindling");
       await page.keyboard.press("Enter");
       await page.locator("#undo:not([hidden])").waitFor();
       await at("after a change");
       assert.notEqual(await said(page), before, "the reply is written where it is announced");
       assert.ok(await page.locator("#undo").getAttribute("title"), "Undo says what it will undo");
 
-      await speak(page, "dewbell means plant flowers", "confirm");
+      await speak(page, "dewbell means turn yellow", "confirm");
       await at("reviewing a lesson");
       for (const choice of await page.locator("#picks button").all())
         assert.ok((await choice.innerText()).trim(), "every choice has a name");
@@ -88,10 +88,8 @@ await withForest({}, async ({url}) => {
             || document.getElementById(id)!.contains(document.activeElement), dialog), `Tab never reaches the page behind ${name}`);
         }
         if (dialog === "book") {
-          for (const section of ["Spells", "Earlier forests"]) {
-            await open.getByRole("button", {name:section, exact:true}).click();
-            await at(`${name}, ${section}`);
-          }
+          await open.getByRole("button", {name:"Earlier forests", exact:true}).click();
+          await at(`${name}, Earlier forests`);
         }
         await page.keyboard.press("Escape");
         await open.waitFor({state:"hidden"});
@@ -105,7 +103,7 @@ await withForest({}, async ({url}) => {
       await page.keyboard.press("Enter");
       assert.equal(await sound.getAttribute("aria-pressed"), "true");
       await page.reload();
-      await ready(page, "say");
+      await goIn(page);
       assert.equal(await sound.getAttribute("aria-pressed"), "true", "the sound preference is kept");
       await sound.click();
       assert.equal(await sound.getAttribute("aria-pressed"), "false");

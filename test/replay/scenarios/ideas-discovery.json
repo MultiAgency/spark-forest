@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "ideas-discovery",
-  "about": "A newcomer opens Ideas, adds two steps without sending anything, asks what can be done, then speaks an unfamiliar word and is asked what it means.",
+  "about": "A newcomer opens Ideas, adds a step without sending anything, asks what can be done, then speaks an unfamiliar word. The spirit guesses at it, and turning the guess down leaves nothing learned.",
   "steps": [
     { "do":"open", "as":"fern",
       "see": {
@@ -11,66 +11,59 @@
         "fern.focus": "body",
         "fern.ideas": null,
         "fern.job": "",
-        "fern.line": "I’m a lichen spirit.\nWhisper a name, old or new.\nI’ll meet you there.",
+        "fern.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
         "fern.map": "",
         "fern.mode": "enter",
         "fern.news": "",
         "fern.picks": [],
+        "fern.placard": "",
         "fern.reconnecting": false,
-        "fern.scene": "A forest clearing with a floating lichen spirit.",
+        "fern.scene": "A campsite in the forest.",
         "fern.send": "Enter",
-        "fern.sign": "",
         "fern.sky": [],
         "fern.text": "",
         "fern.threads": "",
         "fern.undo": false,
+        "fern.visitor": "",
         "forest.fires": 0,
         "forest.over": null,
         "forest.rings": 0
       } },
     { "do":"say", "as":"fern", "text":"Mosslight",
       "see": {
-        "fern.focus": "text",
-        "fern.line": "Shall we make “Mosslight”?\nAnyone who finds it can change the clearing.",
-        "fern.mode": "create",
-        "fern.picks": ["Cancel"],
-        "fern.send": "Create",
-        "fern.text": "Mosslight",
-        "fern.posts": ["enter"]
-      } },
-    { "do":"press", "as":"fern", "button":"Create",
-      "see": {
-        "fern.focus": "body",
-        "fern.job": "The pine clearing",
-        "fern.line": "The old pines are still.\nDry brush rustles underfoot.\nA fire would warm us both.\nWhat shall we do?",
+        "fern.focus": "query",
+        "fern.line": "",
+        "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
         "fern.mode": "say",
-        "fern.picks": [],
-        "fern.scene": "Mosslight. The old pines are still. Dry brush rustles underfoot. Here: brush.",
-        "fern.send": "Ask",
-        "fern.sign": "Mosslight",
-        "fern.text": "",
+        "fern.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees.",
+        "fern.send": "",
+        "fern.visitor": null,
         "forest.Mosslight.fire": null,
         "forest.Mosslight.last": null,
-        "forest.Mosslight.logs": 0,
-        "forest.Mosslight.look": "The old pines are still. Dry brush rustles underfoot.",
+        "forest.Mosslight.logs": 3,
+        "forest.Mosslight.look": "The old pines are still.",
         "forest.Mosslight.sequence": null,
-        "forest.Mosslight.sign": null,
-        "forest.Mosslight.things": ["brush"],
+        "forest.Mosslight.things": [],
         "fern.posts": ["enter"]
+      } },
+    { "do":"press", "as":"fern", "button":"Enter Mosslight",
+      "see": {
+        "fern.focus": "text",
+        "fern.job": "The pine campsite · 3 logs",
+        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "fern.map": "",
+        "fern.placard": "Mosslight",
+        "fern.send": "Ask"
       } },
     { "do":"press", "as":"fern", "button":"Ideas",
       "see": {
         "fern.focus": "suggest",
-        "fern.ideas": ["build a fire pit","bring in the mist","call the aurora","wear silver","wear copper","put stones round the fire","build a bench","hang a lantern","pitch a tent","lay a rug","hang a hammock","hang bunting","gather wood","hang a kettle","plant flowers","put up a sign","clear the brush"]
+        "fern.ideas": ["add kindling"]
       } },
-    { "do":"press", "as":"fern", "button":"clear the brush",
+    { "do":"press", "as":"fern", "button":"add kindling",
       "see": {
         "fern.focus": "button",
-        "fern.text": "clear the brush"
-      } },
-    { "do":"press", "as":"fern", "button":"build a fire pit",
-      "see": {
-        "fern.text": "clear the brush, then build a fire pit"
+        "fern.text": "add kindling"
       } },
     { "do":"key", "as":"fern", "key":"Escape",
       "see": {
@@ -80,31 +73,25 @@
     { "do":"say", "as":"fern", "text":"What can we do?",
       "see": {
         "fern.focus": "text",
-        "fern.line": "Shall we call the aurora or plant flowers? Open Ideas to see what else we could do.",
+        "fern.line": "Shall we add kindling? Open Ideas to see what else we could do.",
         "fern.text": "",
         "fern.posts": ["say"]
       } },
     { "do":"say", "as":"fern", "text":"moonlichen",
       "see": {
-        "fern.draft": {"mode":"teach","value":"","definition":null,"approved":false},
-        "fern.job": "",
-        "fern.line": "“moonlichen” is new to me.\nWhat does it mean?",
-        "fern.mode": "teach",
-        "fern.picks": ["Ideas","Cancel"],
-        "fern.send": "Review",
-        "fern.posts": ["say"]
+        "fern.draft": {"mode":"teach","value":"add kindling","definition":"add kindling","approved":false},
+        "fern.job": "The spirit’s guess · Nothing saved yet.",
+        "fern.line": "Let me imagine it. “moonlichen” means add kindling. Shall I remember it for the whole forest and try it here?",
+        "fern.mode": "confirm",
+        "fern.picks": ["Yes","Something else","No thanks"],
+        "fern.send": "Reply",
+        "fern.posts": ["say","guess"]
       } },
-    { "do":"press", "as":"fern", "button":"Ideas",
-      "see": {
-        "fern.focus": "button",
-        "fern.ideas": ["build a fire pit","bring in the mist","call the aurora","wear silver","wear copper","put stones round the fire","build a bench","hang a lantern","pitch a tent","lay a rug","hang a hammock","hang bunting","gather wood","hang a kettle","plant flowers","put up a sign","clear the brush","clear the branches","clear the hay","add a log","wear green"]
-      } },
-    { "do":"press", "as":"fern", "button":"Cancel",
+    { "do":"press", "as":"fern", "button":"No thanks",
       "see": {
         "fern.draft": null,
         "fern.focus": "line",
-        "fern.ideas": null,
-        "fern.job": "The pine clearing",
+        "fern.job": "The pine campsite · 3 logs",
         "fern.line": "I’ll be here.",
         "fern.mode": "say",
         "fern.picks": [],

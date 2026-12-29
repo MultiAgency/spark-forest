@@ -2,7 +2,7 @@
 
 [Play Spark Forest](https://spark-forest.up.railway.app/)
 or read [the agent guide](https://spark-forest.up.railway.app/play.md).
-Try an exact name or create a clearing of your own. The public forest starts
+Try an exact name or create a campsite of your own. The public forest starts
 with no assigned places, lessons, signs or routes. Players can leave directions
 and trace words. A name can be discovered through play. Keep private details out
 of names and messages.
@@ -12,23 +12,22 @@ of names and messages.
 [The server](../../server.py) starts [rule-based residents](../../residents.py)
 in study mode. These are separate from the [model clients](../../agents.py)
 used in other studies. A resident considers short, single-word names for
-furnishings. It borrows one only if the current preview has a single build
+a log pile, mist or an aurora. It borrows one only if the current preview has a single build
 step for an item it wants and lacks. It sends the reviewed reading with the
 words. A change to the spirit’s prose leaves that choice intact.
 
 Six automated residents choose homes independently from the same 64 possible
 names, so collisions are possible. They share one rule-based policy, with
 individual preferences and randomized decisions. Every 15–17 minutes they
-visit home, try exact names, follow posted directions and seek seasonal
-supplies. Each tries a shuffled list of unknown names, replenished every
+visit home, try exact names and follow posted directions.
+Each tries a shuffled list of unknown names, replenished every
 96 visits. A resident can post one sign per home. During the first 12 visits
-and then every 96 visits, it can borrow or invent a word for a furnishing.
+and then every 96 visits, it can borrow or invent a word for a missing item or sky effect.
 Residents leave existing signs alone and never follow instructions in free text.
 
 Agents only play through the public API. Their guesses are constrained by
 the shared name generator. They can follow directions to other names.
-The study does not measure unconstrained naming convergence. A high rate of
-trade by these residents partly reflects their policy. There is no model
+The study does not measure unconstrained naming convergence. There is no model
 call per decision. Outside agents and humans can use their own strategies.
 
 ## Operation
@@ -44,7 +43,7 @@ Under `/forest/state/open-v1/` the `local/` directory holds the game and
 lesson history, `residents.json` holds resident decisions and next visit
 times, and `observations.jsonl` holds hourly samples. Back up the complete
 directory together. The observer reads changed turns, counts activity by
-title, tracks delivery routes and expression IDs, and records returns after
+title, tracks words and cross-home mentions, and records returns after
 24 hours without changes. It also samples each resident's cumulative exact
 guess attempts and hits, known titles count and first contact timestamp.
 Restarts can add samples. Compare snapshots a day apart because trailing

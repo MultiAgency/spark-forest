@@ -7,14 +7,20 @@ from urllib.request import urlopen
 import datetime, json, time
 
 import os, random, re
-from language import HOW
+from language import DOUSE, KINDLE, SPARK
+from world import LIT
 
 URL = "http://127.0.0.1:" + str(int(os.getenv("PORT", "8787")))
 ROOT = Path(__file__).resolve().parent / "state" / "open-v1"
 SAVE = ROOT / "local"
 STEMS = "Moss Fern Oak Pine Willow Ash Mist Silver".split()
 ENDS = "wood brook hill vale bank grove haven glen".split()
-ITEMS = ("flowers", "bench", "tent", "lantern", "stones", "rug")
+# The colours residents hope for. The aurora is left for someone to find.
+# What each resident goes by. Anyone can use any name, so two may share one.
+NAMES = "Alder Bracken Hazel Linden Rowan Sorrel Tansy Yarrow".split()
+# The name each resident goes by at the campsite it is visiting.
+GOING_BY = {}
+WISHES = ("turn gold", "turn silver", "turn rust", "turn amber", "turn sky", "turn yellow")
 RNG = random.SystemRandom()
 
 
@@ -26,7 +32,7 @@ def api(path, body=None):
 
 
 def move(mark, action, **fields):
-    r = api("/api/" + action, dict(at=mark, agent=True, **fields))
+    r = api("/api/" + action, dict(at=mark, agent=True, **({"visitor": GOING_BY[mark]} if mark in GOING_BY else {}), **fields))
     if "issue" in r:
         for _ in range(60):
             seen = api("/api/look?" + urlencode(dict(at=mark, issue=r["issue"])))
@@ -46,7 +52,6 @@ def observe(now, roster):
     path = SAVE / "issues.json"
     issues = json.loads(path.read_text()) if path.exists() else []
     titles = Counter()
-    routes = Counter()
     words = defaultdict(set)
     active = {}
     returns = 0
@@ -54,7 +59,7 @@ def observe(now, roster):
     for turn in issues:
         if turn.get("status") != "merged" or turn.get("outcome") != "changed":
             continue
-        name = turn.get("mark") or turn["clearing"]
+        name = turn.get("mark") or turn["campsite"]
         at = turn.get("resolved_at", turn["at"])
         if name in active and at - active[name] >= 86400:
             returns += 1
@@ -63,9 +68,6 @@ def observe(now, roster):
             continue
         totals["agent" if turn.get("agent") else "unlabelled"] += 1
         titles[turn.get("title") or name] += 1
-        before, after = (turn.get("hearth_" + k, {}) for k in ("before", "after"))
-        if after.get("delivery") and after["delivery"] != before.get("delivery"):
-            routes[after["delivery"]["source"] + " → " + turn["title"]] += 1
         for p in [turn.get("phrase"), *turn.get("inside", [])]:
             if p and p.get("expression"):
                 words[name].add(p["expression"])
@@ -84,7 +86,6 @@ def observe(now, roster):
         ],
         trailing_day=dict(totals),
         changes_by_title=titles,
-        deliveries=routes,
         vocabulary={k: sorted(v) for k, v in words.items()},
         returns_after_day_cumulative=returns,
     )
@@ -95,39 +96,50 @@ def observe(now, roster):
 def new_resident():
     # Draw independently, including possible collisions. No assigned destinations.
     return dict(
+        name=RNG.choice(NAMES),
         home=RNG.choice(STEMS) + RNG.choice(ENDS),
         guesses=[],
         known=[],
         visits=0,
-        wishes=RNG.sample(ITEMS, 3),
+        wishes=list(WISHES),
         next=0,
     )
 
 
-def learn(mark, item):
+def magic(steps):
+    """A single colour for the lichen."""
+    return len(steps or ()) == 1 and steps[0]["tool"] == "tint"
+
+
+def learn(mark, wish):
     word = RNG.choice(STEMS).lower() + RNG.choice(["fold", "glow", "rest", "weave", "song", "leaf"])
     q = move(mark, "invent", text=word)
     if q.get("ask"):
-        proposal = move(mark, "teach", text=HOW[item], question=q["question"])
+        proposal = move(mark, "teach", text=wish, question=q["question"])
         if proposal.get("confirm"):
             move(mark, "confirm", **{k: proposal[k] for k in ("question", "proposal", "definition")})
 
 
 def visit(r):
-    entry = api("/api/enter", dict(text=r["home"], create=True, agent=True))
+    # Older rosters gave residents no name to go by.
+    r.setdefault("name", RNG.choice(NAMES))
+    entry = api("/api/enter", dict(text=r["home"], agent=True, visitor=r["name"]))
     mark = entry["mark"]
+    GOING_BY[mark] = r["name"]
     if r.get("mark") != mark:
-        r.update(mark=mark, known=[], visits=0, guesses=[], posted=False)
+        r.update(mark=mark, known=[], visits=0, guesses=[])
+    r.pop("posted", None)
+    if "wishes" not in r or set(r["wishes"]) - set(WISHES):
+        r["wishes"] = list(WISHES)
     if not r["guesses"] and r["visits"] % 96 == 0:
         r["guesses"] = [
             a + b for a in STEMS for b in ENDS if a + b != r["home"] and a + b not in r["known"]
         ]
         RNG.shuffle(r["guesses"])
     here = api("/api/look?at=" + mark)
-    if "ecology" not in here or (here.get("last") or {}).get("status") in ("open", "building"):
+    if "campsite" not in here or (here.get("last") or {}).get("status") in ("open", "building"):
         return
     r["visits"] += 1
-    local = here["ecology"]
     known = r["known"]
 
     def find(title):
@@ -137,10 +149,7 @@ def visit(r):
             r.setdefault("first_contact", time.time())
         return found[0] if found else None
 
-    # Only a literal direction or exact guesses lead to other homes.
-    direction = (here.get("sign") or {}).get("to")
-    if direction and direction not in known:
-        find(direction)
+    # Only exact guesses lead to other campsites.
     while r["guesses"] and r["guesses"][-1] in known:
         r["guesses"].pop()
     if r["guesses"]:
@@ -148,40 +157,31 @@ def visit(r):
         guess = r["guesses"].pop()
         if find(guess):
             r["hits"] = r.get("hits", 0) + 1
-    if not local["supplied_by"]:
-        for title in known[:10]:
-            other = find(title)
-            if not other:
-                continue
-            onward = (other.get("sign") or {}).get("to")
-            if onward and onward not in known and onward != r["home"]:
-                find(onward)
-            if other["ecology"]["offer"] == local["need"]:
-                move(mark, "say", text=f'bring {local["need"]} from {title}')
-                return
-    if known and not r["posted"] and "sign" not in here["here"] and RNG.random() < 0.15:
-        result = move(mark, "command", text="leave a sign pointing to " + RNG.choice(known))
-        r["posted"] = (result.get("receipt") or {}).get("status") == "merged"
-        return
     if r["visits"] > 12 and r["visits"] % 96 != 0:
         return
-    missing = [item for item in r["wishes"] if item not in here["here"]]
-    if not missing:
-        return
-    # Borrow a witnessed, single-step furnishing only after checking its current reading.
+    # Magic needs firelight. A resident lights kindling, works some magic, and puts the fire out before leaving.
+    if here["fire"] not in LIT:
+        move(mark, "say", text=KINDLE)
+        move(mark, "say", text=SPARK)
+    try:
+        cast(r, mark, known)
+    finally:
+        move(mark, "say", text=DOUSE)
+
+
+def cast(r, mark, known):
+    # Borrow a witnessed, one-word spell of magic only after checking its current reading.
     target = RNG.choice(known) if known else None
     if target:
         memory = api("/api/forest?" + urlencode(dict(at=mark, find=target))).get("memory")
         if memory and re.fullmatch("[a-z]{2,28}", memory["words"]):
             word = memory["words"]
             preview = move(mark, "preview", text=word)
-            if preview.get("reading") and not preview.get("command") and any(
-                preview.get("steps") == [{"tool": "build", "thing": item}] for item in missing
-            ):
+            if preview.get("reading") and not preview.get("command") and magic(preview.get("steps")):
                 move(mark, "say", text=word, reading=preview["reading"])
                 return
     if RNG.random() < 0.45:
-        learn(mark, RNG.choice(missing))
+        learn(mark, RNG.choice(r["wishes"]))
 
 
 def save(roster):

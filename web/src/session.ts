@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import { Book, Entry, Forest, Mark, Reply, TurnId, type Clearing, type Receipt, type Turn, type Volume } from "./contract.ts";
+import { Book, Entry, Forest, Mark, Reply, TurnId, type Campsite, type Receipt, type Turn, type Volume } from "./contract.ts";
 import type { Action, Heard, Lesson, Request } from "./conversation.ts";
 import { hear, settle } from "./keeper.ts";
 
@@ -19,7 +19,7 @@ function inTab(): string | null {
 const mark = (kept: unknown) => typeof kept === "string" ? Mark.make(kept) : null;
 const turn = (kept: unknown) => typeof kept === "number" ? TurnId.make(kept) : null;
 
-// Lesson drafts belong to one clearing in this tab, even when two tabs share a bookmark.
+// Lesson drafts belong to one campsite in this tab, even when two tabs share a bookmark.
 export function loadLesson(mark: Mark | null | undefined): unknown {
   if (!mark) return null;
   try { return JSON.parse(window.sessionStorage.getItem("spark-lesson-"+mark) ?? "null"); }
@@ -35,13 +35,17 @@ export function saveLesson(mark: Mark | null | undefined, draft: Lesson | null) 
   } catch { /* Teaching still works when storage is unavailable. */ }
 }
 
+// The spirit introduces itself once to each browser.
+export const met = () => recall("spark-met") === true;
+export const meet = () => { remember("spark-met", true); };
+
 export let here: Mark | "" = mark(inTab()) || mark(recall("spark-here")) || "";
 export let seen: TurnId | 0 = turn(recall("spark-seen-"+here)) || 0;
 // Keep the previous visit fixed for follow-up questions. A restored tab or
 // background refresh must not consume a return before the visitor can ask.
 let after = turn(recall("spark-visit-"+here));
 export let data: Forest | null = null;
-export const mine = (): Clearing | undefined => data?.clearings.find(c => c.name === data?.you);
+export const mine = (): Campsite | undefined => data?.campsites.find(c => c.name === data?.you);
 function noteVisit(latest: Turn | Receipt | null | undefined) {
   if (!here || here !== data?.mark || data.over || ["open","building"].includes(latest?.status ?? "")) return;
   const key = "spark-visit-"+here;
@@ -69,6 +73,24 @@ export function arrive(mark: Mark): boolean {
   return previous !== null;
 }
 
+// Turns this browser asked for, so a return can say “You” rather than “Someone”. Kept only here.
+// Turn numbers start again in a new forest; a campsite's mark never repeats, so each turn is kept with it.
+const OWN = "spark-turns";
+const ownTurns = (): string[] => { const kept = recall(OWN); return Array.isArray(kept) ? kept.filter(k => typeof k === "string") : []; };
+export const ownTurn = (id: number, at: string = here) => ownTurns().includes(`${at}:${id}`);
+export function noteOwnTurn(id: number, at: string = here) {
+  if (at && !ownTurn(id, at)) remember(OWN, [...ownTurns(), `${at}:${id}`].slice(-200));
+}
+
+// The name this visitor goes by, if any. Everyone sees it; it proves nothing.
+export function visitorName(): string {
+  const kept = recall("spark-visitor");
+  return typeof kept === "string" ? kept : "";
+}
+export function goBy(name: string) {
+  remember("spark-visitor", name.trim());
+}
+
 export type Lookup = { readonly focus?: Mark | null | undefined; readonly find?: string; readonly issue?: TurnId | undefined };
 
 // The forest as the keeper sees it now, or null when it can't be read.
@@ -86,8 +108,9 @@ export function snapshot({focus, find, issue}: Lookup): Promise<Forest | null> {
 }
 
 const lost = (action: string) => ({failed:true, reply:action === "enter"
-  ? "I lost the reply. Try the same clearing name again."
-  : "I lost the reply. Check the clearing before trying again."});
+  ? "I lost the reply. Try the same campsite name again."
+  : action === "follow" ? "I lost the reply. Try that light again."
+  : "I lost the reply. Check the campsite before trying again."});
 
 type Extra = Request["extra"] | { readonly lookup?: string } | {};
 
@@ -96,7 +119,9 @@ export function post(action: Action, text: string, extra: Extra): Promise<Heard>
 export async function post(action: Action | "book", text = "", extra: Extra = {}) {
   const at = here;
   noteVisit(data?.last);
-  const body: Record<string, unknown> = {at, text, ...extra};
+  // A light is not words. It is sent as itself, and nothing typed goes with it.
+  const body: Record<string, unknown> = action === "follow" ? {at, light:text, ...extra} : {at, text, ...extra};
+  if (!("visitor" in body) && visitorName()) body.visitor = visitorName();
   if (action === "say" || action === "command") {
     body.observed = data?.last?.id ?? 0;
     body.arrival = data?.arrival_memory?.trace ?? "";
@@ -110,13 +135,14 @@ export async function post(action: Action | "book", text = "", extra: Extra = {}
     settle(hear(contract, "/api/" + action, 30000, {method:"POST", body:JSON.stringify(body)}).pipe(
       Effect.catchTag("Refused", ({reply}) => Effect.succeed({failed:true, reply:reply || "I couldn't do that."})),
       Effect.orElseSucceed(() => lost(action))));
-  const result = await (action === "enter" ? ask(Entry) : action === "book" ? ask(Book) : ask(Reply));
+  const arriving = action === "enter" || action === "follow";
+  const result = await (arriving ? ask(Entry) : action === "book" ? ask(Book) : ask(Reply));
   if (!result) return lost(action);
   if ("mark" in result || "pages" in result) return result;
   // A newer poll can reach the tab before an earlier answer arrives.
   if ("arrival" in result && result.arrival && result.arrival !== data?.arrival_memory?.trace) {
-    return {reply:"The clearing has changed. Ask me again."};
+    return {reply:"The campsite has changed. Ask me again."};
   }
-  if ((action === "enter" && !("missing" in result)) || (action === "name" && !("title" in result && result.title))) return {...result, failed:true};
+  if (arriving || (action === "name" && !("title" in result && result.title))) return {...result, failed:true};
   return result;
 }

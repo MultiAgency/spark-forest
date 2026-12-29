@@ -8,12 +8,13 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent / "test"))
 from test_actions import ActionSelection
 from test_agents import ModelResidents
+from test_dialogue import Teaching
 from test_feedback import Wishes
 from test_moderation import Withdrawal
 from test_language import KernelVersion, Language
 from test_startup import Startup
 from test_stewardship import Stewardship
-from test_world import Forest, Recovery
+from test_world import Forest, FreshStart, Recovery
 
 
 if __name__ == "__main__":

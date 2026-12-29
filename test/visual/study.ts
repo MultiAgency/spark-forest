@@ -1,18 +1,18 @@
 // Local visual fixture. No requests to the keeper or changes to player storage.
 import { $ } from "../../web/src/dom.ts";
-import { renderClearing, spiritCue, useWatercolor } from "../../web/src/clearing.ts";
+import { renderCampsite, spiritCue, useWatercolor } from "../../web/src/campsite.ts";
 import { familiar } from "../../web/src/conversation.ts";
 import { fireLine } from "../../web/src/controls.ts";
 import { celebrate, echoLight } from "../../web/src/effects.ts";
 import { initSound } from "../../web/src/sound.ts";
-import type { Clearing, Fire, Forest, Terrain } from "../../web/src/contract.ts";
+import type { Campsite, Fire, Forest, Terrain } from "../../web/src/contract.ts";
 
 const tell = (line: string) => { $("line").textContent = line; };
 
-const c: {name: string; mark: string; title: string; terrain: Terrain; look: string; things: string[]; logs: number; fire: Fire; lit: boolean}={name:"pine clearing",mark:"study",title:"Rowan",terrain:"pines",look:"The old pines are still.",
-  things:["fire pit","kettle","log pile"],logs:3,fire:"burning",lit:true};
+const c: {name: string; mark: string; title: string; terrain: Terrain; look: string; things: string[]; logs: number; fire: Fire; lit: boolean}={name:"pine campsite",mark:"study",title:"Rowan",terrain:"pines",look:"The old pines are still.",
+  things:["fire pit"],logs:3,fire:"burning",lit:true};
 // The study draws one hand-made place: only the fields the drawing reads.
-const place = () => ({...c}) as unknown as Clearing;
+const place = () => ({...c}) as unknown as Campsite;
 initSound(() => ({over:undefined, hearth:c}));
 $("text").oninput = () => {
   const known = familiar($("text").value, ["tend the fire"]);
@@ -20,7 +20,7 @@ $("text").oninput = () => {
   spiritCue({familiar:known});
 };
 $("where").hidden=true;
-$("news").textContent="Clearing study";
+$("news").textContent="Campsite study";
 $("scene").classList.add("on");
 $("choices").hidden=false;
 document.body.classList.add("study");
@@ -40,16 +40,16 @@ function show(level: Fire) {
   c.fire=level;
   c.lit=level!=="cold";
   $("job").textContent=fireLine(place(), {mode:"say", value:""});
-  renderClearing({you:c.name, clearings:[place()]} as unknown as Forest, true);
-  tell({blazing:"Listen to the logs crackle.",burning:"The kettle is singing. We have time to stay a while.",
+  renderCampsite({you:c.name, campsites:[place()]} as unknown as Forest, true);
+  tell({kindling:"The kindling is catching. Give it a moment.",blazing:"Listen to the logs crackle.",burning:"The fire burns steadily. We have time to stay a while.",
     embers:"A few coals still glow. I remember “tend the fire”.",cold:"Your spirit curls up beside the ashes."}[level]);
 }
 for(const [label,action] of [
-  ["Blazing",()=>show("blazing")],["Burning",()=>show("burning")],["Embers",()=>show("embers")],
+  ["Kindling",()=>show("kindling")],["Blazing",()=>show("blazing")],["Burning",()=>show("burning")],["Embers",()=>show("embers")],
   ["Cold",()=>show("cold")],["Learn",()=>{celebrate(undefined);tell("I’ll remember “tend the fire”.");}],
   ["Echo",()=>{
     echoLight();
-    tell("Someone used words from Rowan in the birch clearing.");
+    tell("Someone used words from Rowan in the birch campsite.");
   }]
 ] as const) {
   const b=document.createElement("button");

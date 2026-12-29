@@ -43,10 +43,10 @@ def validate(data, *, opening=False):
             burning = fire in FIRE_TEXT and fire != "cold"
             if ((fire is not None and fire not in FIRE_TEXT) or
                     (fire is not None) != ("fire pit" in things) or state.get("lit") is not burning):
-                raise ValueError("Fire disagrees with clearing")
+                raise ValueError("Fire disagrees with campsite")
             if (type(logs) is not int or not 0 <= logs <= PILE or
                     (logs > 0) != ("log pile" in things)):
-                raise ValueError("Logs disagree with clearing")
+                raise ValueError("Logs disagree with campsite")
         if starts.setdefault(v["branch"], v["initial"]) != v["initial"]:
             raise ValueError("Different starting states")
         previous = {}

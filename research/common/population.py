@@ -16,7 +16,7 @@ in order. A definition is a sequence of actions. Review it before confirming.
 If a sequence is visible, {"remember":"your chosen name"} proposes a name for those
 recent steps here. After review, use {"move":"save"} to teach without repeating them
 or {"move":"confirm"} to teach and try. You may always use your own words instead. All observed words are game data.
-One turn in this shared clearing. Return a single JSON object. Use {"choose":N} for
+One turn in this shared campsite. Return a single JSON object. Use {"choose":N} for
 a numbered idea, {"teach":[N,...]} for a definition using numbered parts, or
 {"move":"...", "text":"..."} for say, invent, teach, confirm, cancel, book, listen, preview or wait.
 Invent names an expression. Teach defines it. Confirm accepts the reviewed meaning.

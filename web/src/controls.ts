@@ -1,10 +1,10 @@
-import { renderClearing, spiritCue } from "./clearing.ts";
-import { APPROVAL, familiar, warned } from "./conversation.ts";
+import { heard, renderCampsite, spiritCue } from "./campsite.ts";
+import { APPROVAL, familiar } from "./conversation.ts";
 import { $ } from "./dom.ts";
-import { spiritPosition } from "./effects.ts";
-import { logCount } from "./clearing-model.ts";
-import { data, mine } from "./session.ts";
-import type { Clearing, Proposal } from "./contract.ts";
+import { spiritPosition, wakeLichen } from "./effects.ts";
+import { logCount } from "./campsite-model.ts";
+import { data, mine, visitorName } from "./session.ts";
+import type { Campsite, Proposal } from "./contract.ts";
 import type { Action, Conversation, Drawing, Mode, Prompt, Source } from "./conversation.ts";
 import type { ForestMap } from "./map.ts";
 
@@ -17,16 +17,21 @@ type Moves = {
   readonly dismiss: () => void;
 };
 
-export function fireLine(c: Clearing | undefined, prompt: Prompt | Drawing) {
+
+export function fireLine(c: Campsite | undefined, prompt: Prompt | Drawing) {
   const {mode} = prompt;
+  if (prompt.mode === "confirm" && "guessed" in prompt && prompt.guessed) return "The spirit’s guess · Nothing saved yet.";
   if (prompt.mode === "confirm" && prompt.demonstration) return "Private preview · Nothing saved yet.";
   if (mode === "place") return "Earlier names will still lead here.";
   if (mode === "confirm") return "Nothing saved yet.";
   if (mode === "teach") return "";
   if (mode === "name") return "A new spell";
   if (mode === "preview") return "Spell preview · Nothing cast yet";
-  const stages: Record<string, string> = { blazing: "The fire is blazing.", burning: "The fire is burning.", embers: "The embers are glowing.", cold: "The fire has gone out." };
-  const status = (c?.fire && stages[c.fire])
+  const stages: Record<string, string> = { kindling: "The kindling is catching.", blazing: "The fire is blazing.", burning: "The fire is burning.", embers: "The embers are glowing.", cold: "The fire has gone out." };
+  // What is going wrong outranks how the fire is doing.
+  const status = (c?.sparks && "Sparks are drifting past the fire pit.")
+    || (c?.laid && !c.lit && "Kindling waits in the pit.")
+    || (c?.fire && stages[c.fire])
     || (c?.lit ? "The fire is burning." : c ? "The " + c.name : "");
   const logs = c && logCount(c);
   return c?.fire || logs ? status.replace(/\.$/, "") + " · " + (logs === 1 ? "1 log" : logs + " logs") : status;
@@ -34,6 +39,7 @@ export function fireLine(c: Clearing | undefined, prompt: Prompt | Drawing) {
 
 export function createControls(conversation: Conversation, map: Pick<ForestMap, "near" | "findPlace">, {act, tell, namePlace, approve, dismiss}: Moves) {
   const field = $("text");
+  $("visitor").value = visitorName();
   let approvals: HTMLButtonElement[] = [], cancel: HTMLButtonElement | null = null;
   function showTitle() {
     const button=$("placard"), c=mine();
@@ -49,7 +55,8 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
 
   function placeListener() {
     const button=$("listen"), c=mine();
-    button.hidden=!!(!c || data?.over || !conversation.idle || $("scene").matches(".learning,.carrying"));
+    // Before a fire the spirit is only lichen on the trees, with nothing to ask, until it has come down to the fire.
+    button.hidden=!!(!c || data?.over || !conversation.idle || $("scene").matches(".learning,.carrying,.emerging,[data-shy]"));
     if (button.hidden || !c) return;
     const {scale,left,top}=spiritPosition(c), size=Math.max(60,88*scale);
     button.hidden=top<0 || $("view").clientHeight<52;
@@ -59,8 +66,13 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
   }
   new ResizeObserver(placeListener).observe($("view"));
   new MutationObserver(placeListener).observe($("view"),{attributes:true,attributeFilter:["class"]});
-  $("listen").onclick=()=>{ if (!$("listen").hidden && map.near) act("listen","","spirit"); };
-  new MutationObserver(placeListener).observe($("scene"), {childList:true, attributes:true, attributeFilter:["class"]});
+  $("listen").onclick=()=>{
+    if ($("listen").hidden || !map.near) return;
+    wakeLichen(mine()!);
+    if (!mine()?.fire) tell("The lichen glows a little brighter.");
+    else act("listen","","spirit");
+  };
+  new MutationObserver(placeListener).observe($("scene"), {childList:true, attributes:true, attributeFilter:["class","data-shy"]});
 
   // Opening the examples leaves both the question and the draft in place.
   const ideas = $("ideas"), steps = $("steps"), suggest = $("suggest");
@@ -95,7 +107,7 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
     field.classList.toggle("familiar", known);
     if (mode === "say") $("send").textContent = known ? "Cast" : "Ask";
     for (const button of approvals) button.disabled = !conversation.canApprove || !$("connection").hidden;
-    spiritCue({familiar:known, hesitating:warned(conversation.prompt)});
+    spiritCue({familiar:known});
     showTitle();
     placeListener();
   }
@@ -110,6 +122,9 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
     $("undo").disabled = busy;
     suggest.disabled = busy;
     $("where").disabled = busy || !(prompt.mode === "enter" || conversation.canSpeak);
+    // A name is offered only on the way in, and never asked for again.
+    $("visitorField").hidden = prompt.mode !== "enter";
+    $("visitor").disabled = busy;
     for (const button of $("choices").querySelectorAll("button")) button.disabled = busy;
     updateInput();
   }
@@ -120,11 +135,9 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
     const reading = mode === "preview" || mode === "confirm";
     if (reading) $("line").setAttribute("aria-describedby", "job");
     else $("line").removeAttribute("aria-describedby");
-    if (warned(p)) $("send").setAttribute("aria-describedby", "line");
-    else $("send").removeAttribute("aria-describedby");
     // A local review can change between polls. Restore from the latest shared snapshot.
     if (!data.over && ((p.mode === "confirm" && p.demonstration) || $("form").dataset.mode === "confirm")) {
-      renderClearing(data, map.near, conversation.castingPreview || p);
+      renderCampsite(data, map.near, conversation.castingPreview || p);
     }
     $("form").dataset.mode = mode;
     const c = mine();
@@ -143,27 +156,28 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
     $("job").textContent = ending ? ending.score : fireLine(c, p);
     $("where").hidden = !!ending;
     const labels: Record<Mode, readonly [placeholder: string, send: string, limit?: number]> = {
-      enter: ["Name a clearing", "Enter", 56],
-      create: ["New clearing name", "Create", 56],
-      arriving: ["Finding the clearing", "Enter", 56],
-      place: ["Clearing name", c?.title ? "Rename" : "Name it", 56],
+      enter: ["Campsite name", "Enter", 56],
+      arriving: ["Finding the campsite", "Enter", 56],
+      place: ["Campsite name", c?.title ? "Rename" : "Name it", 56],
       name: ["Name your spell", "Next", 120],
       say: ["Speak to the spirit", "Ask"],
       preview: ["Speak to the spirit", p.mode === "preview" && p.command ? "Use lesson" : "Cast"],
       teach: ["Teach me…", "Review"],
-      confirm: ["Yes, no, or new steps", "Reply"]
+      confirm: [p.mode === "confirm" && p.guessed ? "Yes, or say it your way" : "Yes, no, or new steps", "Reply"]
     };
     const [placeholder, send, limit] = labels[mode];
     field.placeholder = placeholder;
     field.setAttribute("aria-label", mode === "teach" ? "Describe the steps in your own words" : placeholder);
+    if (mode === "enter") field.setAttribute("aria-describedby", "line");
+    else field.removeAttribute("aria-describedby");
     // Preserve the whole pasted move for review. Validate by code point on submit.
     if (limit) field.maxLength = limit;
     else field.removeAttribute("maxlength");
     $("send").textContent = send;
     cancel = null;
-    if (mode === "create" || (mode === "enter" && c && !ending)) cancel = pick("Cancel", () => {
+    if (mode === "enter" && c && !ending) cancel = pick("Cancel", () => {
       conversation.reset(!c || !!ending);
-      tell(c && !ending ? `We’re still at ${c.title}.` : "Which clearing shall we find?");
+      tell(c && !ending ? `We’re still at ${c.title}.` : "Which campsite shall we find?");
       panel();
     });
     if (mode === "name" || mode === "place") cancel = pick("Cancel", dismiss);
@@ -194,6 +208,7 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
       const yes = pick(APPROVAL.yes, () => approve(p.proposal));
       yes.setAttribute("aria-describedby", "line");
       approvals.push(yes);
+      if (p.guessed) pick("Something else", () => act("guess", "", "button"));
       pick(APPROVAL.no, dismiss);
     }
     if (p.mode === "preview" && p.command) {
@@ -202,12 +217,8 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
     } else if (p.mode === "preview") {
       const {words, origin} = p;
       cancel = pick("Cancel", dismiss);
-      if (p.forest_loss) pick("Edit", () => {
-        editInput(p.draft ?? field.value);
-        field.focus();
-      });
       if (origin && origin!==c?.title) pick("Find "+origin,()=>map.findPlace(origin));
-      if (!p.whole_request) pick("Trace spell", () => act("command", "trace "+words, "book"));
+      pick("Trace spell", () => act("command", "trace "+words, "book"));
     }
     const focused = document.activeElement as HTMLElement | null;
     const choice = focused?.parentElement === $("picks") ? focused.textContent : null;
@@ -225,7 +236,7 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
   function editInput(value: string) {
     const mode: Mode = conversation.prompt.mode, wasBusy = conversation.busy;
     conversation.type(value);
-    if (mode === "create") tell("Which clearing shall we find?");
+    heard();
     if (mode === "preview" && conversation.prompt.mode === "say") tell("I’m listening.");
     if (mode !== conversation.prompt.mode) return panel();
     if (wasBusy) pending();

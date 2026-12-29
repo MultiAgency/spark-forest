@@ -23,7 +23,7 @@ def needs(c,t):
     return [k for k,items in enumerate(TASKS[1:],1) if not set(items)<=set(c['things'])]
 
 class Population:
-    def clearings(self):
+    def campsites(self):
         return self.sites
     def __init__(self,seed,arm,profile):
         self.arm,self.seed,self.profile = arm,seed,profile

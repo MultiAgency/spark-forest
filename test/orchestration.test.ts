@@ -113,9 +113,9 @@ test("an empty set of scenarios verifies nothing, and says so", () => {
 // Two forest replies of one structural shape: every field holds the same kind of
 // thing, and only one of them names ground the game has.
 const corpus: Heard[] = JSON.parse(fs.readFileSync(path.join(root, "test/contracts/corpus.json"), "utf8"));
-const sound = corpus.find(reply => reply.endpoint === "forest" && reply.status === 200 && (reply.body as { clearings: unknown[] }).clearings.length)!;
-const body = sound.body as { clearings: Record<string, unknown>[] };
-const swamp = {...body, clearings:[{...body.clearings[0]!, terrain:"swamp"}, ...body.clearings.slice(1)]};
+const sound = corpus.find(reply => reply.endpoint === "forest" && reply.status === 200 && (reply.body as { campsites: unknown[] }).campsites.length)!;
+const body = sound.body as { campsites: Record<string, unknown>[] };
+const swamp = {...body, campsites:[{...body.campsites[0]!, terrain:"swamp"}, ...body.campsites.slice(1)]};
 const good = JSON.stringify(sound.body), bad = JSON.stringify(swamp);
 
 test("a reply is read against the contract even when one of its shape was already heard", () => {
@@ -142,7 +142,7 @@ test("a reply that is not JSON, or is a refusal of the wrong shape, is a contrac
 test("what is reported about an unreadable reply names fields, never what they held", () => {
   const hearing = new Hearing();
   const secret = "a synthetic private wish";
-  const told = {...body, clearings:[{...body.clearings[0]!, terrain:secret, sign:{text:secret, to:7}}], last:{id:secret}};
+  const told = {...body, campsites:[{...body.campsites[0]!, terrain:secret, sign:{text:secret, to:7}}], last:{id:secret}};
   const fault = hearing.hear("forest", 200, JSON.stringify(told))!;
   assert.match(fault, /^forest 200: /);
   assert.match(fault, /terrain|sign|last/);

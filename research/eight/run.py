@@ -8,7 +8,7 @@ from research.common.population import HEARTH, collect
 
 PROMPT = HEARTH + """
 Use {"move":"actions"} to see available actions.
-You have six turns here. Other inhabitants will tend new clearings after you.
+You have six turns here. Other inhabitants will tend new campsites after you.
 They inherit shared expressions. Your private note stays with you."""
 
 if __name__ == "__main__":

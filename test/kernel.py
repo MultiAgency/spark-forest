@@ -2,6 +2,7 @@
 import json
 import tempfile
 import threading
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
@@ -10,7 +11,7 @@ from unittest.mock import patch
 import actions
 import agents
 import chronicle
-from world import World, fire, logs
+from world import COLD_SECONDS, EMBERS_SECONDS, World, fire, logs
 
 
 class Spirit(unittest.TestCase):
@@ -35,7 +36,57 @@ class Spirit(unittest.TestCase):
         self.addCleanup(game.PENDING.join)
         self.talks = {}
         for name in ("Ann", "Bo", "Cy"):
-            game.enter(name, create=True)
+            game.enter(name)
+
+    def firelight(self, *players):
+        """The spirit's own magic needs a fire. Light one without playing a turn."""
+        for player in players:
+            here = game.WORLD.of(player)
+            if "fire pit" not in here["things"]: here["things"].append("fire pit")
+            here.update(fed=time.time(), live=True)
+            game.WORLD.keep(here)
+
+    def by_firelight(self):
+        """The spirit's own magic needs a fire. Light one in every campsite, now and as each is made."""
+        self.firelight(*(c["ref"] for c in game.WORLD.campsites()))
+        join = World.join
+        def kindled(world, title, spot=None):
+            fresh = not world.find(title)
+            here = join(world, title, spot)
+            if fresh:
+                here["things"].append("fire pit")
+                here.update(fed=time.time(), live=True)
+                world.keep(here)
+            return here
+        self.enterContext(patch.object(World, "join", kindled))
+
+    def neglect(self, player):
+        """End the forest the only way it ends: a fire left to burn out."""
+        here = game.WORLD.of(player)
+        if "fire pit" not in here["things"]: here["things"].append("fire pit")
+        for key in ("kindled", "out", "laid"): here.pop(key, None)
+        here.update(fed=time.time() - COLD_SECONDS - 1, live=True)
+        game.WORLD.keep(here)
+        game.WORLD.settle()
+        self.assertTrue(game.WORLD.over())
+
+    def woodfall(self, player):
+        """Let a full pile's worth of dry wood fall near a campsite, as the hours would."""
+        here = game.WORLD.of(player)
+        here.pop("gathered", None)
+        game.WORLD.keep(here)
+
+    def bare(self, player):
+        """Every fallen log near a campsite was used just now."""
+        here = game.WORLD.of(player)
+        here["gathered"] = time.time()
+        game.WORLD.keep(here)
+
+    def seen(self, player):
+        """What a visitor sees, less the forest's age, which grows by itself."""
+        view = game.forest(player)
+        del view["age"], view["standing"]
+        return view
 
     def at(self, name):
         return self.talks.setdefault(name, game.Dialogue(name))
@@ -63,22 +114,23 @@ class Spirit(unittest.TestCase):
         self.assertTrue(self.at(player).say(turn["said"])["ask"])
 
     def test_offline_retirement_follows_successors_and_reteaching(self):
+        self.by_firelight()
         from stewardship import snapshot, prepare, commit
         ann = self.at("Ann")
         def teach(name, definition):
             self.assertTrue(ann.invent(name)["ask"])
             self.assertTrue(ann.teach(definition)["confirm"])
             self.assertTrue(ann.confirm(ann.question.version, try_now=False)["learned"])
-        teach("moonbeam", "wear silver")
-        teach("glowtime", "moonbeam, then build a bench")
-        teach("duskgarden", "glowtime, then plant flowers")
-        teach("riversong", "bring in the mist")
+        teach("moonbeam", "turn silver")
+        teach("glowtime", "moonbeam, then turn teal")
+        teach("duskgarden", "glowtime, then add log")
+        teach("riversong", "turn gold")
         ann.say("moonbeam")
         self.repair("Ann")
-        ann.teach("wear copper")
+        ann.teach("turn copper")
         self.assertTrue(self.confirm("Ann")["learned"])
         self.at("Bo").say("duskgarden")
-        self.assertIn("flowers", game.WORLD.of("Bo")["things"])
+        self.assertEqual(game.WORLD.of("Bo")["lichen"], "teal")
         root = game.WORLD.root
         before = snapshot(root)
         preview = []
@@ -94,36 +146,32 @@ class Spirit(unittest.TestCase):
         game.WORLD = World(root)
         game.SPARK.load_grammar(root / "grammar.json")
         self.assertEqual(len(game.SPARK.rows()), 1)
-        self.assertIn("flowers", game.WORLD.of("Bo")["things"])
+        self.assertEqual(game.WORLD.of("Bo")["lichen"], "teal")
         self.assertNotIn("duskgarden", json.dumps(game.book("Bo")))
         self.assertFalse(game.forest("Bo")["phrases"])
         self.assertIsNone(game.forest("Bo")["arrival_memory"])
         self.assertIn("issue", self.at("Cy").say("riversong"))
-        teach("moonbeam", "plant flowers")
+        teach("moonbeam", "turn teal")
         self.assertIsNone(chronicle.lessons(game.WORLD)[-1]["previous"])
         self.assertNotIn("issue", self.at("Cy").say("duskgarden"))
-        self.assertNotIn("bench", game.WORLD.of("Cy")["things"])
+        self.assertEqual(game.WORLD.of("Cy")["lichen"], "gold")
         # Erasure also covers retired records from a previous operation.
         original = snapshot(root)
         clean, _, _ = prepare(original, "erase", "moonbeam")
         self.assertNotIn("moonbeam", json.dumps(clean).lower())
 
     def test_offline_erasure_includes_aliases_and_nested_uses(self):
+        self.by_firelight()
         from stewardship import snapshot, prepare, commit
-        game.enter("Azurequill", create=True)
+        game.enter("Azurequill")
         d = self.at("Azurequill")
-        for word, meaning in (("azurequill","wear copper"), ("morningdew","azurequill, then gather wood"),
-                              ("softglow","bring in the mist")):
+        for word, meaning in (("azurequill","turn copper"), ("morningdew","turn teal, then azurequill"),
+                              ("softglow","add log")):
             d.invent(word)
             self.assertTrue(d.teach(meaning)["confirm"])
             self.assertTrue(d.confirm(d.question.version, try_now=False)["learned"])
         d.say("morningdew")
-        d.say("leave a sign saying Look for Azurequill")
-        d.say("take down the sign")
-        self.at("Bo").say("leave a sign pointing to Azurequill")
-        self.at("Bo").say("take down the sign")
-        self.at("Cy").say("leave a sign pointing to Azurequill")
-        game.name_clearing("Azurequill","New Vale")
+        game.name_campsite("Azurequill","New Vale")
         root = game.WORLD.root
         before = snapshot(root)
         after, counts, _ = prepare(before,"erase","AZUREQUILL")
@@ -134,9 +182,6 @@ class Spirit(unittest.TestCase):
         game.SPARK.load_grammar(root / "grammar.json")
         self.assertIsNone(game.WORLD.find("Azurequill"))
         here = game.WORLD.find("New Vale")
-        self.assertEqual(game.look("Cy")["sign"], {"to": "New Vale"})
-        self.assertTrue(game.WORLD.undo(game.last("Bo")))
-        self.assertEqual(game.look("Bo")["sign"], {"to": "New Vale"})
         self.assertEqual(here["lichen"],"copper")
         self.assertEqual(game.SPARK.known()[0]["by"],here["ref"])
         self.assertIn("softglow",game.forest(here["ref"])["phrases"])
@@ -145,9 +190,9 @@ class Spirit(unittest.TestCase):
 
     def test_overlong_moves_never_run_a_prefix(self):
         d = self.at("Ann")
-        first = "wear silver, then bring in the mist, then plant flowers, then pitch a tent, then hang a lantern, then hang a kettle, then hang a hammock, then hang bunting, then call the aurora, then build a fire pit"
+        first = "turn silver, then turn gold, then turn ultramarine, then add kindling, then spark, then turn azure, then turn periwinkle, then add log, then turn vermilion, then turn strawberry, then put out the fire"
         self.assertEqual(len(first), 200)
-        for tail in ("!", ", then clear the brush"):
+        for tail in ("!", ", then turn plum"):
             self.assertTrue(d.respond("say", {"text": first + tail})["failed"])
         q = d.respond("invent", {"text": "first light"})["question"]
         self.assertTrue(d.respond("teach", dict(question=q, text=first + "!"))["failed"])
@@ -155,82 +200,75 @@ class Spirit(unittest.TestCase):
         self.assertFalse(game.WORLD.issues)
         self.assertFalse(game.SPARK.known())
         for length in (199, 200):
-            self.assertIn("issue", d.respond("say", {"text":"build" + " "*(length-10) + "bench"}))
+            self.assertIn("issue", d.respond("say", {"text":"add" + " "*(length-11) + "kindling"}))
 
-    def test_no_wild_growth_from_actions_or_inherited_slots(self):
+    def test_no_wild_growth_from_actions_or_lessons(self):
         ann = self.at("Ann")
-        ann.say("make a cozy bench")
-        ann.teach("build a bench, then lay a rug")
+        ann.say("make a cozy fire pit")
+        ann.teach("add kindling, then spark, then add log, then add log")
         self.assertTrue(self.confirm("Ann")["learned"])
         bo = self.at("Bo")
-        bo.say("clear the brush, then build a fire pit")
+        bo.say("add kindling, then spark, then add log")
         before = game.WORLD.of("Bo")
-        for item in ("hay", "brush", "branches"):
+        for item in ("hay", "brush", "branches", "stones", "sign", "log pile", "mist"):
             for text in ("build the " + item, "make a cozy " + item):
                 self.assertNotIn("reading", bo.preview(text))
                 self.assertNotIn("issue", bo.say(text))
         self.assertEqual(game.WORLD.of("Bo"), before)
         self.assertFalse(game.WORLD.over())
-        self.assertIn("issue", bo.say("make a cozy hammock"))
+        self.assertIn("issue", bo.say("make a cozy fire pit"))
 
     def test_shared_demonstration_preserves_public_parents_and_effective_steps(self):
+        self.by_firelight()
         ann, bo = self.at("Ann"), self.at("Bo")
         ann.say("mistfall")
-        ann.teach("bring in the mist")
+        ann.teach("turn gold")
         self.confirm("Ann")
-        bo.say("mistfall, then hang a lantern")
+        bo.say("turn teal, then mistfall")
         draft = game.forest("Bo")["sequence"]
-        self.assertEqual(draft, "mistfall, then hang a lantern")
+        self.assertEqual(draft, "turn teal, then mistfall")
         review = bo.respond("invent", dict(text="soft night", sequence=draft))
         self.assertTrue(bo.respond("confirm", dict(review, source="save"))["learned"])
         parent, child = chronicle.lessons(game.WORLD)
         self.assertEqual(child["woven_from"], [parent["revision"]])
         self.repair("Ann")
-        ann.teach("wear copper")
+        ann.teach("turn copper")
         self.confirm("Ann")
         self.at("Cy").say("soft night")
         cy = game.WORLD.of("Cy")
         self.assertEqual(cy["lichen"], "copper")
-        self.assertNotIn("mist", cy)
-        self.assertIn("lantern", cy["things"])
-        bo.say("build a bench")
-        bo.say("build a bench, then pitch a tent")
-        self.assertEqual(game.forest("Bo")["sequence"], "build a bench, then pitch a tent")
-        bo.say("clear the brush, then build a fire pit, then gather wood")
-        bo.say("add a log, then add a log")
+        bo.say("turn silver")
+        bo.say("turn silver, then turn plum")
+        self.assertEqual(game.forest("Bo")["sequence"], "turn silver, then turn plum")
+        bo.say("turn amber")
+        bo.say("add log, then add log")
         self.assertEqual(game.forest("Bo")["sequence"],
-                         "build a bench, then pitch a tent, then clear the brush, then build a fire pit, "
-                         "then gather wood, then add a log, then add a log")
-
-    def test_resident_direction_cannot_replace_a_late_sign(self):
-        with patch.object(game, "start_action") as queue:
-            game.Dialogue("Ann", agent=True).say("leave a sign pointing to Bo")
-        self.at("Ann").say("leave a sign saying Welcome home")
-        pending = queue.call_args.args[0]
-        game.work(pending)
-        self.assertEqual(pending["status"], "refused")
-        self.assertEqual(game.look("Ann")["sign"], {"text": "Welcome home"})
-        self.at("Ann").say("leave a sign pointing to Bo")
-        self.assertEqual(game.look("Ann")["sign"], {"to": "Bo"})
+                         "turn silver, then turn plum, then turn amber, then add log, then add log")
 
     def test_poll_reuses_geography_and_lessons_but_recomputes_fire(self):
         ann = self.at("Ann")
+        self.assertFalse(game.forest("Ann")["remembers"])
         ann.say("first glow")
-        ann.teach("clear the brush, then build a fire pit")
+        ann.teach("add kindling, then spark, then add log")
         first = self.confirm("Ann")
         view = game.forest("Ann")
         self.assertNotIn("familiar", view)
-        view["clearings"][0]["things"].clear()
+        # Any taught words, wherever they were taught, and even for a visitor with no campsite.
+        self.assertTrue(view["remembers"] and game.forest()["remembers"])
+        view["campsites"][0]["things"].clear()
         fed = game.WORLD.of("Ann")["fed"]
+        game.WORLD.map_places()
         with patch.object(Path, "read_text", side_effect=AssertionError("poll read disk")), \
-                patch.object(game.WORLD, "clearings", side_effect=AssertionError("map rebuilt")), \
-                patch("time.time", return_value=fed + 1021):
-            cold = game.forest(mark=view["mark"], issue=first["issue"])
-            self.assertEqual(cold["fires"], 0)
-            self.assertEqual(cold["clearings"][0]["fire"], "cold")
-            self.assertEqual(cold["phrases"], ["first glow"])
-            self.assertIn("gather wood", cold["receipt"]["line"])
-            self.assertIsNotNone(cold["receipt"]["sprig"])
+                patch.object(game.WORLD, "campsites", side_effect=AssertionError("map rebuilt")), \
+                patch("time.time", return_value=fed + EMBERS_SECONDS + 80):
+            dying = game.forest(mark=view["mark"], issue=first["issue"])
+            self.assertEqual(dying["fires"], 1)
+            self.assertEqual(dying["campsites"][0]["fire"], "embers")
+            # Unfed, it is heading for the trees: 80 seconds into the 15 minutes before it escapes.
+            self.assertEqual((dying["campsites"][0]["sparks"], dying["campsites"][0]["urgency"]), (True, round(80 / 900, 2)))
+            self.assertEqual(dying["phrases"], ["first glow"])
+            self.assertEqual(dying["receipt"]["line"], "I added kindling. I sparked the fire. I added a log. The new log is catching.")
+            self.assertIsNotNone(dying["receipt"]["sprig"])
             self.assertEqual(game.forest("Bo", find="Ann")["memory"]["words"], "first glow")
         self.assertEqual(World(game.WORLD.root).lessons, game.WORLD.lessons)
 
@@ -241,10 +279,10 @@ class Spirit(unittest.TestCase):
         with redirect_stdout(output), redirect_stderr(output):
             self.assertTrue(ann.say(private)["ask"])
             with patch.object(game.SPARK, "validate", return_value=[private]):
-                self.assertTrue(ann.teach("build a bench")["ask"])
+                self.assertTrue(ann.teach("add kindling, then spark, then add log")["ask"])
             self.assertEqual(output.getvalue(), "")
             with patch.object(game.WORLD, "build", side_effect=ValueError(private)):
-                self.at("Bo").say("build a bench")
+                self.at("Bo").say("add kindling, then spark, then add log")
         self.assertEqual(game.last("Bo")["status"], "refused")
         self.assertIn("ValueError", output.getvalue())
         self.assertIn("work:", output.getvalue())
@@ -260,18 +298,16 @@ class Spirit(unittest.TestCase):
 
         original = game.WORLD.of("Ann")
         words = "moonlichen"
-        definition = "wear silver, then bring in the mist"
+        definition = "turn teal, then turn silver"
         plain = review(words, definition, False)
         shown = review(words, definition)
-        self.assertEqual(shown.pop("demonstration"), {"lichen": "silver", "mist": True})
+        self.assertEqual(shown.pop("demonstration"), {"lichen": "silver"})
         self.assertEqual(shown, plain)
-        # Built things are listed in order, once each. The browser decides whether it can picture them all.
-        self.assertEqual(review(words, "wear copper, then build a fire pit")["demonstration"],
-                         {"lichen": "copper", "things": ["fire pit"]})
-        self.assertEqual(review(words, "lay a rug, then hang a lantern, then lay a rug")["demonstration"],
-                         {"things": ["rug", "lantern"]})
-        self.assertNotIn("demonstration", review(words, "hang a lantern, then clear the brush"))
-        self.assertNotIn("demonstration", review("build a bench, then moonlichen", definition))
+        # Only the spirit's own magic can be pictured. Any of the fire's steps means telling it instead.
+        self.assertEqual(review(words, "turn plum, then turn copper")["demonstration"], {"lichen": "copper"})
+        self.assertNotIn("demonstration", review(words, "turn copper, then add kindling, then spark"))
+        self.assertNotIn("demonstration", review(words, "add kindling, then spark, then add log, then add log"))
+        self.assertNotIn("demonstration", review("add kindling, then spark, then add log, then moonlichen", definition))
         self.assertEqual(game.WORLD.of("Ann"), original)
         self.assertFalse(game.WORLD.issues)
         self.assertFalse(game.SPARK.known())
@@ -282,8 +318,8 @@ class Spirit(unittest.TestCase):
         self.assertEqual(saved["sprig"], self.at("Bo").preview(words)["sprig"])
         self.assertEqual(game.WORLD.of("Ann"), original)
         standing = game.SPARK.known()
-        woven = review("moon veil", "moonlichen, then clear the mist, then call the aurora")
-        self.assertEqual(woven["demonstration"], {"lichen":"silver", "mist":False, "aurora":True})
+        woven = review("moon veil", "moonlichen, then turn plum, then turn gold")
+        self.assertEqual(woven["demonstration"], {"lichen":"gold"})
         self.assertEqual(game.SPARK.known(), standing)
         self.assertFalse(game.WORLD.issues)
 
@@ -310,10 +346,15 @@ class Spirit(unittest.TestCase):
         self.assertEqual(observed, [{"pid": 123}, None, {"pid": 999}])
 
     def test_unreadable_lesson_preserves_the_definition_and_old_grammar(self):
+        confirm = game.SPARK.confirm
+        def unreadable(form, body, player, *, verify=None):
+            # As if the kernel accepted the construction but could not read the words back.
+            return confirm(form, body, player, verify=lambda _: False)
         for source in ("save", "input"):
             ask = game.Dialogue("Ann").respond("invent", {"text": "hearth ring"})
-            review = game.Dialogue("Ann").respond("teach", dict(question=ask["question"], text="build a bench"))
-            reply = game.Dialogue("Ann").respond("confirm", dict(review, source=source))
+            review = game.Dialogue("Ann").respond("teach", dict(question=ask["question"], text="add kindling, then spark, then add log"))
+            with patch.object(game.SPARK, "confirm", unreadable):
+                reply = game.Dialogue("Ann").respond("confirm", dict(review, source=source))
             self.assertTrue(reply.get("name_needed"), reply)
             self.assertNotIn("learned", reply)
             self.assertFalse(game.chronicle.lessons(game.WORLD))
@@ -324,31 +365,56 @@ class Spirit(unittest.TestCase):
         self.assertTrue(self.confirm("Ann")["learned"])
         self.assertIn("reading", self.at("Bo").preview("dawn ring"))
         before = game.SPARK.known()
-        self.assertFalse(game.SPARK.confirm("dawn ring at {P}", ["build a lantern at {P}"], "Bo",
+        self.assertFalse(game.SPARK.confirm("dawn ring at {P}", ["douse fire at {P}"], "Bo",
                                             verify=lambda _: False))
         self.assertEqual(game.SPARK.known(), before)
-        self.assertIn("bench", self.at("Bo").preview("dawn ring")["reply"])
+        self.assertIn("add kindling, then spark, then add log", self.at("Bo").preview("dawn ring")["reply"])
+
+    def test_spells_of_the_old_fire_are_forgotten_when_a_save_opens(self):
+        self.by_firelight()
+        ann = self.at("Ann")
+        for words, meaning in (("warm hands", "add log"), ("glow", "turn gold"), ("long night", "warm hands, then turn silver")):
+            ann.invent(words)
+            ann.teach(meaning)
+            self.assertTrue(self.confirm("Ann")["learned"])
+        path = game.WORLD.root / "grammar.json"
+        rows = json.loads(path.read_text())
+        # "warm hands" as an older forest taught it: feeding the fire, a tool the forest no longer has.
+        for row in rows:
+            if row["provenance"]["form"] == "warm hands at {P}":
+                row["meaning"] = [["feed" if part == "add" else part for part in atom] for atom in row["meaning"]]
+        path.write_text(json.dumps(rows))
+        game.SPARK.load_grammar(path)
+        # The spell and the one built on it are gone, and stay gone. The colour survives.
+        self.assertEqual(game.SPARK.forgotten, {"warm hands at {P}", "long night at {P}"})
+        self.assertEqual([p["form"] for p in game.SPARK.known()], ["glow at {P}"])
+        self.assertEqual([r["provenance"]["form"] for r in json.loads(path.read_text())], ["glow at {P}"])
+        game.SPARK.load_grammar(path)
+        self.assertFalse(game.SPARK.forgotten)
+        self.assertIn("issue", self.at("Bo").say("glow"))
+        self.assertTrue(self.at("Bo").say("warm hands")["ask"])
 
     def test_independent_clauses_cannot_discredit_or_promote_a_lesson(self):
+        self.by_firelight()
         self.at("Ann").invent("evening bells")
-        self.at("Ann").teach("hang a lantern")
+        self.at("Ann").teach("turn teal")
         self.confirm("Ann")
         before = game.SPARK.known()
-        self.at("Bo").say("hang a lantern")
-        self.at("Bo").say("evening bells, then build a bench")
+        self.at("Bo").say("turn teal")
+        self.at("Bo").say("evening bells, then turn copper")
         self.assertEqual(game.SPARK.known(), before)
-        self.at("Bo").say("evening bells, then build a fire pit")
-        self.assertTrue(game.WORLD.over())
+        self.at("Bo").say("evening bells, then put out the fire")
+        self.neglect("Bo")
         self.assertEqual(game.SPARK.known(), before)
-        game.enter("Cy", create=True)
-        game.enter("Ann", create=True)
+        game.enter("Cy")
+        game.enter("Ann")
         self.assertIsNone(self.at("Cy").preview("evening bells")["origin"])
         self.assertIn("issue", self.at("Cy").say("evening bells"))
-        self.assertIn("lantern", game.WORLD.of("Cy")["things"])
+        self.assertEqual(game.WORLD.of("Cy")["lichen"], "teal")
 
     def test_polite_use_is_the_same_event_everywhere(self):
         self.at("Ann").invent("evening bells")
-        self.at("Ann").teach("hang a lantern")
+        self.at("Ann").teach("add kindling, then spark, then add log")
         self.confirm("Ann")
         self.at("Bo").say("please evening bells")
         self.assertEqual(game.book("Bo")["pages"][0]["words"], "evening bells")
@@ -357,14 +423,15 @@ class Spirit(unittest.TestCase):
         self.assertIn("evening bells", game.forest("Ann", since=0)["echoes"][0][1])
         before = game.SPARK.known()[0]
         self.at("Bo").invent("dawn ring")
-        review = self.at("Bo").teach("evening bells, then put stones round the fire")
+        review = self.at("Bo").teach("evening bells, then add log")
         self.assertIn("evening bells", review["reply"])
         self.confirm("Bo")
         self.assertIn(before, game.SPARK.known())
 
     def test_courtesy_comma_survives_teaching_and_attribution(self):
+        self.by_firelight()
         ask = game.Dialogue("Ann").respond("say", dict(text="Please, moonlichen"))
-        review = game.Dialogue("Ann").respond("teach", dict(question=ask["question"], text="wear silver"))
+        review = game.Dialogue("Ann").respond("teach", dict(question=ask["question"], text="turn silver"))
         self.assertTrue(review.get("confirm"), review)
         saved = game.Dialogue("Ann").respond("confirm", dict(review, source="save"))
         self.assertTrue(saved.get("learned"), saved)
@@ -379,12 +446,12 @@ class Spirit(unittest.TestCase):
         child = bo.respond("say", dict(text="Call that silverfall", observed=use["issue"]))
         self.assertEqual(child["definition"], "moonlichen")
         self.assertIn("follows changes", child["reply"])
-        self.assertNotIn("reading", bo.preview("Please, moonlichen, then hang a lantern"))
+        self.assertNotIn("reading", bo.preview("Please, moonlichen, then add kindling, then spark, then add log"))
 
     def test_grammar_and_standing_belong_to_one_save(self):
         words = "silver sunset"
         self.at("Ann").say(words)
-        self.at("Ann").teach("wear silver")
+        self.at("Ann").teach("turn silver")
         self.assertTrue(self.confirm("Ann")["learned"])
         saved = game.SPARK.known()
         reading = self.at("Bo").preview(words)["reading"]
@@ -397,27 +464,10 @@ class Spirit(unittest.TestCase):
         self.assertEqual(game.SPARK.known(), saved)
         self.assertEqual(self.at("Bo").preview(words)["reading"], reading)
 
-    def test_delivery_by_name_and_undo(self):
-        talk = self.at("Ann")
-        self.assertIn("flowers", talk.say("what do we need?")["reply"])
-        self.assertTrue(talk.say("bring flowers from Bo")["failed"])
-        self.assertTrue(talk.say("bring flowers from Nobody")["failed"])
-        self.assertFalse(game.WORLD.issues)
-        before = game.WORLD.of("Cy")
-        delivery = talk.say("bring flowers from cy")
-        self.assertEqual(game.WORLD.of("Cy"), before)
-        self.assertEqual(game.look("Ann")["ecology"]["supplied_by"], "Cy")
-        self.assertIn("flowers from Cy", game.book("Ann")["pages"][0]["line"])
-        self.assertTrue(talk.say("bring flowers from Cy")["failed"])
-        self.undo("Ann", delivery)
-        self.assertIsNone(game.look("Ann")["ecology"]["supplied_by"])
-        self.assertEqual(game.look("Ann")["here"], ["brush"])
-
     def test_commands_never_become_lessons_even_from_a_restored_question(self):
         talk = self.at("Ann")
         mark = game.forest("Ann")["mark"]
-        for words in ("trace moon glow", "bring flowers from cy", "where was mist invented",
-                      "what do we need", "name this clearing moss", "leave a sign saying dusk"):
+        for words in ("trace moon glow", "where was mist invented", "name this campsite moss"):
             with self.subTest(words=words):
                 self.assertTrue(talk.invent(words)["name_needed"])
                 self.assertIsNone(talk.question)
@@ -425,34 +475,33 @@ class Spirit(unittest.TestCase):
                     question = dict(words=words, request=words, mark=mark, inventing=inventing)
                     for move in ("teach", "confirm"):
                         answer = game.Dialogue("Ann").respond(move, {
-                            "question": question, "text": "hang a lantern",
-                            "definition": "hang a lantern", "proposal": "old",
+                            "question": question, "text": "add kindling, then spark, then add log",
+                            "definition": "add kindling, then spark, then add log", "proposal": "old",
                         })
                         self.assertTrue(answer.get("name_needed") or answer.get("stale"), answer)
                         self.assertNotIn("confirm", answer)
         self.assertFalse(game.SPARK.known())
         self.assertFalse(game.WORLD.issues)
-        self.assertEqual(game.WORLD.of("Ann")["things"], ["brush"])
+        self.assertEqual(game.WORLD.of("Ann")["things"], [])
         self.assertFalse(chronicle.lessons(game.WORLD))
 
     def test_old_command_names_require_a_choice_and_preserve_the_reviewed_effect(self):
         teacher = self.at("Bo")
         teacher.say("moon glow")
-        teacher.teach("wear silver")
+        teacher.teach("turn silver")
         self.confirm("Bo")
         # Simulate lessons saved before these commands existed, then reopen the grammar.
-        for name in ("trace moon glow", "trace that", "bring flowers from cy"):
-            self.assertTrue(game.SPARK.confirm(name+" at {P}", ["build a lantern at {P}"], "Bo"))
+        for name in ("trace moon glow", "trace that"):
+            self.assertTrue(game.SPARK.confirm(name+" at {P}", ["add kindling at {P}", "spark at {P}", "add log at {P}"], "Bo"))
         game.SPARK.load_grammar(game.WORLD.root / "grammar.json")
 
         def visit(move, words, **extra):
             return game.Dialogue("Ann").respond(move, dict(text=words, **extra))
 
         before = game.WORLD.of("Ann")
-        for words, form in (("TRACE   Moon Glow!", "trace moon glow at {P}"),
-                            ("bring flowers from Cy", "bring flowers from cy at {P}")):
+        for words, form in (("TRACE   Moon Glow!", "trace moon glow at {P}"),):
             preview = visit("preview", words)
-            self.assertIn("hang a lantern", preview["reply"])
+            self.assertIn("add kindling, then spark, then add log", preview["reply"])
             choice = visit("say", words)
             self.assertTrue(choice["command"])
             self.assertEqual(choice["reading"], preview["reading"])
@@ -461,7 +510,7 @@ class Spirit(unittest.TestCase):
             self.assertEqual(game.WORLD.of("Ann"), before)
             result = visit("say", words, reading=choice["reading"])
             self.assertIn("issue", result)
-            self.assertEqual(game.WORLD.of("Ann")["things"], ["brush", "lantern"])
+            self.assertEqual(game.WORLD.of("Ann")["things"], ["fire pit"])
             self.assertEqual(game.last("Ann")["phrase"]["form"], form)
             self.undo("Ann", result)
             self.assertEqual(game.WORLD.of("Ann"), before)
@@ -469,75 +518,41 @@ class Spirit(unittest.TestCase):
         follow_up = visit("say", "trace that", about="moon glow")
         self.assertEqual(follow_up["command"], "Trace expression")
         self.assertEqual(follow_up["about"], "moon glow")
-        self.assertIn("wear silver", visit("command", "trace that", about=follow_up["about"])["reply"])
+        self.assertIn("turn silver", visit("command", "trace that", about=follow_up["about"])["reply"])
         self.assertIn("provenance", visit("command", "trace moon glow"))
         self.assertTrue(visit("command", "moon glow")["failed"])
-        self.assertTrue(visit("command", "bring flowers from Cy", reading=choice["reading"])["failed"])
         self.assertEqual(game.WORLD.of("Ann"), before)
-        self.assertIn("issue", visit("command", "bring flowers from Cy"))
-        self.assertEqual(game.WORLD.of("Ann")["things"], ["flowers"])
-        self.assertIsNone(game.last("Ann")["phrase"])
 
     def test_revisiting_a_failed_legacy_lesson_can_repair_only_that_lesson(self):
-        words = "bring flowers from cy"
-        self.assertTrue(game.SPARK.confirm(words+" at {P}", ["build a lantern at {P}"], "Bo"))
+        words = "trace moon glow"
+        self.assertTrue(game.SPARK.confirm(words+" at {P}", ["add kindling at {P}", "spark at {P}", "add log at {P}"], "Bo"))
 
         def visit(move, **body):
             return game.Dialogue("Ann").respond(move, body)
 
-        choice = visit("say", text="Bring\u00a0flowers from Cy")
+        choice = visit("say", text="Trace\u00a0moon glow")
         self.assertIn("command", choice)
         used = visit("say", text=words, reading=choice["reading"])
         self.undo("Ann", used)
         self.assertFalse(game.SPARK.wary(game.last("Ann")["used"]))
         game.SPARK.record(game.last("Ann")["used"], "failed", "Ann")
         retry = visit("say", text=words, reading=choice["reading"])
-        review = visit("teach", question=retry["question"], text="build a bench")
+        review = visit("teach", question=retry["question"], text="add kindling, then spark, then add log, then add log")
         self.assertTrue(review.get("confirm"), review)
         self.assertTrue(visit("confirm", **review)["learned"])
-        self.assertEqual(game.WORLD.of("Ann")["things"], ["brush", "bench"])
+        self.assertEqual(game.WORLD.of("Ann")["things"], ["fire pit"])
+        self.assertEqual(logs(game.WORLD.of("Ann")), 1)
         stale = visit("say", text=words, reading=choice["reading"])
         self.assertNotIn("issue", stale)
-        self.assertIn("bench", stale["reply"])
+        self.assertIn("add log", stale["reply"])
         self.assertNotEqual(stale["reading"], choice["reading"])
-        self.assertIsNone(game.look("Ann")["ecology"]["supplied_by"])
-
-    def test_local_signs_are_literal_and_follow_full_names(self):
-        visitor = game.Dialogue("Ann", agent=True)
-        for command in ("leave a sign pointing to Missing", "leave a sign saying", "leave a sign saying <b>",
-                        "leave a sign saying " + "x"*29):
-            self.assertTrue(visitor.say(command)["failed"])
-        self.assertFalse(game.WORLD.issues)
-        self.assertIsNone(game.WORLD.find("Missing"))
-        game.enter("Boo", create=True)
-        visitor.say("leave a sign pointing to bo")
-        self.assertEqual(game.look("Ann")["sign"], {"to": "Bo"})
-        self.assertNotIn("sign", game.look("Cy"))
-        self.assertEqual(game.look("Cy", "Ann")["neighbours"][0]["sign"], {"to": "Bo"})
-        self.assertIn("An agent", game.book("Ann")["pages"][0]["line"])
-        self.assertFalse(game.book("Bo")["pages"])
-        game.name_clearing("Bo", "Willow")
-        self.assertEqual(game.look("Cy", "Bo")["neighbours"][0]["title"], "Willow")
-        words = "Gather wood, then lay stones"
-        visitor.say("leave a sign saying " + words)
-        self.assertEqual(game.look("Ann")["sign"], {"text": words})
-        self.assertEqual(game.look("Ann")["here"], ["brush", "sign"])
-        game.last("Ann")["line"] = "Old narration: " + words
-        seen = game.look("Ann", issue=game.last("Ann")["id"])
-        for line in (game.book("Ann")["pages"][0]["line"], seen["look"], seen["last"]["line"], seen["receipt"]["line"]):
-            self.assertNotIn(words, line)
-        self.assertFalse(game.SPARK.known())
-        removed = self.at("Ann").say("take down the sign")
-        self.assertNotIn("sign", game.look("Ann"))
-        self.undo("Ann", removed)
-        self.assertEqual(game.look("Ann")["sign"], {"text": words})
 
     def test_only_the_latest_change_with_its_private_receipt_can_be_undone(self):
         def visit(action, **body):
             return game.Dialogue("Ann").respond(action, body)
 
-        old = visit("say", text="build a bench")
-        new = visit("say", text="hang a lantern")
+        old = visit("say", text="add kindling, then spark, then add log")
+        new = visit("say", text="add log")
         number = new["issue"]
         public = [game.forest("Ann", issue=number), game.look("Ann", issue=number), game.book("Ann")]
         self.assertNotIn(new["undo"], json.dumps(public))
@@ -545,170 +560,263 @@ class Spirit(unittest.TestCase):
         for body in (old, {"issue": number}, dict(new, undo=old["undo"]), dict(new, undo="🍂"),
                      dict(new, issue=True), dict(new, issue=str(number)), dict(new, undo=4)):
             self.assertTrue(visit("undo", **body)["stale"])
-            self.assertIn("lantern", game.WORLD.of("Ann")["things"])
+            self.assertEqual(logs(game.WORLD.of("Ann")), 1)
         self.assertTrue(game.Dialogue("Bo").respond("undo", new)["stale"])
         self.assertNotIn("stale", visit("undo", **new))
-        self.assertEqual(game.WORLD.of("Ann")["things"], ["brush", "bench"])
+        self.assertEqual(logs(game.WORLD.of("Ann")), 2)
+        self.assertEqual(game.WORLD.of("Ann")["things"], ["fire pit"])
         self.assertTrue(visit("undo", **new)["stale"])
         self.assertTrue(visit("undo", **old)["stale"])
         self.assertEqual(game.look("Ann", issue=number)["receipt"]["status"], "undone")
-        self.assertNotIn("undo", game.Dialogue("Ann", agent=True).say("wear copper"))
+        self.assertNotIn("undo", game.Dialogue("Ann", agent=True).say("turn copper"))
 
     def test_feed_preview_cannot_spend_a_different_supply(self):
-        self.at("Ann").say("clear the brush, then build a fire pit, then gather wood")
+        self.at("Ann").say("add kindling, then spark, then add log")
         self.at("Ann").invent("kindle night")
-        self.at("Ann").teach("add a log")
+        self.at("Ann").teach("add log")
         self.confirm("Ann")
         preview = self.at("Ann").preview("kindle night")
-        self.at("Ann").say("add a log")
+        self.at("Ann").say("add log")
         before = game.last("Ann")
         answer = game.Dialogue("Ann").respond("say", dict(preview, text="kindle night"))
         self.assertIn("fire has changed", answer["reply"])
         self.assertEqual(game.last("Ann"), before)
-        self.assertEqual(logs(game.WORLD.of("Ann")), 1)
+        self.assertEqual(logs(game.WORLD.of("Ann")), 0)
 
-    def test_feed_then_clear_reports_the_final_hearth(self):
-        for item in ("fire pit", "log pile"):
-            with self.subTest(item=item):
-                self.at("Bo").say("clear the brush, then build a fire pit, then gather wood")
-                turn = self.at("Bo").say(f"add a log, then remove the {item}")
-                receipt = game.look("Bo", issue=turn["issue"])["receipt"]
-                story = game.book("Bo")["pages"][0]["line"]
-                self.assertNotIn(item, game.WORLD.of("Bo")["things"])
-                self.assertIn("fed the fire", story)
-                self.assertNotIn("last log", story)
-                self.assertIn(story.replace("Someone", "I"), receipt["line"])
-                if item == "fire pit":
-                    self.assertIn("fed the fire. I cleared the fire pit.", receipt["line"])
+    def test_loading_a_forest_preserves_fire_spells_and_their_dependents(self):
+        ann = self.at("Ann")
+        for words, meaning in (("first glow", "add kindling, then spark, then add log"), ("summer dusk", "first glow then turn gold")):
+            ann.invent(words)
+            proposal = ann.teach(meaning)["proposal"]
+            self.assertTrue(ann.confirm(proposal, try_now=False)["learned"])
+        ann.say("summer dusk")
+        self.assertEqual(game.WORLD.of("Ann")["lichen"], "gold")
+        grammar = game.WORLD.root / "grammar.json"
+        saved = grammar.read_bytes()
+        known = game.SPARK.known()
+        lessons = game.WORLD.lessons.copy()
+        game.WORLD = World(game.WORLD.root)
+        game.SPARK.load_grammar(grammar)
+        self.assertEqual(grammar.read_bytes(), saved)
+        self.assertEqual(game.SPARK.known(), known)
+        self.assertEqual(game.WORLD.lessons, lessons)
+        self.at("Bo").say("summer dusk")
+        self.assertEqual(game.WORLD.of("Bo")["lichen"], "gold")
+        self.assertEqual(logs(game.WORLD.of("Bo")), 2)
+
+    def test_putting_out_a_fire_keeps_the_hearth(self):
+        ann = self.at("Ann")
+        ann.say("add kindling, then spark, then add log")
+        self.assertIn("put out the fire", game.forest("Ann")["asks"])
+        turn = ann.say("put out the fire")
+        self.assertEqual(game.look("Ann", issue=turn["issue"])["receipt"]["line"],
+                         "I put out the fire. Fireflies rise from the ashes.")
+        here = game.WORLD.of("Ann")
+        self.assertEqual((here["things"], fire(here), "live" in here), (["fire pit"], "cold", False))
+        # One sitting at the fire is one line of the Chronicle.
+        self.assertEqual([page["line"] for page in game.book("Ann")["pages"]],
+                         ["Someone lit the fire, added a log and put it out."])
+        self.assertNotIn("put out the fire", game.forest("Ann")["asks"])
+
+    def test_the_chronicle_tells_a_sitting_at_the_fire_as_one_line(self):
+        start = time.time()
+        wren, fern = game.Dialogue("Ann", visitor="Wren"), game.Dialogue("Ann", visitor="Fern")
+        for at, talk, words in [(0, wren, "add kindling"), (60, wren, "spark"), (120, wren, "add log"),
+                                (180, fern, "add log"), (200, wren, "turn gold"), (240, wren, "add log"),
+                                (240 + game.chronicle.SITTING + 1, wren, "put out the fire")]:
+            with patch("time.time", return_value=start + at):
+                talk.say(words)
+        # Newest first. A colour, another visitor or a long pause each begins a new line.
+        self.assertEqual([page["line"] for page in game.book("Ann")["pages"]], [
+            "Wren put out the fire.", "Wren added a log.", "The lichen turned gold.",
+            "Fern added a log.", "Wren lit the fire and added a log."])
+
+    def test_the_spirit_remembers_who_did_it_here(self):
+        start = time.time()
+        wren, fern = game.Dialogue("Ann", visitor="Wren"), game.Dialogue("Ann", visitor="Fern")
+        stranger = game.Dialogue("Ann")
+        with patch("time.time", return_value=start):
+            self.assertEqual(wren.say("who lit the fire?")["reply"], "Nobody has lit a fire here yet.")
+            wren.say("add kindling, then spark")
+        with patch("time.time", return_value=start + 120):
+            fern.say("add log")
+            wren.invent("sunwake")
+            self.assertTrue(wren.confirm(wren.teach("turn gold")["proposal"])["learned"])
+        with patch("time.time", return_value=start + 1300):
+            stranger.say("put out the fire")
+        with patch("time.time", return_value=start + 1320):
+            self.assertEqual(fern.say("Who lit the fire?")["reply"], "Wren did, 22 minutes ago.")
+            self.assertEqual(wren.say("who lit the fire")["reply"], "You did, 22 minutes ago.")
+            self.assertEqual(wren.say("who added a log?")["reply"], "Fern did, 20 minutes ago.")
+            self.assertEqual(wren.say("who turned you gold?")["reply"], "You turned me gold, with “sunwake”, 20 minutes ago.")
+            self.assertEqual(fern.say("who turned you teal?")["reply"], "Nobody has turned me teal here.")
+            self.assertEqual(wren.say("who put out the fire?")["reply"], "A visitor to Ann did, just now.")
+        # Another campsite keeps its own memory.
+        self.assertEqual(game.Dialogue("Bo").say("who lit the fire?")["reply"], "Nobody has lit a fire here yet.")
+
+    def test_a_spell_can_put_out_the_fire_after_review(self):
+        ann = self.at("Ann")
+        ann.say("add kindling, then spark, then add log")
+        ann.invent("close the day")
+        review = ann.teach("put out the fire")
+        self.assertTrue(ann.confirm(review["proposal"], try_now=False)["learned"])
+        preview = game.Dialogue("Bo", agent=True).respond("preview", {"text": "close the day"})
+        self.assertEqual(preview["steps"], [{"tool": "douse", "thing": "fire"}])
+        self.assertIn("means put out the fire", ann.preview("close the day")["reply"])
+        ann.say("close the day")
+        here = game.WORLD.of("Ann")
+        # The pit stays when its fire is out.
+        self.assertEqual((fire(here), "fire pit" in here["things"]), ("cold", True))
+
+    def test_feed_then_put_out_reports_the_final_hearth(self):
+        self.at("Bo").say("add kindling, then spark, then add log")
+        turn = self.at("Bo").say("add log, then put out the fire")
+        receipt = game.look("Bo", issue=turn["issue"])["receipt"]
+        story = game.book("Bo")["pages"][0]["line"]
+        self.assertEqual(fire(game.WORLD.of("Bo")), "cold")
+        self.assertEqual(story, "Someone lit the fire, added two logs and put it out.")
+        # The receipt tells this turn alone. The Chronicle folds it into the sitting it belongs to.
+        self.assertTrue(receipt["line"].startswith("I added a log. I put out the fire."), receipt["line"])
+        # The pit has no other way out of the campsite.
+        self.assertNotIn("issue", self.at("Bo").say("remove the fire pit"))
+        self.assertIn("fire pit", game.WORLD.of("Bo")["things"])
 
     def test_no_op_preserves_the_last_real_change_for_undo(self):
-        first = self.at("Ann").say("build a bench")
-        self.at("Ann").say("build a bench")
+        first = self.at("Ann").say("add kindling, then spark, then add log")
+        # Kindling and a spark change nothing on a fire already burning.
+        self.at("Ann").say("add kindling, then spark")
         self.assertEqual(game.forest("Ann")["last"]["undoable"], first["issue"])
         self.assertNotIn("stale", game.Dialogue("Ann").respond("undo", first))
-        self.assertNotIn("bench", game.WORLD.of("Ann")["things"])
+        self.assertNotIn("fire pit", game.WORLD.of("Ann")["things"])
         self.assertIsNone(game.forest("Ann")["last"]["undoable"])
 
     def test_poll_reads_one_consistent_snapshot(self):
         mark = game.forest("Ann")["mark"]
         world = game.WORLD
-        with patch.object(world, "clearings", wraps=world.clearings) as places, patch.object(
+        with patch.object(world, "campsites", wraps=world.campsites) as places, patch.object(
             world, "current", wraps=world.current
         ) as turns:
             self.assertTrue(game.forest(mark=mark, since=1, find="Bo")["you"])
             places.assert_not_called()
             turns.assert_called_once()
-            game.name_clearing("Bo", "Birch")
+            game.name_campsite("Bo", "Birch")
             renamed = game.forest(mark=mark, find="Bo")
-            self.assertEqual(next(c["title"] for c in renamed["clearings"] if c["ref"] == "Bo"), "Birch")
+            self.assertEqual(next(c["title"] for c in renamed["campsites"] if c["ref"] == "Bo"), "Birch")
 
     def test_shared_place_aliases_and_regrowth(self):
-        self.assertTrue(game.enter("Fir")["missing"])
-        first = game.enter("  Fir ", create=True)
+        # A path nobody has taken makes its campsite at once.
+        first = game.enter("  Fir ")
+        self.assertIs(first["created"], True)
         self.assertNotIn("key", first)
         ref = game.at(first["mark"])
-        self.assertEqual(game.enter("fir", create=True)["mark"], first["mark"])
-        self.assertEqual(len(game.WORLD.clearings()), 4)
-        game.name_clearing(ref, "Needles")
+        again = game.enter("fir")
+        self.assertEqual((again["mark"], again["created"]), (first["mark"], False))
+        self.assertEqual(len(game.WORLD.campsites()), 4)
+        game.name_campsite(ref, "Needles")
         game.WORLD = World(game.WORLD.root)
         self.assertEqual(game.enter("Fir")["title"], "Needles")
         self.assertEqual(game.enter("Needles")["mark"], first["mark"])
-        self.at("Ann").say("build a fire pit")
-        self.assertTrue(game.WORLD.over())
-        self.assertTrue(game.enter("Fir")["missing"])
-        self.assertTrue(game.WORLD.over())
-        self.assertNotEqual(game.enter("Fir", create=True)["mark"], first["mark"])
+        self.neglect("Ann")
+        regrown = game.enter("Fir")
+        self.assertIsNone(game.WORLD.over())
+        self.assertIs(regrown["created"], True)
+        self.assertNotEqual(regrown["mark"], first["mark"])
         self.assertFalse(game.at(first["mark"]))
 
     def test_trial_needs_a_boolean_and_a_blocked_cast_keeps_the_lesson(self):
         visit = lambda move, **body: game.Dialogue("Ann").respond(move, body)
         for words, trial in [("dewbell", False), ("dewdrop", "false")]:
-            review = visit("say", text=f"{words} means plant flowers")
+            review = visit("say", text=f"{words} means add kindling, then spark, then add log")
             saved = visit("confirm", **review, try_now=trial)
             self.assertTrue(saved["learned"])
             self.assertNotIn("issue", saved)
-        review = visit("say", text="ashfall means build a fire pit and add a log")
+        self.bare("Ann")
+        review = visit("say", text="ashfall means add kindling, then spark, then add log and add log")
         trial = visit("confirm", **review, try_now=True)
         receipt = game.forest("Ann", issue=trial["issue"])["receipt"]
         self.assertEqual(receipt["status"], "refused")
         self.assertIn("I learned the spell.", receipt["line"])
-        self.assertIn("out of logs", receipt["line"])
+        self.assertIn("no dry wood", receipt["line"])
         self.assertNotIn("changed", receipt)
         self.assertIn("reading", self.at("Bo").preview("ashfall"))
 
     def test_two_visits_share_work_but_never_a_pending_lesson(self):
         visit = lambda move, **body: game.Dialogue("Ann").respond(move, body)
         q = visit("say", text="early bird")["question"]
-        review = visit("teach", text="gather wood", question=q)
+        review = visit("teach", text="put out the fire", question=q)
         self.assertNotIn("question", visit("listen"))
         self.assertNotIn("definition", visit("listen"))
         self.assertTrue(game.Dialogue("Cy").respond("teach", {"question": q})["stale"])
-        other = visit("say", text="build a bench")
+        other = visit("say", text="add kindling, then spark, then add log")
         confirm = visit("confirm", **review)
         self.assertTrue(confirm["learned"])
-        self.assertEqual(game.WORLD.of("Ann")["things"], ["brush","bench","log pile"])
+        here = game.WORLD.of("Ann")
+        self.assertEqual((here["things"], fire(here)), (["fire pit"], "cold"))
         self.assertTrue(visit("undo", **other)["stale"])
         seen = game.forest("Ann", issue=other["issue"])
         self.assertEqual(seen["last"]["id"], confirm["issue"])
         self.assertEqual(seen["receipt"]["id"], other["issue"])
         self.assertNotEqual(seen["last"]["line"], seen["receipt"]["line"])
-        self.assertEqual(seen["receipt"]["line"], "I added a bench.")
+        self.assertTrue(seen["receipt"]["line"].startswith("I added kindling."), seen["receipt"]["line"])
         self.assertNotIn("spell", seen["receipt"])
         result = game.forest("Ann", issue=confirm["issue"])["receipt"]
         self.assertEqual(result["spell"], "early bird")
         self.assertTrue(result["learned"])
-        self.assertEqual(result["line"], "I stacked firewood.")
+        self.assertIn("I put out the fire.", result["line"])
         self.assertIsNone(game.look("Bo", issue=other["issue"])["receipt"])
         self.assertNotIn("issue", visit("confirm", **review))
         self.assertEqual(len(game.book("Ann")["pages"]), 2)
         self.assertFalse((game.WORLD.root / "keys.json").exists())
 
     def test_undo_leaves_the_lesson_available_for_variations(self):
+        self.by_firelight()
         visit = lambda move, **body: game.Dialogue("Ann").respond(move, body)
-        question = visit("say", text="please gather wood, then evening star")["question"]
-        review = visit("teach", text="hang a lantern", question=question)
+        question = visit("say", text="please turn teal, then evening star")["question"]
+        review = visit("teach", text="turn gold", question=question)
         turn = visit("confirm", **review)
         standing = game.SPARK.known()
         self.undo("Ann", turn)
-        self.assertEqual(game.WORLD.of("Ann")["things"], ["brush"])
+        here = game.WORLD.of("Ann")
+        self.assertEqual((here["things"], "aurora" in here, "lichen" in here), (["fire pit"], False, False))
         self.assertEqual(game.SPARK.known(), standing)
         self.assertFalse(game.book("Ann")["pages"])
         legacy = dict(question, correction=turn["issue"])
-        self.assertTrue(visit("teach", question=legacy, text="wear copper")["stale"])
-        self.assertTrue(visit("confirm", question=legacy, definition="wear copper")["stale"])
+        self.assertTrue(visit("teach", question=legacy, text="turn copper")["stale"])
+        self.assertTrue(visit("confirm", question=legacy, definition="turn copper")["stale"])
 
         game.SPARK.load_grammar(game.WORLD.root / "grammar.json")
         peer = self.at("Bo")
-        self.assertIn("hang a lantern", peer.preview("evening star")["reply"])
+        self.assertIn("turn gold", peer.preview("evening star")["reply"])
         peer.invent("copper evening")
-        self.assertTrue(peer.teach("evening star, then wear copper")["confirm"])
+        self.assertTrue(peer.teach("evening star, then turn copper")["confirm"])
         self.assertIsNone(game.last("Bo"))
         self.assertTrue(self.confirm("Bo")["learned"])
         self.assertEqual(game.WORLD.of("Bo")["lichen"], "copper")
         self.assertIn("issue", visit("say", text="evening star"))
-        self.assertEqual(game.WORLD.of("Ann")["things"], ["brush", "lantern"])
-        self.assertNotIn("lichen", game.WORLD.of("Ann"))
+        self.assertEqual(game.WORLD.of("Ann")["lichen"], "gold")
+        self.assertNotIn("aurora", game.WORLD.of("Ann"))
 
     def test_settling_a_ridge_does_not_change_words(self):
+        self.by_firelight()
         self.at("Ann").say("bridge song")
-        self.at("Ann").teach("wear silver")
+        self.at("Ann").teach("turn silver")
         self.confirm("Ann")
         before = self.at("Bo").preview("bridge song")
         for name in ("Dee", "Eli", "Fay"):
-            game.enter(name, create=True)
+            game.enter(name)
         self.assertEqual(game.WORLD.of("Fay")["name"], "ridge")
         self.assertEqual(self.at("Bo").preview("bridge song")["reading"], before["reading"])
         self.at("Bo").say("bridge song")
         self.assertEqual(game.WORLD.of("Bo")["lichen"], "silver")
-        self.assertIn("Open that clearing", self.at("Ann").say("build a tent at the ridge")["reply"])
-        self.assertNotIn("tent", game.WORLD.of("Fay")["things"])
-        self.assertIn("issue", self.at("Fay").say("build a bench at my clearing"))
+        self.assertIn("Open that campsite", self.at("Ann").say("turn teal at the ridge")["reply"])
+        self.assertNotIn("aurora", game.WORLD.of("Fay"))
+        self.assertIn("issue", self.at("Fay").say("turn teal at my campsite"))
 
     def test_only_the_reviewed_proposal_can_be_published(self):
         self.at("Bo").say("blue dawn")
-        first = self.at("Bo").teach("build a bench")
+        first = self.at("Bo").teach("add kindling, then spark, then add log")
         self.at("Bo").say("after dark")
-        second = self.at("Bo").teach("hang a lantern")
+        second = self.at("Bo").teach("put out the fire")
         for proposal in (None, first["proposal"]):
             stale = self.at("Bo").confirm(proposal)
             self.assertEqual(stale["proposal"], second["proposal"])
@@ -725,14 +833,14 @@ class Spirit(unittest.TestCase):
             return game.Dialogue("Bo").respond(action, fields)
 
         question = visit("say", text="blue dawn")["question"]
-        review = visit("teach", question=question, text="gather wood")
+        review = visit("teach", question=question, text="add kindling, then spark, then add log")
         self.assertTrue(review["confirm"])
         for invalid in (None, review["proposal"], dict(question, mark="another place")):
-            self.assertTrue(visit("teach", question=invalid, text="wear silver")["stale"])
+            self.assertTrue(visit("teach", question=invalid, text="turn silver")["stale"])
         retry = visit("teach", question=question, text="sing starlight")
         self.assertTrue(retry["ask"])
         self.assertNotIn("proposal", retry)
-        edited = visit("teach", question=retry["question"], text="wear silver")
+        edited = visit("teach", question=retry["question"], text="turn silver")
         self.assertNotEqual(review["proposal"], edited["proposal"])
         stale = visit("confirm", **dict(edited, proposal=review["proposal"]))
         self.assertEqual(stale["proposal"], edited["proposal"])
@@ -745,395 +853,379 @@ class Spirit(unittest.TestCase):
     def test_preview_reports_only_public_actions_without_acting(self):
         talk = self.at("Ann")
         talk.say("evening rest")
-        review = talk.teach("put stones round the fire, then build a bench")
+        review = talk.teach("add kindling, then spark, then add log, then put out the fire")
         talk.confirm(review["proposal"], try_now=False)
         preview = game.Dialogue("Bo", agent=True).respond("preview", {"text":"evening rest"})
-        self.assertEqual(preview["steps"], [{"tool":"build", "thing":"stones"},
-                                            {"tool":"build", "thing":"bench"}])
+        self.assertEqual(preview["steps"], [{"tool":"add", "thing":"kindling"}, {"tool":"spark", "thing":"fire"},
+                                            {"tool":"add", "thing":"log"}, {"tool":"douse", "thing":"fire"}])
         self.assertTrue(preview["reading"])
         self.assertIsNone(game.last("Bo"))
 
-    def test_first_trial_warns_before_sharing_or_casting(self):
-        game.name_clearing("Ann", "Pine Hollow")
-        before = game.WORLD.clearings()
+    def test_saving_a_lesson_without_trying_it_leaves_the_campsite_alone(self):
+        game.name_campsite("Ann", "Pine Hollow")
+        before = game.WORLD.campsites()
         words = "start a fire"
         question = game.Dialogue("Ann").respond("say", {"text": words})["question"]
-        review = game.Dialogue("Ann").respond("teach", dict(question=question, text="build a fire pit"))
-        self.assertIs(review["forest_loss"], True)
-        self.assertTrue(review["reply"].startswith("If we try it here, we’d lose the forest. The dry brush would catch fire."))
-        self.assertEqual(review["warning"].strip(), "If we try it here, we’d lose the forest. The dry brush would catch fire.")
-        self.assertTrue(review["reply"].endswith("Shall I remember it for the whole forest, without trying it here?"))
+        review = game.Dialogue("Ann").respond("teach", dict(question=question, text="add kindling, then spark, then add log"))
+        self.assertTrue(review["reply"].endswith("Shall I remember it for the whole forest and try it here?"))
+        self.assertNotIn("warning", review)
         self.assertFalse(chronicle.lessons(game.WORLD))
         self.assertFalse(game.WORLD.issues)
-        self.assertEqual(game.WORLD.clearings(), before)
-
         saved = game.Dialogue("Ann").respond("confirm", dict(review, source="save"))
         self.assertTrue(saved["learned"])
         self.assertNotIn("issue", saved)
         self.assertFalse(game.WORLD.issues)
-        self.assertEqual(game.WORLD.clearings(), before)
-        preview = self.at("Ann").preview(words)
-        self.assertTrue(preview["forest_loss"])
-        self.assertEqual(preview["warning"].strip(), "We’d lose the forest here. The dry brush would catch fire.")
-        self.assertTrue(preview["reply"].startswith(preview["warning"]))
+        self.assertEqual(game.WORLD.campsites(), before)
+        self.assertEqual(self.at("Ann").preview(words)["reply"], "“start a fire” means add kindling, then spark, then add log. I learned those words at Pine Hollow.")
 
-    def test_trial_warns_only_for_a_complete_executable_request(self):
-        talk = self.at("Ann")
-        talk.say("clear the brush, then bright morning")
-        safe = talk.teach("build a fire pit")
-        self.assertFalse(safe["forest_loss"])
-        self.assertNotIn("catch fire", safe["reply"])
-        self.assertTrue(safe["reply"].endswith("Shall I remember it for the whole forest and try it here?"))
-        talk.say("bright morning, then build a fire pit")
-        risky = talk.teach("gather wood")
-        self.assertTrue(risky["forest_loss"])
-        self.assertIn("dry brush would catch fire", risky["reply"])
-        self.assertTrue(risky["reply"].endswith("without trying it here?"))
-        blocked = talk.say("hungry dawn means build a fire pit, then add a log")
-        self.assertFalse(blocked["forest_loss"])
-        self.assertNotIn("catch fire", blocked["reply"])
-        self.assertFalse(game.WORLD.issues)
-
-        # Even an edited name for recent work can only save the lesson.
-        talk.say("gather wood")
-        memory = talk.say("call that firelight")
-        self.assertIn("confirm", memory)
-        self.assertTrue(memory["reply"].endswith("Shall I remember it for the whole forest?"))
-        edited = talk.teach("build a fire pit")
-        self.assertFalse(edited.get("forest_loss"))
-        self.assertNotIn("catch fire", edited["reply"])
-        self.assertNotIn("issue", talk.confirm(edited["proposal"]))
-        self.assertEqual(game.WORLD.of("Ann")["things"], ["brush", "log pile"])
-
-    def test_trial_forecasts_every_use_of_the_proposed_pattern(self):
-        def visit(move, **body):
-            return game.Dialogue("Ann").respond(move, body)
-
-        words = "make a cozy bench, then make a cozy fire pit"
-        question = visit("say", text=words)["question"]
-        safe = visit("teach", question=question, text="build a bench, then clear the brush")
-        self.assertIs(safe["forest_loss"], False)
-        self.assertIn("clear the brush, then build a fire pit", safe["reply"])
-
-        review = visit("teach", question=question, text="build a bench, then hang a lantern")
-        self.assertIs(review["forest_loss"], True, review["reply"])
-        self.assertIn("The dry brush would catch fire.", review["reply"])
-        self.assertIn("For the whole request I'll build a bench, then hang a lantern, "
-                      "then build a fire pit, then hang a lantern.", review["reply"])
-        self.assertFalse(game.SPARK.known())
-        self.assertFalse(game.WORLD.issues)
-
-        self.assertIn("issue", visit("confirm", **review, source="input"))
-        self.assertEqual([step["thing"] for step in game.last("Ann")["steps"]],
-                         ["bench", "lantern", "fire pit", "lantern"])
-        self.assertIn("dry brush", game.WORLD.over()["caught"])
-
-    def test_emberveil_preview_warns_before_losing_the_forest(self):
+    def test_a_preview_changes_nothing_anywhere(self):
         ann = self.at("Ann")
-        meaning = ("clear the brush, then build a fire pit, then gather wood, "
-                   "then add a log, then wear silver, then bring in the mist")
+        meaning = "add kindling, then spark, then add log, then add log, then turn silver, then turn teal"
         ann.invent("emberveil")
         review = ann.teach(meaning)
         self.assertTrue(ann.confirm(review["proposal"], try_now=False)["learned"])
         for title in ("Glen", "Reed", "Fern", "Willow"):
-            game.enter(title, create=True)
-        before = game.WORLD.clearings()
+            game.enter(title)
+        before = game.WORLD.campsites()
         with patch.object(game.WORLD, "put", wraps=game.WORLD.put) as write:
-            safe = self.at("Bo").preview("emberveil")
-            preview = self.at("Willow").respond("preview", {"text": "emberveil"})
-            direct = self.at("Willow").respond("say", {"text": "emberveil", "source": "input"})
-            self.assertEqual(direct["reading"], preview["reading"])
-            self.assertEqual(direct["warning"], preview["warning"])
+            here = self.at("Bo").preview("emberveil")
+            there = self.at("Willow").respond("preview", {"text": "emberveil"})
             write.assert_not_called()
-        self.assertEqual(game.WORLD.clearings(), before)
+        self.assertEqual(game.WORLD.campsites(), before)
         self.assertFalse(game.WORLD.issues)
-        self.assertIs(safe["forest_loss"], False)
-        self.assertIs(preview["forest_loss"], True)
-        self.assertEqual(safe["sprig"], preview["sprig"])
-        self.assertEqual(safe["reply"], f"“emberveil” means {meaning}. I learned those words at Ann.")
-        self.assertEqual(preview["reply"], "We’d lose the forest here. The low branches would catch fire. " + safe["reply"])
-
-        self.at("Willow").respond("say", dict(preview, text="emberveil"))
-        self.assertIn("low branches", game.WORLD.over()["caught"])
-        self.assertNotIn("brush", game.WORLD.of("Willow")["things"])
-        self.assertEqual(logs(game.WORLD.of("Willow")), 2)
-
-    def test_a_risky_step_cannot_authorize_a_longer_request(self):
-        ann = self.at("Ann")
-        step = ann.respond("say", {"text": "build a fire pit"})
-        self.assertTrue(step["forest_loss"])
-        words = "gather wood, then build a fire pit"
-        combined = ann.respond("say", {"text": words, "reading": step["reading"]})
-        self.assertTrue(combined["whole_request"])
-        self.assertNotEqual(combined["reading"], step["reading"])
-        self.assertFalse(game.WORLD.issues)
-        self.assertIn("issue", ann.respond("say", dict(combined, text=words)))
-        self.assertIn("dry brush", game.WORLD.over()["caught"])
-
-    def test_an_agent_reviews_a_forest_loss_before_casting(self):
-        agent = game.Dialogue("Ann", agent=True)
-        step = agent.respond("say", {"text": "build a fire pit"})
-        self.assertTrue(step["forest_loss"])
-        self.assertIn("dry brush", step["warning"])
-        self.assertFalse(game.WORLD.issues)
-        self.assertIn("issue", agent.respond("say", {"text": "wear copper"}))
-        game.PENDING.join()
-        self.assertIsNone(game.WORLD.over())
-        self.assertIn("issue", agent.respond("say", {"text": step["words"], "reading": step["reading"]}))
-        game.PENDING.join()
-        self.assertIn("dry brush", game.WORLD.over()["caught"])
-
-    def test_a_scripted_run_keeps_its_unreviewed_outcomes(self):
-        scripted = game.Dialogue("Ann", agent=True, scripted=True)
-        self.assertIn("issue", scripted.respond("say", {"text": "build a fire pit"}))
-        game.PENDING.join()
-        self.assertIn("dry brush", game.WORLD.over()["caught"])
-
-    def test_preview_names_remaining_fuel_only_if_the_fire_can_be_lit(self):
-        ann = self.at("Ann")
-        for name, steps in (("first glow", "build a fire pit"),
-                            ("hungry glow", "build a fire pit, then add a log")):
-            ann.invent(name)
-            review = ann.teach(steps)
-            self.assertTrue(ann.confirm(review["proposal"], try_now=False)["learned"])
-        self.assertIn("dry brush would catch fire", ann.preview("first glow")["reply"])
-        for n in range(3, 17):
-            game.WORLD.join(f"Place {n}")
-        barn = self.at("Place 16")
-        self.assertIn("hay and dry brush would catch fire", barn.preview("first glow")["reply"])
-        blocked = barn.preview("hungry glow")
-        self.assertIs(blocked["forest_loss"], False)
-        self.assertIn("out of logs", blocked["reply"])
-        self.assertNotIn("lose the forest", blocked["reply"])
+        self.assertEqual(here["sprig"], there["sprig"])
+        self.assertEqual(here["reply"], f"“emberveil” means {meaning}. I learned those words at Ann.")
+        self.assertEqual(there["reply"], here["reply"])
+        self.assertIn("issue", self.at("Willow").respond("say", dict(there, text="emberveil")))
+        self.assertEqual(game.WORLD.of("Willow")["lichen"], "teal")
+        # Making fire burned one fallen log, and feeding it another.
+        self.assertEqual(logs(game.WORLD.of("Willow")), 1)
 
     def test_steps_named_in_one_line_are_reviewed_like_a_definition(self):
         ann = self.at("Ann")
-        before = game.forest("Ann")
-        review = ann.say("lay a rug, then hang a lantern. Let's call that hearthen")
+        before = self.seen("Ann")
+        review = ann.say("add kindling, then spark, then add log, then add log. Let's call that hearthen")
         self.assertTrue(review.get("confirm"), review)
-        self.assertEqual(review["definition"], "lay a rug, then hang a lantern")
-        self.assertTrue(review["reply"].startswith("“hearthen” means lay a rug, then hang a lantern."), review["reply"])
-        self.assertEqual(game.forest("Ann"), before)
+        self.assertEqual(review["definition"], "add kindling, then spark, then add log, then add log")
+        self.assertTrue(review["reply"].startswith("“hearthen” means add kindling, then spark, then add log, then add log."), review["reply"])
+        self.assertEqual(self.seen("Ann"), before)
         self.assertTrue(ann.confirm(review["proposal"])["learned"])
         self.assertIn("hearthen", game.forest("Ann")["phrases"])
-        self.assertLessEqual({"rug", "lantern"}, set(game.WORLD.of("Ann")["things"]))
+        self.assertEqual((game.WORLD.of("Ann")["things"], logs(game.WORLD.of("Ann"))), (["fire pit"], 1))
 
     def test_a_name_closes_the_steps_before_it(self):
         # Naming the steps as proposed, or only the last of them, ends the offer.
-        for player, name, correction in (("Ann", "hearthen", None), ("Bo", "snugwick", "lay a rug, then hang a lantern")):
+        for player, name, correction in (("Ann", "hearthen", None), ("Bo", "snugwick", "add kindling, then spark, then add log, then add log")):
             with self.subTest(correction=correction):
                 talk = self.at(player)
-                for step in ("clear the brush", "build a fire pit", "lay a rug", "hang a lantern"):
+                for step in ("add kindling, then spark, then add log", "add log", "add log"):
                     talk.say(step)
                 review = talk.say(f"Let's call that {name}")
                 if correction:
                     review = talk.teach(correction)
                 self.assertTrue(talk.confirm(review["proposal"], try_now=False)["learned"])
                 self.assertIsNone(game.forest(player)["sequence"])
-                for step in ("gather wood", "plant flowers"):
+                for step in ("turn silver", "turn teal"):
                     talk.say(step)
-                self.assertEqual(game.forest(player)["sequence"], "gather wood, then plant flowers")
-
-    def test_preview_rechecks_what_would_catch_fire_after_undo(self):
-        ann = self.at("Ann")
-        words = "glow hour"
-        review = ann.say(words + " means build a fire pit, then hang a lantern")
-        ann.confirm(review["proposal"], try_now=False)
-        visitor = game.Dialogue("Ann")
-        cleared = visitor.say("clear the brush")
-        safe = ann.preview(words)
-        self.assertFalse(safe["forest_loss"])
-        self.undo("Ann", cleared)
-        before = game.forest("Ann")
-        revised = ann.say(words, "book", safe["reading"])
-        self.assertNotIn("issue", revised)
-        self.assertNotEqual(safe["reading"], revised["reading"])
-        self.assertTrue(revised["reply"].startswith("We’d lose the forest here. The dry brush would catch fire."))
-        self.assertEqual(game.forest("Ann"), before)
-        visitor.say("plant flowers")  # The warning still covers this clearing.
-        ann.say(words, "book", revised["reading"])
-        self.assertIn("dry brush", game.WORLD.over()["caught"])
-
-    def test_queued_first_trial_cannot_lose_the_forest_without_warning(self):
-        ann = self.at("Ann")
-        review = ann.say("hungry dawn means build a fire pit, then add a log")
-        self.assertFalse(review["forest_loss"])  # No wood when reviewed.
-        with patch.object(game, "start_action") as queue:
-            game.Dialogue("Ann").say("gather wood")
-            self.assertTrue(self.confirm("Ann")["learned"])
-        for call in queue.call_args_list:
-            game.work(call.args[0])
-        self.assertEqual(game.last("Ann")["status"], "refused")
-        self.assertIn("clearing changed", game.last("Ann")["line"])
-        self.assertIsNone(game.WORLD.over())
-        self.assertEqual(game.WORLD.of("Ann")["things"], ["brush", "log pile"])
-        self.assertTrue(ann.preview("hungry dawn")["forest_loss"])
+                self.assertEqual(game.forest(player)["sequence"], "turn silver, then turn teal")
 
     def test_confirmation_rechecks_the_other_clauses(self):
+        self.by_firelight()
         self.at("Ann").say("quiet evening")
-        self.at("Ann").teach("wear copper")
+        self.at("Ann").teach("turn copper")
         self.confirm("Ann")
         self.at("Bo").say("quiet evening, then flowers bloom")
-        review = self.at("Bo").teach("plant flowers")
-        self.assertIn("wear copper", review["reply"])
+        review = self.at("Bo").teach("add log")
+        self.assertIn("turn copper", review["reply"])
         self.repair("Ann")
-        self.at("Ann").teach("gather wood")
+        self.at("Ann").teach("turn teal")
         self.confirm("Ann")
         revised = self.at("Bo").confirm(review["proposal"])
-        self.assertIn("gather wood", revised["reply"])
+        self.assertIn("turn teal", revised["reply"])
         self.assertNotEqual(revised["proposal"], review["proposal"])
         self.assertNotIn("flowers bloom", game.forest("Bo")["phrases"])
         self.assertIsNone(game.last("Bo"))
         self.assertTrue(self.at("Bo").confirm(revised["proposal"])["learned"])
-        self.assertEqual(game.WORLD.of("Bo")["things"], ["brush", "log pile", "flowers"])
+        bo = game.WORLD.of("Bo")
+        self.assertEqual((bo.get("lichen"), logs(bo)), ("teal", 2))
         self.assertEqual(game.chronicle.lessons(game.WORLD)[-1]["woven_from"], [])
         self.assertIn("I learned “flowers bloom”", game.last("Bo")["line"])
         self.assertFalse(game.forest("Bo")["last"]["composed"])
         self.at("Cy").say("flowers bloom")
-        self.assertNotIn("log pile", game.WORLD.of("Cy")["things"])
+        self.assertNotIn("lichen", game.WORLD.of("Cy"))
 
     def test_undo_keeps_every_lesson_in_a_compound_request(self):
+        self.by_firelight()
         self.at("Ann").say("evening bells")
-        self.at("Ann").teach("gather wood")
+        self.at("Ann").teach("turn teal")
         self.confirm("Ann")
         self.at("Bo").say("evening bells, then autumn garden")
-        self.at("Bo").teach("plant flowers")
+        self.at("Bo").teach("turn gold")
         learned = self.confirm("Bo")
         self.assertNotIn("taught_by", learned)
         self.assertIn("evening bells", game.forest("Ann", since=0)["echoes"][0][1])
         before = game.SPARK.known()
         self.undo("Bo", learned)
-        self.assertEqual(game.WORLD.of("Bo")["things"], ["brush"])
+        self.assertFalse({"aurora", "lichen"} & set(game.WORLD.of("Bo")))
         self.assertEqual(game.SPARK.known(), before)
         combined = self.at("Cy").say("evening bells, then autumn garden")
-        self.assertEqual(game.WORLD.of("Cy")["things"], ["brush", "log pile", "flowers"])
+        cy = game.WORLD.of("Cy")
+        self.assertEqual(cy.get("lichen"), "gold")
         standing = game.SPARK.known()
         self.undo("Cy", combined)
         self.assertEqual(game.SPARK.known(), standing)
 
     def test_map_requires_exact_names_and_keeps_discoveries_local(self):
-        game.name_clearing("Ann", "Mosslight")
-        game.name_clearing("Bo", "Étoile du Soir")
-        self.assertFalse(game.forest("")["clearings"])
-        self.assertEqual([c["ref"] for c in game.forest("Ann")["clearings"]], ["Ann"])
-        for query in ("birch clearing", "Étoile", "meadow", ""):
+        game.name_campsite("Ann", "Mosslight")
+        game.name_campsite("Bo", "Étoile du Soir")
+        self.assertFalse(game.forest("")["campsites"])
+        self.assertEqual([c["ref"] for c in game.forest("Ann")["campsites"]], ["Ann"])
+        for query in ("birch campsite", "Étoile", "meadow", ""):
             unseen = game.forest("", find=query)
             self.assertIsNone(unseen["match"])
-            self.assertFalse(unseen["clearings"])
+            self.assertFalse(unseen["campsites"])
         found = game.forest("", find="  e\u0301toile  DU soir ")
-        place, = found["clearings"]
+        place, = found["campsites"]
         self.assertEqual(found["match"], place["name"])
         self.assertEqual(place["title"], "Étoile du Soir")
         trail = [place["mark"]]
-        self.assertEqual(len(game.forest("Ann", known=trail)["clearings"]), 2)
-        self.assertEqual(len(game.forest("Ann")["clearings"]), 1)
+        self.assertEqual(len(game.forest("Ann", known=trail)["campsites"]), 2)
+        self.assertEqual(len(game.forest("Ann")["campsites"]), 1)
         self.assertFalse(game.WORLD.issues)
-        game.name_clearing("Bo", "Evening Star")
-        self.assertNotIn("title", game.name_clearing("Cy", "Étoile du Soir"))
-        self.assertEqual(game.forest("", known=trail)["clearings"][0]["title"], "Evening Star")
-        self.assertEqual(game.forest("", find="Étoile du Soir")["clearings"][0]["ref"], "Bo")
+        game.name_campsite("Bo", "Evening Star")
+        self.assertNotIn("title", game.name_campsite("Cy", "Étoile du Soir"))
+        self.assertEqual(game.forest("", known=trail)["campsites"][0]["title"], "Evening Star")
+        self.assertEqual(game.forest("", find="Étoile du Soir")["campsites"][0]["ref"], "Bo")
 
     def test_map_does_not_reveal_a_new_forest_or_the_end_of_an_unknown_place(self):
-        game.name_clearing("Ann", "Mosslight")
-        known = [game.forest("", find="Mosslight")["clearings"][0]["mark"]]
-        self.at("Ann").say("clear the brush, then build a fire pit")
+        game.name_campsite("Ann", "Mosslight")
+        known = [game.forest("", find="Mosslight")["campsites"][0]["mark"]]
+        self.at("Ann").say("add kindling, then spark, then add log")
         self.assertEqual(game.forest("Bo")["fires"], 1)
         self.assertNotIn("news", game.forest("Bo"))
-        self.assertTrue(game.forest("", known=known)["clearings"][0]["lit"])
-        self.at("Bo").say("build a fire pit")
-        self.assertFalse(game.forest("", find="Mosslight")["clearings"])
-        self.assertEqual(len(game.forest("", known=known)["clearings"]), 1)
-        game.enter("Ann", create=True)
-        game.name_clearing("Ann", "Mosslight")
-        self.assertFalse(game.forest("", known=known)["clearings"])
+        self.assertTrue(game.forest("", known=known)["campsites"][0]["lit"])
+        self.neglect("Bo")
+        self.assertFalse(game.forest("", find="Mosslight")["campsites"])
+        self.assertEqual(len(game.forest("", known=known)["campsites"]), 1)
+        game.enter("Ann")
+        game.name_campsite("Ann", "Mosslight")
+        self.assertFalse(game.forest("", known=known)["campsites"])
+
+    def test_a_light_leads_where_its_name_would_and_makes_nothing(self):
+        from stewardship import snapshot
+        game.name_campsite("Ann", "Mosslight")
+        self.at("Ann").say("add kindling, then spark")
+        seen = game.forest("")
+        token, = filter(None, seen["lights"])
+        self.assertTrue(seen["glades"][seen["lights"].index(token)])
+        saved = snapshot(game.WORLD.root), game.WORLD.campsites(), len(game.WORLD.issues)
+        arrived = game.follow(token)
+        self.assertEqual(arrived, {"title": "Mosslight", "mark": game.forest("Ann")["mark"],
+                                   "campsite": game.WORLD.of("Ann")["name"], "created": False})
+        self.assertEqual(arrived, game.enter("Mosslight"))
+        self.assertEqual(arrived, game.follow(token, "Fern"))
+        self.assertEqual(saved, (snapshot(game.WORLD.root), game.WORLD.campsites(), len(game.WORLD.issues)))
+        # The one who followed is where the one who knew the name is, and can tend the fire or put it out.
+        self.assertEqual(game.at(arrived["mark"]), "Ann")
+        follower = game.Dialogue(game.at(arrived["mark"]))
+        self.assertEqual(follower.say("add log")["reply"], "Watch.")
+        self.assertEqual(fire(game.WORLD.of("Ann")), "kindling")
+        self.assertTrue(game.WORLD.of("Ann").get("fed"))
+        self.assertEqual(follower.say("put out the fire")["reply"], "Watch.")
+        self.assertEqual(fire(game.WORLD.of("Ann")), "cold")
+        # Its name still leads there once the light is gone.
+        self.assertEqual(game.follow(token), {"reply": game.GONE})
+        self.assertEqual(game.enter("Mosslight"), arrived)
+        self.assertEqual(len(game.WORLD.campsites()), 3)
+
+    def test_a_light_tells_nothing_but_the_way(self):
+        game.name_campsite("Ann", "Mosslight")
+        ann = self.at("Ann")
+        dark = game.forest("")
+        self.assertEqual(dark["lights"], [None] * 3)
+        # Kindling laid and waiting for a spark shows nothing from above.
+        ann.say("add kindling")
+        self.assertEqual(game.forest("")["lights"], [None] * 3)
+        self.assertFalse(any(game.forest("")["glades"]))
+        ann.say("spark")
+        self.by_firelight()
+        ann.invent("evening lace"); ann.teach("turn teal"); self.confirm("Ann")
+        ann.say("evening lace")
+        mark = game.forest("Ann")["mark"]
+        for viewer in ("", "Bo"):
+            seen = game.forest(viewer)
+            self.assertEqual(len(seen["lights"]), len(seen["glades"]))
+            self.assertEqual([bool(t) for t in seen["lights"]], seen["glades"])
+            token = seen["lights"][[c["ref"] for c in game.WORLD.campsites()].index("Ann")]
+            told = json.dumps(seen)
+            for hidden in ("Mosslight", mark, "evening lace"):
+                self.assertNotIn(hidden, told)
+            self.assertNotIn("Ann", [c["ref"] for c in seen["campsites"]])
+            self.assertIsNone(seen["memory"])
+            # It is not a bookmark. It opens no poll, selects no place and stands in for no mark.
+            self.assertEqual(len(game.forest(viewer, known=[token], focus=token)["campsites"]), len(seen["campsites"]))
+            self.assertEqual(game.at(token), "")
+            self.assertFalse(game.forest(mark=token)["you"])
+            self.assertIsNone(game.forest(viewer, find=token)["match"])
+        self.assertNotEqual(token, mark)
+        # Arriving by a light is arriving, no more: the same words wait there as for one who came by name.
+        self.assertEqual(sorted(game.follow(token)), ["campsite", "created", "mark", "title"])
+        def arrival(entry):
+            view = game.forest(mark=entry["mark"])
+            del view["age"], view["standing"]
+            return view
+        self.assertEqual(arrival(game.follow(token)), arrival(game.enter("Mosslight")))
+
+    def test_a_light_that_has_gone_leads_nowhere_and_never_makes_a_campsite(self):
+        game.name_campsite("Ann", "Mosslight")
+        ann = self.at("Ann")
+        ann.say("add kindling, then spark")
+        token, = filter(None, game.forest("")["lights"])
+        def nowhere(light, visitor=None):
+            places = game.WORLD.campsites()
+            self.assertEqual(game.follow(light, visitor), {"reply": game.GONE})
+            self.assertEqual(game.WORLD.campsites(), places)
+        for light in (None, "", 7, [token], {"light": token}, token[:-1], token + "0", "Mosslight", game.forest("Ann")["mark"]):
+            nowhere(light)
+        self.assertIn("mark", game.follow(token))
+        self.assertNotIn("mark", game.follow(token, "the spirit"))
+        # Put out between seeing the light and choosing it.
+        ann.say("put out the fire")
+        self.assertTrue(game.forest("")["doused"][[bool(d) for d in game.forest("")["doused"]].index(True)])
+        nowhere(token)
+        # Kindling that burned away with no log on it.
+        ann.say("add kindling, then spark")
+        self.assertEqual(game.follow(token)["title"], "Mosslight")
+        here = game.WORLD.of("Ann"); here["kindled"] -= 301; game.WORLD.keep(here)
+        self.assertEqual(game.forest("")["lights"], [None] * 3)
+        nowhere(token)
+        # A forest lost to fire has no lights. The one grown after it gives each fire another.
+        self.neglect("Bo")
+        over = game.forest("")
+        self.assertEqual(over["lights"], [None] * 3)
+        self.assertEqual(game.follow(token), {"reply": over["over"]["line"]})
+        self.assertTrue(game.WORLD.over())
+        game.enter("Mosslight")
+        self.assertEqual(len(game.WORLD.campsites()), 1)
+        nowhere(token)
+        self.at("Mosslight").say("add kindling, then spark")
+        again, = filter(None, game.forest("")["lights"])
+        self.assertNotEqual(again, token)
+        nowhere(token)
+        self.assertEqual(game.follow(again)["title"], "Mosslight")
+        self.assertEqual(len(game.WORLD.campsites()), 1)
+
+    def test_fires_on_one_spot_are_followed_apart_by_many_at_once(self):
+        for name in ("Dee", "Eve"):
+            self.assertTrue(game.enter(name, [40, -30])["created"])
+            self.at(name).say("add kindling, then spark")
+        seen = game.forest("")
+        self.assertEqual(seen["spots"].count([40, -30]), 2)
+        tokens = [t for t in seen["lights"] if t]
+        self.assertEqual(len(set(tokens)), 2)
+        self.assertEqual({game.follow(t)["title"] for t in tokens}, {"Dee", "Eve"})
+        arrivals = []
+        def arrive(token):
+            arrivals.append((token, game.follow(token)["title"]))
+        crowd = [threading.Thread(target=arrive, args=(tokens[n % 2],)) for n in range(16)]
+        for visitor in crowd: visitor.start()
+        for visitor in crowd: visitor.join()
+        self.assertEqual(len(arrivals), 16)
+        self.assertEqual(len({title for _, title in arrivals}), 2)
+        self.assertEqual(len({token: title for token, title in arrivals}), 2)
+        self.assertEqual(len(game.WORLD.campsites()), 5)
 
     def test_arrival_remembers_only_a_witnessed_effect_here(self):
+        self.by_firelight()
         ann, bo = self.at("Ann"), self.at("Bo")
         self.assertIsNone(game.forest("Ann")["arrival_memory"])
         self.assertTrue(ann.invent("moonbeam")["ask"])
-        review = ann.teach("plant flowers, then build a bench")
+        review = ann.teach("turn silver, then turn teal")
         learned = ann.confirm(review["proposal"], try_now=False)
         self.assertTrue(learned["learned"])
         self.assertIn("moonbeam", game.forest("Ann")["phrases"])
         self.assertIsNone(game.forest("Ann")["arrival_memory"])
-        bo.say("plant flowers")
+        bo.say("turn silver")
         use = bo.say("moonbeam")
         visit = game.forest("Bo")
         self.assertEqual(visit["arrival_memory"], {
-            "mark": visit["mark"], "words": "moonbeam", "trace": f"{use['issue']}:bench",
-            "change": "Someone built this bench.", "sprig": learned["sprig"],
-            "conditions": "It’s cold tonight. Dry brush rustles underfoot.",
+            "mark": visit["mark"], "words": "moonbeam", "trace": f"{use['issue']}:lichen", "who": "Someone",
+            "change": "Someone turned my lichen teal.", "sprig": learned["sprig"],
+            "conditions": game.FIRE_TEXT["blazing"],
         })
         self.assertIsNone(visit["memory"])
         self.assertIsNone(game.forest("Ann", find="Bo")["arrival_memory"])
         ask = {"text": "What words did they use?", "observed": visit["last"]["id"]}
         answer = game.Dialogue("Bo").respond("say", ask)
-        self.assertEqual(answer, {"reply": "Someone built this bench. They said “moonbeam”.", "about": "moonbeam",
+        self.assertEqual(answer, {"reply": "Someone turned my lichen teal. They said “moonbeam”.", "about": "moonbeam",
                                   "arrival": visit["arrival_memory"]["trace"], "sprig": learned["sprig"]})
-        for text in ("What words did they use to build the bench?", "What words built the bench?"):
-            self.assertEqual(game.Dialogue("Bo").respond("say", {**ask, "text": text}), answer)
+        self.assertEqual(game.Dialogue("Bo").respond("say", {**ask, "text": "What words did they use to turn teal?"}), answer)
         self.assertNotIn("about", game.Dialogue("Ann").respond("say", ask))
         self.undo("Bo", use)
         self.assertIsNone(game.forest("Bo")["arrival_memory"])
         self.assertNotIn("moonbeam", game.Dialogue("Bo").respond("say", ask)["reply"])
-        bo.say("moonbeam, then hang a lantern")
+        bo.say("moonbeam, then add log")
         bo.say("moonbeam")  # The direct attempt changed nothing.
         self.assertIsNone(game.forest("Bo")["arrival_memory"])
 
     def test_return_names_a_surviving_weaving_and_respects_undo(self):
+        self.by_firelight()
         ann = self.at("Ann")
-        ann.say("mothlight means hang a lantern and plant flowers")
+        ann.say("mothlight means turn teal and turn gold")
         first = self.confirm("Ann")["issue"]
         before = game.forest("Ann")["arrival_memory"]
         self.assertNotIn("woven", before)
-        ann.say("mistwing means mothlight, then bring in the mist")
+        ann.say("silverwing means mothlight, then turn silver")
         cast = self.confirm("Ann")
         visit = game.forest("Ann", after=first)
         memory = visit["arrival_memory"]
-        self.assertEqual(memory["woven"], "Someone wove “mothlight” into “mistwing” and brought in this mist.")
+        self.assertEqual(memory["woven"], "Someone wove “mothlight” into “silverwing” and turned my lichen silver.")
         ask = dict(text="What changed while I was away?", after=first, observed=cast["issue"], arrival=memory["trace"])
         answer = game.Dialogue("Ann").respond("say", ask)
         self.assertEqual(answer["reply"], memory["woven"])
-        self.assertEqual(answer["about"], "mistwing")
+        self.assertEqual(answer["about"], "silverwing")
         self.assertEqual(game.last("Ann")["id"], cast["issue"])
         self.assertNotIn("woven", game.forest("Ann", after=cast["issue"])["arrival_memory"])
         self.assertIn("Nothing has changed", ann.say("What changed?", after=cast["issue"])["reply"])
         self.undo("Ann", cast)
-        self.assertNotIn("mistwing", game.Dialogue("Ann").respond("say", ask)["reply"])
+        self.assertNotIn("silverwing", game.Dialogue("Ann").respond("say", ask)["reply"])
         self.assertEqual(game.forest("Ann", after=first)["arrival_memory"], before)
         self.assertIn("Nothing has changed", ann.say("What changed here?", after=first)["reply"])
 
     def test_return_questions_only_recount_local_changes(self):
+        self.by_firelight()
         ann = self.at("Ann")
         self.assertIn("Nothing has changed", ann.say("What changed?")["reply"])
-        ann.say("moonbeam means plant flowers")
+        ann.say("moonbeam means turn teal")
         first = self.confirm("Ann")["issue"]
-        self.at("Bo").say("hang a lantern")
+        self.at("Bo").say("turn teal")
         self.assertIn("Nothing has changed", ann.say("What changed?", after=first)["reply"])
-        ann.say("bring in the mist")
-        self.assertEqual(ann.say("What changed?", after=first)["reply"], "Mist gathered.")
-        ann.say("clear the mist")
+        ann.say("turn gold")
+        self.assertEqual(ann.say("What changed?", after=first)["reply"], "The lichen turned gold.")
+        ann.say("turn green")
         self.assertNotIn("moonbeam", ann.say("What changed?", after=first)["reply"])
 
     def test_arrival_does_not_credit_replaced_or_vanished_details(self):
+        self.by_firelight()
         ann = self.at("Ann")
-        ann.invent("mist garden")
-        ann.teach("plant flowers, then bring in the mist")
+        ann.invent("gold garden")
+        ann.teach("add log, then turn gold")
         self.confirm("Ann")
-        self.assertEqual(game.forest("Ann")["arrival_memory"]["change"], "Someone brought in this mist.")
-        ann.say("clear the mist")
-        self.assertEqual(game.forest("Ann")["arrival_memory"]["change"], "Someone planted flowers here.")
-        ann.say("clear the flowers")
+        self.assertEqual(game.forest("Ann")["arrival_memory"]["change"], "Someone fed the fire here.")
+        ann.say("add log")
+        self.assertEqual(game.forest("Ann")["arrival_memory"]["change"], "Someone turned my lichen gold.")
+        ann.say("turn green")
         self.assertIsNone(game.forest("Ann")["arrival_memory"])
-        self.assertEqual(game.forest("", find="Ann")["memory"]["words"], "mist garden")
-        ann.say("plant flowers, then bring in the mist")
+        self.assertEqual(game.forest("", find="Ann")["memory"]["words"], "gold garden")
+        ann.say("turn gold")
         self.assertIsNone(game.forest("Ann")["arrival_memory"])
 
     def test_arrival_question_does_not_switch_to_a_newer_spell(self):
+        self.by_firelight()
         ann = self.at("Ann")
-        ann.say("mothlight means hang a lantern")
+        ann.say("mothlight means turn teal")
         first = self.confirm("Ann")
-        ann.say("moonbeam means wear silver")
+        ann.say("moonbeam means turn silver")
         self.confirm("Ann")
         visitor = game.Dialogue("Ann")
         stale = visitor.respond("say", {"text": "What did they say?", "observed": first["issue"]})
@@ -1143,31 +1235,33 @@ class Spirit(unittest.TestCase):
 
     def test_arrival_needs_a_live_hearth_and_the_words_that_tended_it(self):
         ann = self.at("Ann")
-        ann.say("clear the brush, then build a fire pit, then gather wood")
-        ann.say("add a log")
+        ann.say("add kindling, then spark, then add log")
+        ann.say("add log")
+        self.woodfall("Ann")
         self.assertIsNone(game.forest("Ann")["arrival_memory"])
         ann.invent("keep the gold")
-        ann.teach("add a log")
+        ann.teach("add log")
         self.confirm("Ann")
         fed = game.WORLD.of("Ann")["fed"]
-        with patch("time.time", return_value=fed + 420):
+        with patch("time.time", return_value=fed + EMBERS_SECONDS):
             self.assertEqual(game.forest("Ann")["arrival_memory"]["change"], "Someone fed the fire here.")
-            more = ann.say("add a log")
+            more = ann.say("add log")
             self.assertIsNone(game.forest("Ann")["arrival_memory"])
             self.undo("Ann", more)
             self.assertEqual(game.forest("Ann")["arrival_memory"]["words"], "keep the gold")
-        with patch("time.time", return_value=fed + 1020):
+            ann.say("put out the fire")
             self.assertIsNone(game.forest("Ann")["arrival_memory"])
             self.assertEqual(game.forest("", find="Ann")["memory"]["words"], "keep the gold")
-            ann.say("relight the fire")
+            ann.say("add kindling, then spark, then add log")
             self.assertTrue(game.lit(game.WORLD.of("Ann")))
             self.assertIsNone(game.forest("Ann")["arrival_memory"])
 
     def test_arrival_and_inspection_leave_the_saved_forest_untouched(self):
+        self.by_firelight()
         from stewardship import snapshot
         ann = self.at("Ann")
         ann.invent("evening lace")
-        ann.teach("bring in the mist")
+        ann.teach("turn teal")
         self.confirm("Ann")
         def saved():
             return snapshot(game.WORLD.root), game.WORLD.of("Ann"), game.SPARK.known(), game.book("Ann")
@@ -1183,81 +1277,84 @@ class Spirit(unittest.TestCase):
         self.assertEqual(initial, saved())
 
     def test_map_memory_follows_visible_changes_without_playing_a_turn(self):
-        game.name_clearing("Ann", "Ember Vale")
-        self.at("Ann").say("clear the brush, then build a fire pit")
-        self.at("Ann").say("gather wood")
-        for phrase, meaning in [("keep the gold", "add a log"), ("evening lace", "bring in the mist")]:
+        self.by_firelight()
+        game.name_campsite("Ann", "Ember Vale")
+        for phrase, meaning in [("keep the gold", "add log"), ("evening lace", "turn teal")]:
             self.at("Ann").invent(phrase)
             self.at("Ann").teach(meaning)
             self.confirm("Ann")
         home = game.WORLD.of("Ann")
         before = (len(game.WORLD.issues), game.SPARK.known())
-        place = game.forest("", find="Ember Vale")["clearings"][0]
+        place = game.forest("", find="Ember Vale")["campsites"][0]
         mark = place["mark"]
         self.assertIsNone(game.forest("", focus=mark)["memory"])
         self.assertIsNone(game.forest("", known=[mark])["memory"])
-        for elapsed, expected in [(0, "keep the gold"), (420, "keep the gold"),
-                                  (1019, "keep the gold"), (1020, "evening lace")]:
+        # The other campsites were lit a moment earlier. Stay inside the first fire's hour, or the forest is gone.
+        first = min(c["fed"] for c in game.WORLD.campsites() if c.get("live"))
+        for elapsed in (1, EMBERS_SECONDS, COLD_SECONDS - 1 - (home["fed"] - first)):
             with patch("time.time", return_value=home["fed"] + elapsed):
                 memory = game.forest("", known=[mark], focus=mark)["memory"]
-                self.assertEqual(memory["words"], expected)
-                self.assertEqual(game.forest("Ann")["arrival_memory"]["words"], expected)
+                self.assertEqual(memory["words"], "keep the gold")
+                self.assertEqual(game.forest("Ann")["arrival_memory"]["words"], "keep the gold")
                 self.assertEqual(memory["mark"], mark)
                 self.assertEqual(len(memory["sprig"]), 2)
+        # Reading the forest plays no turn, however late it is.
         self.assertEqual(game.WORLD.of("Ann"), home)
         self.assertEqual((len(game.WORLD.issues), game.SPARK.known()), before)
         self.assertIsNone(game.last("Bo"))
-        game.name_clearing("Ann", "Elsewhere")
-        self.assertEqual(game.forest("", find="Elsewhere")["memory"]["words"], "keep the gold")
+        self.at("Ann").say("put out the fire")
+        self.assertEqual(game.forest("", known=[mark], focus=mark)["memory"]["words"], "evening lace")
+        game.name_campsite("Ann", "Elsewhere")
+        self.assertEqual(game.forest("", find="Elsewhere")["memory"]["words"], "evening lace")
 
     def test_return_by_name_does_not_recommend_remote_spells(self):
-        game.name_clearing("Cy", "Cinder Vale")
+        game.name_campsite("Cy", "Cinder Vale")
         for player in ("Ann", "Bo", "Cy"):
-            self.at(player).say("clear the brush, then build a fire pit, then gather wood")
-        game.name_clearing("Ann", "Night Pines")
-        home = game.WORLD.of("Cy")
-        with patch("time.time", return_value=home["fed"] + 1100):
-            for player, words, meaning in [("Ann", "wake the coals", "relight the fire"),
-                                           ("Bo", "welcome home", "wake the coals, then hang a lantern")]:
-                self.at(player).invent(words)
-                self.at(player).teach(meaning)
-                self.assertTrue(self.confirm(player)["learned"])
-            before = (len(game.WORLD.issues), game.SPARK.known(), self.at("Cy").about, game.WORLD.clearings())
-            self.assertFalse(game.forest("", find="Cinder")["clearings"])
-            visit = game.forest("", find="Cinder Vale")
-            self.assertIsNone(visit["you"])
-            self.assertIsNone(visit["memory"])  # Neither expression has been used here.
-            self.assertNotIn("fire_words", visit["clearings"][0])
-            for words in ("wake the coals", "welcome home"):
-                self.assertNotIn(words, json.dumps(visit))
-                self.assertNotIn(words, json.dumps(game.forest("Cy")))
-            self.assertEqual(before, (len(game.WORLD.issues), game.SPARK.known(), self.at("Cy").about, game.WORLD.clearings()))
+            self.at(player).say("add kindling, then spark, then add log")
+        game.name_campsite("Ann", "Night Pines")
+        for player, words, meaning in [("Ann", "wake the coals", "add log"),
+                                       ("Bo", "welcome home", "wake the coals, then turn gold")]:
+            self.at(player).invent(words)
+            self.at(player).teach(meaning)
+            self.assertTrue(self.confirm(player)["learned"])
+        before = (len(game.WORLD.issues), game.SPARK.known(), self.at("Cy").about, game.WORLD.campsites())
+        self.assertFalse(game.forest("", find="Cinder")["campsites"])
+        visit = game.forest("", find="Cinder Vale")
+        self.assertIsNone(visit["you"])
+        self.assertIsNone(visit["memory"])  # Neither expression has been used here.
+        self.assertNotIn("fire_words", visit["campsites"][0])
+        for words in ("wake the coals", "welcome home"):
+            self.assertNotIn(words, json.dumps(visit))
+            self.assertNotIn(words, json.dumps(game.forest("Cy")))
+        self.assertEqual(before, (len(game.WORLD.issues), game.SPARK.known(), self.at("Cy").about, game.WORLD.campsites()))
 
     def test_map_shows_the_same_partial_change_as_the_chronicle(self):
+        self.by_firelight()
         self.at("Ann").invent("hearthside gathering")
-        self.at("Ann").teach("put stones round the fire, then build a bench")
+        self.at("Ann").teach("add log, then turn gold")
         self.confirm("Ann")
-        self.at("Bo").say("build a bench")
+        self.at("Bo").say("turn gold")
         self.at("Bo").say("hearthside gathering")
         memory = game.forest("Cy", find="Bo")["memory"]
-        self.assertIn("bench", memory["meaning"])
-        self.assertEqual(memory["change"], "Someone laid stones around the fire.")
+        self.assertIn("gold", memory["meaning"])
+        self.assertEqual(memory["change"], "Someone added a log.")
         self.assertEqual(memory["change"], game.book("Bo")["pages"][0]["line"])
         moments = game.book("Ann")["words"][0]["memory"]["moments"]
-        self.assertIn("bench", moments[0]["change"])
+        self.assertIn("gold", moments[0]["change"])
         self.assertEqual(moments[-1]["change"], memory["change"])
 
     def test_spell_story_survives_regrowth_and_shows_partial_uses(self):
+        self.by_firelight()
         words = "hearthside gathering"
-        game.name_clearing("Ann", "Vale")
+        game.name_campsite("Ann", "Vale")
         ann = self.at("Ann")
         ann.invent(words)
-        ann.teach("put stones round the fire, then build a bench")
+        ann.teach("add log, then turn gold")
         self.assertTrue(ann.confirm(ann.question.version, try_now=False)["learned"])
-        self.at("Bo").say("build a fire pit")
+        self.neglect("Bo")
         for name in ("Brook", "Dale", "Grove"):
-            game.enter(name, create=True)
-            if name != "Grove": self.at(name).say("build a bench")
+            game.enter(name)
+            if name != "Grove": self.at(name).say("turn gold")
             self.at(name).say(words)
         book = game.book("Grove")
         story = book["words"][0]
@@ -1265,26 +1362,26 @@ class Spirit(unittest.TestCase):
         self.assertEqual(story["origin"]["forest"], 1)
         scenes = story["memory"]["moments"]
         self.assertEqual([m["title"] for m in scenes], ["Brook", "Dale", "Grove"])
-        self.assertEqual([m["already"] for m in scenes], [["bench"], ["bench"], []])
         self.assertTrue(all(m["meaning"] == story["origin"]["meaning"] for m in scenes))
         self.assertTrue(all(m["forest"] == 2 and m["taught"] == "at Vale" for m in scenes))
-        self.assertEqual(scenes[1]["change"], "Someone laid stones around the fire.")
-        self.assertIn("bench", scenes[2]["change"])
+        self.assertEqual(scenes[1]["change"], "Someone added a log.")
+        self.assertIn("gold", scenes[2]["change"])
         self.assertEqual(game.book("Grove"), book)
-        game.enter("Vale", create=True)
+        game.enter("Vale")
         self.assertIsNone(game.book("Vale")["chapters"][0]["words"][0]["memory"])
 
     def test_spell_story_keeps_endpoints_and_a_weaving_among_many_visits(self):
+        self.by_firelight()
         ann = self.at("Ann")
         ann.invent("river veil")
-        ann.teach("bring in the mist")
+        ann.teach("turn teal")
         self.confirm("Ann")
         ann.invent("pale morning")
-        ann.teach("river veil, then wear silver")
+        ann.teach("river veil, then turn silver")
         ann.confirm(ann.question.version, try_now=False)
         for i in range(9):
             place = f"Leaf {i}"
-            game.enter(place, create=True)
+            game.enter(place)
             self.at(place).say("pale morning" if i == 7 else "river veil")
         memory = game.book("Ann")["words"][0]["memory"]
         self.assertEqual(memory["places"], 10)
@@ -1293,49 +1390,51 @@ class Spirit(unittest.TestCase):
         self.assertEqual([scenes[0]["title"], scenes[-1]["title"]], ["Ann", "Leaf 8"])
         nested, = [m for m in scenes if m["nested"]]
         self.assertEqual(nested["words"], "pale morning")
-        self.assertEqual(nested["meaning"], "bring in the mist, then wear silver")
+        self.assertEqual(nested["meaning"], "turn teal, then turn silver")
         self.assertIn("silver", nested["change"])
 
     def test_map_only_quotes_live_exact_and_effective_uses(self):
-        game.name_clearing("Bo", "Stillwater")
+        self.by_firelight()
+        game.name_campsite("Bo", "Stillwater")
         self.at("Ann").invent("sunthread")
-        self.at("Ann").teach("hang a lantern")
+        self.at("Ann").teach("turn teal")
         self.confirm("Ann")
         def memory(): return game.forest("", find="Stillwater")["memory"]
-        self.at("Bo").say("sunthread, then build a bench")
+        self.at("Bo").say("turn gold, then sunthread")
         self.assertIsNone(memory())
         self.at("Bo").say("sunthread")  # unchanged
         self.assertIsNone(memory())
-        self.at("Bo").say("clear the lantern")
+        self.at("Bo").say("turn plum")
         use = self.at("Bo").say("sunthread")
-        self.assertEqual(memory()["meaning"], "hang a lantern")
+        self.assertEqual(memory()["meaning"], "turn teal")
         self.undo("Bo", use)
         self.assertIsNone(memory())
         self.repair("Bo")
-        self.at("Bo").teach("wear silver")
+        self.at("Bo").teach("turn silver")
         self.assertIsNone(memory())
         revised = self.confirm("Bo")
-        self.assertEqual(memory()["meaning"], "wear silver")
+        self.assertEqual(memory()["meaning"], "turn silver")
         self.undo("Bo", revised)
         self.assertIsNone(memory())
 
     def test_the_name_when_the_words_were_spoken(self):
+        self.by_firelight()
         proposed = self.at("Ann").say("call this place Mosslight")
         self.assertEqual(proposed["naming"], "Mosslight")
         self.assertEqual(game.WORLD.of("Ann")["title"], "Ann")
         self.assertIsNone(self.at("Ann").question)
-        self.assertEqual(game.name_clearing("Ann", proposed["naming"])["title"], "Mosslight")
+        self.assertEqual(game.name_campsite("Ann", proposed["naming"])["title"], "Mosslight")
         self.assertFalse(game.look("Bo")["neighbours"])
         self.assertEqual(game.look("Bo", "Mosslight")["neighbours"][0]["title"], "Mosslight")
         self.at("Ann").invent("hushglow")
-        self.at("Ann").teach("wear copper")
+        self.at("Ann").teach("turn copper")
         self.confirm("Ann")
         self.assertEqual(self.at("Bo").preview("hushglow")["origin"], "Mosslight")
-        game.name_clearing("Ann", "New Moss")
-        game.name_clearing("Bo", "Birchsong")
+        game.name_campsite("Ann", "New Moss")
+        game.name_campsite("Bo", "Birchsong")
         self.at("Bo").say("hushglow")
-        game.name_clearing("Bo", "Birdsong")
-        self.at("Bo").say("wear green")
+        game.name_campsite("Bo", "Birdsong")
+        self.at("Bo").say("turn green")
         self.at("Bo").say("hushglow")
         echoes = [line for _, line, *_ in game.forest("Ann", since=0)["echoes"]]
         self.assertIn("at Birchsong", echoes[0])
@@ -1350,42 +1449,42 @@ class Spirit(unittest.TestCase):
 
     def test_ordinary_requests_leave_words_to_the_visitor(self):
         ann = self.at("Ann")
-        result = ann.say("Plant flowers along the path, then set aside firewood in reserve.")
+        result = ann.say("Add kindling, then spark, then add log, then add a log to the fire.")
         self.assertIn("issue", result)
-        self.assertEqual(game.look("Ann")["sequence"], "plant flowers, then gather wood")
+        self.assertEqual(game.look("Ann")["sequence"], "add kindling, then spark, then add log, then add log")
         self.assertFalse(chronicle.lessons(game.WORLD))
         self.assertIsNone(ann.question)
         review = ann.respond("say", dict(text="Bloomwood.", observed=result["issue"]))
         self.assertTrue(review.get("confirm"), review)
-        self.assertEqual(review["definition"], "plant flowers, then gather wood")
+        self.assertEqual(review["definition"], "add kindling, then spark, then add log, then add log")
         self.assertFalse(chronicle.lessons(game.WORLD))
 
     def test_everyday_clauses_are_reviewed_on_both_sides_of_a_lesson(self):
-        for name, request, plan, item in (
-            ("Ann", "Plant flowers along the path, then moonlichen",
-             "plant flowers, then wear silver", "flowers"),
-            ("Bo", "Mistbloom, then gather dry firewood",
-             "wear silver, then gather wood", "log pile"),
+        self.by_firelight()
+        lichen = lambda c: c.get("lichen")
+        for name, request, plan, effect, after in (
+            ("Ann", "Turn teal, then moonlichen", "turn teal, then turn silver", lichen, "silver"),
+            ("Bo", "Mistbloom, then add a log to the fire", "turn silver, then add log", logs, 2),
         ):
             talk = self.at(name)
             self.assertTrue(talk.say(request).get("ask"))
-            review = talk.teach("wear silver")
+            review = talk.teach("turn silver")
             self.assertIn(f"For the whole request I'll {plan}.", review["reply"])
-            self.assertNotIn(item, game.WORLD.of(name)["things"])
+            self.assertNotEqual(effect(game.WORLD.of(name)), after)
             self.assertIn("issue", self.confirm(name))
-            self.assertIn(item, game.WORLD.of(name)["things"])
+            self.assertEqual(effect(game.WORLD.of(name)), after)
             self.assertEqual(game.WORLD.of(name)["lichen"], "silver")
 
     def test_everyday_definitions_can_be_reviewed_corrected_and_composed(self):
         ann = self.at("Ann")
-        review = ann.respond("say", dict(text="Nightfall means set aside firewood, then bring in the mist"))
+        review = ann.respond("say", dict(text="Nightfall means add a log to the fire, then turn teal"))
         self.assertTrue(review.get("confirm"), review)
-        self.assertIn("gather wood, then bring in the mist", review["reply"])
-        edit = game.Dialogue("Ann").respond("teach", dict(review, text="just the mist"))
-        self.assertEqual(edit["definition"], "bring in the mist")
-        review = game.Dialogue("Ann").respond("teach", dict(edit, text="gather dry firewood"))
+        self.assertIn("add log, then turn teal", review["reply"])
+        edit = game.Dialogue("Ann").respond("teach", dict(review, text="just teal"))
+        self.assertEqual(edit["definition"], "turn teal")
+        review = game.Dialogue("Ann").respond("teach", dict(edit, text="add a log to the fire"))
         self.assertTrue(game.Dialogue("Ann").respond("confirm", dict(review, source="save"))["learned"])
-        child = ann.respond("say", dict(text="Daybreak means plant flowers along the path, then nightfall"))
+        child = ann.respond("say", dict(text="Daybreak means add kindling, then spark, then add log, then nightfall"))
         self.assertTrue(child.get("confirm"), child)
         self.assertTrue(game.Dialogue("Ann").respond("confirm", dict(child, source="save"))["learned"])
         self.assertFalse(game.WORLD.issues)
@@ -1393,11 +1492,10 @@ class Spirit(unittest.TestCase):
         self.assertEqual(descendant["woven_from"], [parent["revision"]])
         self.assertIn("issue", self.at("Bo").say("daybreak"))
         self.assertEqual(game.last("Bo")["spoken"], "daybreak")
-        self.assertIn("flowers", game.WORLD.of("Bo")["things"])
-        self.assertTrue(logs(game.WORLD.of("Bo")))
+        self.assertEqual((game.WORLD.of("Bo")["things"], logs(game.WORLD.of("Bo"))), (["fire pit"], 1))
 
     def test_courtesy_preserves_clarification(self):
-        for request in ("plant flowers beyond the hedge", "gather wood for the next visitors"):
+        for request in ("add log beyond the hedge", "add log for the next visitors"):
             for prefix in ("", "Please ", "Please, ", "Could you ", "Could you, ", "Can you ", "Can you please "):
                 reply = self.at("Ann").say(prefix + request)
                 self.assertEqual(reply, {"reply": "I’m not sure how to do that. Can you say it another way?"})
@@ -1406,156 +1504,175 @@ class Spirit(unittest.TestCase):
 
     def test_courtesy_comma_and_equivalent_action_lists(self):
         talk = self.at("Ann")
-        self.assertIn("issue", talk.say("Please, gather dry firewood."))
-        self.assertTrue(logs(game.WORLD.of("Ann")))
+        self.assertIn("issue", talk.say("Please, add kindling, then spark, then add log."))
+        self.assertEqual(game.WORLD.of("Ann")["things"], ["fire pit"])
         for link in (" and ", ", then ", ", "):
             talk = self.at("Bo")
-            request = link.join(("gather wood", "plant flowers", "moonlichen"))
+            request = link.join(("add kindling, then spark, then add log", "add log", "moonlichen"))
             self.assertTrue(talk.say(request).get("ask"))
-            review = talk.teach("wear silver")
-            self.assertIn("gather wood, then plant flowers, then wear silver", review["reply"])
+            review = talk.teach("turn silver")
+            self.assertIn("add kindling, then spark, then add log, then add log, then turn silver", review["reply"])
             talk.cancel()
             self.assertIsNone(game.last("Bo"))
-            unclear = link.join(("gather wood", "plant flowers", "lead the way home"))
+            unclear = link.join(("add kindling, then spark, then add log", "add log", "lead the way home"))
             self.assertEqual(set(talk.say(unclear)), {"reply"})
             self.assertIsNone(talk.question)
-        self.assertEqual(set(talk.say("First, clear the brush, then gather wood.")), {"reply"})
+        self.assertEqual(set(talk.say("First, add kindling, then spark, then add log beyond the hedge, then add log.")), {"reply"})
         self.assertIsNone(talk.question)
         self.assertIsNone(game.last("Bo"))
 
     def test_clarification_neither_acts_nor_starts_a_lesson(self):
         for agent in (True, False):
             talk = game.Dialogue("Bo", agent=agent)
-            for words in ("Gather wood, then build a fire pit, then lead the way home.",
-                          "Plant flowers beyond the hedge.",
-                          "Gather dry firewood from the ridge, then plant flowers."):
+            for words in ("Add kindling, then add log, then lead the way home.",
+                          "Add log beyond the hedge.",
+                          "Add a log to the fire from the ridge, then add kindling, then spark, then add log."):
                 reply = talk.respond("say", dict(text=words))
                 self.assertEqual(set(reply), {"reply"}, reply)
                 self.assertIsNone(talk.question)
                 self.assertFalse(game.WORLD.issues)
             self.assertTrue(talk.say("silver dusk").get("ask"))
-        self.assertIn("issue", self.at("Bo").say("Gather dry firewood."))
+        self.assertIn("issue", self.at("Bo").say("Add kindling, then spark, then add log."))
 
     def test_ordinary_wording_keeps_the_entire_request_and_local_conditions(self):
         for name in ("Dale", "Eve", "Fay", "Glen"):
-            game.enter(name, create=True)
-        words = "Clear the brush, build the fire pit, then plant flowers along the open path."
+            game.enter(name)
+        words = "Add kindling, then spark, then add log, then add a log to the fire."
         self.assertIn("issue", self.at("Ann").say(words))
         self.assertFalse(game.WORLD.over())
-        self.assertIn("flowers", game.WORLD.of("Ann")["things"])
+        self.assertEqual(logs(game.WORLD.of("Ann")), 1)
         self.assertIn("issue", self.at("Glen").say(words))
-        self.assertEqual(game.last("Glen")["outcome"], "lost")
+        self.assertEqual(game.last("Glen")["outcome"], "changed")
+        self.assertIsNone(game.WORLD.over())
         self.assertFalse(chronicle.lessons(game.WORLD))
 
-    def test_learned_phrase_precedes_ordinary_wording(self):
-        ann = self.at("Ann")
-        pending = self.at("Cy").respond("say", dict(text="Nightfall means set aside firewood"))
-        self.assertTrue(pending.get("confirm"), pending)
-        draft = ann.respond("say", dict(text="Set aside firewood means wear silver"))
-        self.assertTrue(draft.get("confirm"), draft)
-        saved = game.Dialogue("Ann").respond("confirm", dict(draft, source="save"))
-        self.assertTrue(saved.get("learned"), saved)
-        revised = game.Dialogue("Cy").respond("confirm", dict(pending, source="save"))
-        self.assertTrue(revised.get("confirm"), revised)
-        self.assertIn("wear silver", revised["reply"])
-        self.assertEqual(len(chronicle.lessons(game.WORLD)), 1)
-        self.assertIn("issue", self.at("Bo").say("Plant flowers along the path, then set aside firewood"))
-        self.assertEqual(game.WORLD.of("Bo")["lichen"], "silver")
-        self.assertEqual(logs(game.WORLD.of("Bo")), 0)
-        self.assertIn("flowers", game.WORLD.of("Bo")["things"])
-
     def test_conversation_leaves_the_forest_alone_and_spells_take_priority(self):
+        self.by_firelight()
         ann = self.at("Ann")
         for words in ("Hello!", "Are you lonely?", "Thank you", "How do we survive?", "What can you do?",
-                      "Can you hear me", "I gather more wood, then add a log to keep the hearth blazing.",
+                      "Can you hear me", "I gather more wood, then add log to keep the hearth blazing.",
                       "Last time a fire pit went up among resin-heavy low branches, the whole forest went with it."):
             self.assertEqual(set(ann.say(words)), {"reply"})
             self.assertIsNone(ann.question)
         self.assertFalse(game.WORLD.issues)
         self.assertTrue(ann.say("moonlichen").get("ask"))
         self.assertTrue(ann.invent("hello").get("ask"))
-        self.assertTrue(ann.teach("wear silver").get("confirm"))
+        self.assertTrue(ann.teach("turn silver").get("confirm"))
         self.assertTrue(ann.confirm(ann.question.version, try_now=False)["learned"])
         self.assertIn("issue", self.at("Bo").say("hello"))
         self.assertEqual(game.WORLD.of("Bo")["lichen"], "silver")
-        self.assertIn("issue", ann.say("Can you gather wood?"))
+        self.assertIn("issue", ann.say("Can you put out the fire?"))
+
+    def test_question_about_a_shared_spell_waits_for_a_cast(self):
+        def ask(text, **extra):
+            return game.Dialogue("Bo").respond("say", dict(text=text, **extra))
+
+        questions = ("Can you start a fire?", "I'm cold. Can you start a fire?",
+                     "Could you, please start a fire?", "Can you start a fire, please?")
+        for text in questions:
+            self.assertIn("add kindling", ask(text)["reply"])
+        ann = self.at("Ann")
+        review = ann.say("start a fire means add kindling, then spark, then add log")
+        ann.confirm(review["proposal"], try_now=False)
+        before = game.WORLD.campsites(), game.SPARK.known()
+        self.assertEqual(set(ask("How do I start a fire?")), {"reply"})
+        for text in questions:
+            preview = ask(text)
+            self.assertEqual(preview["words"], "start a fire")
+            self.assertEqual(preview["origin"], "Ann")
+            self.assertIn("add log", preview["reply"])
+            self.assertIn("reading", preview)
+            self.assertIn("hearth", preview)
+        self.assertNotIn("issue", ask("Could you start a fire, then add log?"))
+        self.assertFalse(game.WORLD.issues)
+        self.assertEqual((game.WORLD.campsites(), game.SPARK.known()), before)
+        cast = ask(preview["words"], reading=preview["reading"], hearth=preview["hearth"])
+        self.assertIn("issue", cast)
+        self.assertEqual(len(game.WORLD.issues), 1)
+        self.assertEqual(game.last("Bo")["spoken"], "start a fire")
+        self.assertEqual(logs(game.WORLD.of("Bo")), 2)
+        self.assertNotIn("issue", ask(preview["words"], reading=preview["reading"], hearth=preview["hearth"]))
+        self.assertIn("issue", self.at("Cy").say("start a fire"))
 
     def test_questions_lead_from_a_trace_to_a_private_lesson(self):
         def say(text, **context):
             return game.Dialogue("Ann").respond("say", dict(text=text, **context))
 
-        self.assertIn("build a fire pit", say("Could you light a little fire for us?")["reply"])
+        self.assertIn("add kindling", say("Could you light a little fire for us?")["reply"])
         self.assertTrue(say("light a fire")["ask"])
         self.assertIn("dewbell means", say("how do I teach?")["reply"])
         self.assertFalse(game.WORLD.issues)
         self.assertFalse(game.SPARK.known())
-        review = say("mothlight means hang a lantern and plant flowers")
+        self.by_firelight()
+        review = say("mothlight means turn teal and turn gold")
         game.Dialogue("Ann").respond("confirm", dict(review, try_now=True))
-        before = game.forest("Ann")
+        before = self.seen("Ann")
         words = say("What words did they use?")["about"]
         help_line = say("How can I build on their spell?", about=words)
         self.assertEqual(set(help_line), {"reply"})
-        self.assertIn("silverwing means mothlight, then wear silver", help_line["reply"])
-        example = say("silverwing means mothlight, then wear silver")
+        self.assertIn("silverwing means mothlight, then turn silver", help_line["reply"])
+        example = say("silverwing means mothlight, then turn silver")
         self.assertTrue(example.get("confirm"), example)
         self.assertIn("follows changes to “mothlight”", example["reply"])
-        self.assertEqual(game.forest("Ann"), before)
+        self.assertEqual(self.seen("Ann"), before)
         self.assertNotIn("silverwing", say("trace mothlight")["reply"])
 
     def test_tracing_a_parent_after_undo_distinguishes_words_from_effects(self):
+        self.by_firelight()
         ann = self.at("Ann")
-        for words in ("mothlight means hang a lantern and plant flowers",
-                      "mistwing means mothlight and bring in the mist"):
+        for words in ("mothlight means turn teal and turn gold",
+                      "silverwing means mothlight and turn silver"):
             review = ann.respond("say", {"text": words})
             cast = ann.respond("confirm", dict(review, try_now=True))
         self.undo("Ann", cast)
-        before = game.forest("Ann")
+        before = self.seen("Ann")
         trace = ann.say("trace mothlight")
         self.assertEqual(trace["reply"].count("Ann (Forest 1)"), 1)
-        self.assertIn("I hear those words in “mistwing”", trace["reply"])
-        self.assertIn("hang a lantern, then plant flowers", trace["reply"])
+        self.assertIn("I hear those words in “silverwing”", trace["reply"])
+        self.assertIn("turn teal, then turn gold", trace["reply"])
         self.assertEqual(len(trace["provenance"]["uses"]), 1)
-        child = ann.say("trace mistwing")
+        child = ann.say("trace silverwing")
         self.assertIn("“mothlight”", child["reply"])
         self.assertFalse(child["provenance"]["uses"])
-        self.assertNotIn("change that clearing", child["reply"])
-        self.assertEqual(game.forest("Ann"), before)
+        self.assertNotIn("change that campsite", child["reply"])
+        self.assertEqual(self.seen("Ann"), before)
 
     def test_a_greeting_can_be_named_borrowed_and_woven_by_talking(self):
         def say(place, text):
             return game.Dialogue(place).respond("say", {"text": text})
 
         self.assertNotIn("ask", say("Ann", "Hello!"))
-        say("Ann", "plant flowers")
+        say("Ann", "add kindling")
         self.assertNotIn("confirm", say("Ann", "Wildrose"))
         self.assertNotIn("confirm", say("Ann", "hello"))
         review = say("Ann", "Let's call that hello.")
-        self.assertEqual(review["definition"], "plant flowers")
+        self.assertEqual(review["definition"], "add kindling")
         self.assertFalse(game.SPARK.known())
         self.assertTrue(game.Dialogue("Ann").respond("confirm", review)["learned"])
         self.assertEqual(len(game.WORLD.issues), 1)
         hello = say("Bo", "Hello!")
-        self.assertIn("flowers", game.WORLD.of("Bo")["things"])
+        self.assertIn("fire pit", game.WORLD.of("Bo")["things"])
         why = game.Dialogue("Bo").respond("say", dict(text="Why did you do that?", about=hello["about"]))
-        self.assertIn("plant flowers", why["reply"])
-        say("Bo", "hang a lantern")
+        self.assertIn("add kindling", why["reply"])
+        say("Bo", "spark")
         review = say("Bo", "Call that welcome home")
-        self.assertEqual(review["definition"], "hello, then hang a lantern")
+        self.assertEqual(review["definition"], "hello, then spark")
         self.assertTrue(game.Dialogue("Bo").respond("confirm", review)["learned"])
         self.assertEqual(len(game.WORLD.issues), 3)
         self.assertIn("welcome home", say("Ann", "What other spells use hello?")["reply"])
         say("Cy", "Welcome home!")
         self.assertEqual(game.last("Cy")["inside"][0]["form"], "hello at {P}")
-        self.assertIn("lantern", game.WORLD.of("Cy")["things"])
+        self.assertEqual(fire(game.WORLD.of("Cy")), "kindling")
         self.assertIn("Bo", say("Cy", "What happened the last time someone said hello?")["reply"])
         self.assertNotIn("issue", say("Ann", "Call that hello"))
         self.assertEqual(len(game.WORLD.issues), 4)
 
     def test_definition_by_speaking_needs_review_and_keeps_references(self):
+        self.by_firelight()
         ann = self.at("Ann")
-        draft = ann.respond("say", {"text":"Dawn means wear silver, then bring in the mist."})
-        revised = ann.respond("teach", dict(draft, text="Just the mist."))
-        self.assertEqual(revised["definition"], "bring in the mist")
+        draft = ann.respond("say", {"text":"Dawn means turn silver, then turn teal."})
+        revised = ann.respond("teach", dict(draft, text="Just teal."))
+        self.assertEqual(revised["definition"], "turn teal")
         self.assertNotEqual(draft["proposal"], revised["proposal"])
         # The pinned grammar cannot read "dawn" back on its own. A new
         # name must keep the correction and leave no half-taught phrase.
@@ -1565,68 +1682,73 @@ class Spirit(unittest.TestCase):
         renamed = ann.respond("teach", dict(retry, text=revised["definition"]))
         self.assertTrue(ann.respond("confirm", dict(renamed, source="save"))["learned"])
         self.assertFalse(game.WORLD.issues)
-        child = ann.respond("say", {"text":"Silver dawn means dawn fog, then wear silver"})
+        child = ann.respond("say", {"text":"Silver dawn means dawn fog, then turn silver"})
         self.assertIn("follows changes", child["reply"])
         self.assertTrue(ann.respond("confirm", dict(child, source="save"))["learned"])
-        conflict = ann.respond("say", {"text":"Dawn fog means build a bench"})
+        conflict = ann.respond("say", {"text":"Dawn fog means add log"})
         self.assertTrue(conflict["name_needed"])
-        self.assertEqual(conflict["definition"], "build a bench")
+        self.assertEqual(conflict["definition"], "add log")
         self.assertFalse(game.WORLD.issues)
         self.at("Bo").say("silver dawn")
-        self.assertTrue(game.WORLD.of("Bo")["mist"])
         self.assertEqual(game.WORLD.of("Bo")["lichen"], "silver")
 
     def test_recollection_contrasts_the_same_spell_across_forests_without_replaying_it(self):
         ann = self.at("Ann")
         ann.invent("first glow")
-        ann.teach("clear the brush, then build a fire pit")
+        ann.teach("add kindling, then spark")
         ann.confirm(ann.question.version, try_now=False)
         self.at("Bo").say("first glow")
         for title in ("Glen", "Reed", "Fern", "Willow"):
-            game.enter(title, create=True)
+            game.enter(title)
         self.at("Willow").say("first glow")
-        self.assertTrue(game.WORLD.over())
-        game.enter("Ash", create=True)
+        self.neglect("Willow")
+        game.enter("Ash")
         ash = self.at("Ash")
         ash.say("first glow")
+        # The words change meaning in the new forest. The spirit recalls both.
+        self.repair("Ash")
+        ash.teach("add kindling, then spark, then add log, then add log")
+        self.confirm("Ash")
         before = game.book("Ash"), game.SPARK.known(), len(game.WORLD.issues)
         reply = ash.say("Do you remember first glow?")["reply"]
-        self.assertIn("at Willow in an earlier forest", reply)
-        self.assertIn("low branches", reply)
+        self.assertIn("Back then at Willow in an earlier forest, the words meant add kindling, then spark.", reply)
+        self.assertIn("A fire came to life", reply)
         self.assertIn("At Ash", reply)
-        self.assertIn("a fire came to life", reply)
         self.assertNotIn("Bo", reply)
         self.assertNotIn("Willow", ash.say("What happened last time?")["reply"])
         self.assertEqual((game.book("Ash"), game.SPARK.known(), len(game.WORLD.issues)), before)
-        self.assertNotIn("Willow", ash.say("Where has first glow worked?")["reply"])
+        # Willow's fire was lit well. It was leaving it that ended the forest.
+        self.assertIn("Willow (Forest 1)", ash.say("Where has first glow worked?")["reply"])
 
     def test_recollection_chooses_related_starting_scenes_and_omits_duplicate_results(self):
+        self.by_firelight()
         ann = self.at("Ann")
         ann.invent("hearthside gathering")
-        ann.teach("build a bench, then put stones round the fire")
+        ann.teach("turn gold, then add log")
         self.confirm("Ann")
         for place in ("Bo", "Cy"):
-            self.at(place).say("build a bench")
+            self.at(place).say("turn gold")
             self.at(place).say("hearthside gathering")
         for title in ("Fern", "Vale", "Reed", "Brook"):
-            game.enter(title, create=True)
+            game.enter(title)
         # Brook and Ann are both pines. A more recent full cast happened at Fern.
         self.at("Fern").say("hearthside gathering")
         answer = self.at("Brook").say("Do you remember hearthside gathering?")["reply"]
-        self.assertIn("At Ann, a bench and a ring of stones appeared.", answer)
-        self.assertIn("At Cy, I found a bench already there. A ring of stones appeared.", answer)
+        self.assertIn("At Ann, someone added a log. The lichen turned gold.", answer)
+        self.assertIn("At Cy, someone added a log.", answer)
         self.assertNotIn("At Fern", answer)
         self.assertNotIn("At Bo", answer)
         self.assertIn("at Fern", self.at("Brook").say("What happened last time?")["reply"])
 
     def test_recollection_excludes_mixed_nested_and_retired_casts(self):
+        self.by_firelight()
         ann = self.at("Ann")
-        for name, body in (("moonlichen", "wear silver"), ("silver dusk", "moonlichen, then hang a lantern")):
+        for name, body in (("moonlichen", "turn silver"), ("silver dusk", "moonlichen, then turn teal")):
             ann.invent(name)
             ann.teach(body)
             self.assertTrue(ann.confirm(ann.question.version, try_now=False)["learned"])
         self.at("Bo").say("silver dusk")
-        self.at("Cy").say("moonlichen, then build a bench")
+        self.at("Cy").say("moonlichen, then turn teal")
         self.assertIn("no memory", ann.say("Do you remember moonlichen?")["reply"])
         ann.say("moonlichen")
         self.assertIn("At Ann", ann.say("Do you remember moonlichen?")["reply"])
@@ -1634,25 +1756,26 @@ class Spirit(unittest.TestCase):
         self.assertIn("no memory", ann.say("Do you remember moonlichen?")["reply"])
 
     def test_recall_uses_the_historical_effect_and_respects_undo(self):
+        self.by_firelight()
         ann, bo = self.at("Ann"), self.at("Bo")
-        draft = ann.respond("say", {"text":"River veil means bring in the mist"})
+        draft = ann.respond("say", {"text":"River veil means turn teal"})
         ann.respond("confirm", dict(draft, source="save"))
         self.assertIn("no memory", bo.say("Do you remember river veil?")["reply"])
         first = bo.say("river veil")
-        self.assertIn("Mist gathered", bo.say("What happened last time?")["reply"])
+        self.assertIn("The lichen turned teal", bo.say("What happened last time?")["reply"])
         self.undo("Bo", first)
         self.assertIn("taken back", bo.say("What happened last time?")["reply"])
         self.assertIn("no memory", bo.say("Do you remember river veil?")["reply"])
         bo.say("river veil")
         self.repair("Bo")
-        bo.teach("wear copper")
+        bo.teach("turn copper")
         bo.confirm(bo.question.version, try_now=False)
         answer = ann.say("Do you remember river veil?")["reply"]
-        self.assertIn("wear copper", answer)
-        self.assertIn("Mist gathered", answer)
+        self.assertIn("turn copper", answer)
+        self.assertIn("The lichen turned teal", answer)
         ann.say("river veil")
         contrast = ann.say("Do you remember river veil?")["reply"]
-        self.assertIn("Back then at Bo, the words meant bring in the mist", contrast)
+        self.assertIn("Back then at Bo, the words meant turn teal", contrast)
         self.assertIn("lichen turned copper", contrast)
         ann.say("river veil")
         self.assertIn("Nothing changed", ann.say("What happened last time?")["reply"])
@@ -1660,12 +1783,11 @@ class Spirit(unittest.TestCase):
 
     def test_naming_six_separate_turns_keeps_the_whole_routine_without_replay(self):
         ann = self.at("Ann")
-        steps = ["clear the brush", "build a fire pit", "gather wood", "add a log",
-                 "wear silver", "bring in the mist"]
+        steps = ["add kindling, then spark, then add log", "add log", "turn gold", "turn silver", "turn teal", "turn plum"]
         for step in steps:
             ann.say(step)
         before = game.WORLD.of("Ann")
-        self.assertEqual(logs(before), 2)
+        self.assertEqual(logs(before), 1)
         draft = ", then ".join(steps)
         self.assertEqual(game.look("Ann")["sequence"], draft)
         review = ann.respond("say", dict(text="Call that emberveil", observed=6))
@@ -1679,17 +1801,17 @@ class Spirit(unittest.TestCase):
         self.assertEqual(game.WORLD.of("Ann"), before)
         self.at("Bo").say("emberveil")
         self.assertEqual(game.describe(game.last("Bo")["steps"]), draft)
-        self.assertEqual(logs(game.WORLD.of("Bo")), 2)
+        self.assertEqual(logs(game.WORLD.of("Bo")), 1)
 
     def test_recent_sequence_keeps_whole_clauses_within_the_limit(self):
         mine = game.WORLD.of("Ann")
-        turn = dict(id=1, clearing=mine["name"], status="merged", outcome="changed", at=1,
+        turn = dict(id=1, campsite=mine["name"], status="merged", outcome="changed", at=1,
                     steps=[dict(tool="tint", thing="silver")])
         words = ["a"*60, "b"*60, "c"*60, "d"*60]
         turns = [dict(turn, spoken=word) for word in words]
         self.assertEqual(game.recent_sequence(mine, turns), ", then ".join(words[1:]))
-        full = dict(turn, performed=["gather wood", "a"*48])
-        exact = ", then ".join(["gather wood", "a"*48, *words[-2:]])
+        full = dict(turn, performed=["turn silver", "a"*48])
+        exact = ", then ".join(["turn silver", "a"*48, *words[-2:]])
         self.assertEqual(len(exact), 200)
         self.assertEqual(game.recent_sequence(mine, [full, *turns[-2:]]), exact)
         full["performed"][1] += "a"
@@ -1698,23 +1820,24 @@ class Spirit(unittest.TestCase):
 
     def test_recent_sequence_stops_at_interruptions_and_gaps(self):
         mine = game.WORLD.of("Ann")
-        turn = dict(id=1, clearing=mine["name"], status="merged", outcome="changed", at=100,
+        turn = dict(id=1, campsite=mine["name"], status="merged", outcome="changed", at=100,
                     steps=[dict(tool="tint", thing="silver")])
         latest = [dict(turn, at=220, spoken="mistfall"), dict(turn, at=339, spoken="nightfall")]
         for interruption in (dict(status="refused"), dict(status="undone"), dict(retired=True),
-                             dict(outcome="unchanged"), dict(clearing="elsewhere"), dict(at=100),
+                             dict(outcome="unchanged"), dict(campsite="elsewhere"), dict(at=100),
                              dict(steps=[dict(tool="supply", thing="timber")]), dict(performed=[None])):
             with self.subTest(interruption=interruption):
                 barrier = {**turn, "at":150, **interruption}
                 self.assertEqual(game.recent_sequence(mine, [turn, barrier, *latest]), "mistfall, then nightfall")
                 self.assertIsNone(game.recent_sequence(mine, [turn, barrier, latest[0]]))
         self.assertEqual(game.recent_sequence(mine, [dict(turn, at=101), *latest]),
-                         "wear silver, then mistfall, then nightfall")
+                         "turn silver, then mistfall, then nightfall")
 
     def test_speaking_a_name_proposes_a_local_memory(self):
+        self.by_firelight()
         ann = self.at("Ann")
-        ann.say("wear silver")
-        ann.say("bring in the mist")
+        ann.say("turn silver")
+        ann.say("turn teal")
         self.assertTrue(self.at("Bo").say("Moonlichen.")["ask"])
         for words in ("Thanks!", "What can you do?", "fire", "Call that fire"):
             self.assertEqual(set(ann.respond("say", {"text":words})), {"reply"})
@@ -1722,13 +1845,13 @@ class Spirit(unittest.TestCase):
                       "Remember that as moonlichen", "I'll name it moonlichen"):
             review = ann.respond("say", {"text":words})
             self.assertTrue(review.get("confirm"), review)
-            self.assertEqual(review["definition"], "wear silver, then bring in the mist")
+            self.assertEqual(review["definition"], "turn silver, then turn teal")
             self.assertEqual(review["question"]["memory"], 2)
             # The spirit offers its reading of recent steps as a guess the visitor can correct.
-            self.assertIn("… for what we just did: “wear silver, then bring in the mist”? "
+            self.assertIn("… for what we just did: “turn silver, then turn teal”? "
                           "Shall I remember it for the whole forest?", review["reply"])
-        corrected = ann.teach("bring in the mist")
-        self.assertTrue(corrected["reply"].endswith("… So that means “bring in the mist”. "
+        corrected = ann.teach("turn teal")
+        self.assertTrue(corrected["reply"].endswith("… So that means “turn teal”. "
                                                     "Shall I remember it for the whole forest?"), corrected["reply"])
         review = ann.respond("say", {"text":"Moonlichen."})
         self.assertFalse(game.SPARK.known())
@@ -1736,59 +1859,60 @@ class Spirit(unittest.TestCase):
         self.assertTrue(saved.get("learned"), saved)
         self.assertEqual(len(game.WORLD.issues), 2)
         self.assertIn("issue", self.at("Bo").say("Moonlichen."))
-        self.assertTrue(game.WORLD.of("Bo")["mist"])
-        self.assertEqual(game.WORLD.of("Bo")["lichen"], "silver")
+        self.assertEqual(game.WORLD.of("Bo")["lichen"], "teal")
         self.assertNotIn("issue", ann.say("Call that Moonlichen"))
         self.assertEqual(len(game.WORLD.issues), 3)
 
     def test_correct_or_decline_a_memory(self):
+        self.by_firelight()
         ann = self.at("Ann")
-        ann.say("wear silver, then bring in the mist")
+        ann.say("turn silver, then turn teal")
         first = ann.respond("say", {"text":"moonlichen"})
         ann.cancel()
         self.assertFalse(game.SPARK.known())
-        revised = game.Dialogue("Ann").respond("teach", dict(first, text="Just the mist."))
-        self.assertEqual(revised["definition"], "bring in the mist")
+        revised = game.Dialogue("Ann").respond("teach", dict(first, text="Just teal."))
+        self.assertEqual(revised["definition"], "turn teal")
         self.assertNotEqual(revised["proposal"], first["proposal"])
         self.assertTrue(game.Dialogue("Ann").respond("confirm", dict(revised, source="save"))["learned"])
         self.at("Bo").say("moonlichen")
-        self.assertTrue(game.WORLD.of("Bo")["mist"])
-        self.assertNotIn("lichen", game.WORLD.of("Bo"))
+        # Only the corrected step: teal, never the silver before it.
+        self.assertEqual(game.WORLD.of("Bo")["lichen"], "teal")
 
     def test_interrupted_memory_needs_a_new_review_of_the_original_steps(self):
+        self.by_firelight()
         ann = self.at("Ann")
-        ann.say("wear silver, then bring in the mist")
+        ann.say("turn silver, then turn teal")
         review = ann.respond("say", {"text":"moonlichen"})
-        game.Dialogue("Ann").say("build a bench")
+        game.Dialogue("Ann").say("add log")
         self.assertNotIn("confirm", ann.respond("say", {"text":"moonlichen","observed":1}))
         again = game.Dialogue("Ann").respond("confirm", dict(review, source="save"))
         self.assertTrue(again["confirm"])
         self.assertNotEqual(again["proposal"], review["proposal"])
         self.assertEqual(again["question"], review["question"])
         self.assertEqual(again["definition"], review["definition"])
-        self.assertIn("clearing changed", again["reply"])
-        self.assertNotIn("bench", again["reply"])
+        self.assertIn("campsite changed", again["reply"])
+        self.assertNotIn("log", again["reply"])
         self.assertEqual(game.Dialogue("Ann").respond("confirm", review), again)
         self.assertFalse(game.SPARK.known())
         self.assertTrue(game.Dialogue("Ann").respond("confirm", again)["learned"])
         self.assertEqual(len(game.WORLD.issues), 2)
         self.at("Bo").say("moonlichen")
         self.assertEqual(len(game.last("Bo")["steps"]), 2)
-        self.assertEqual(game.WORLD.of("Bo")["lichen"], "silver")
-        self.assertTrue(game.WORLD.of("Bo")["mist"])
+        self.assertEqual(game.WORLD.of("Bo")["lichen"], "teal")
 
     def test_interrupted_memory_keeps_edits_and_rejects_unrelated_turns(self):
+        self.by_firelight()
         ann = self.at("Ann")
-        ann.say("wear silver, then bring in the mist")
+        ann.say("turn silver, then turn teal")
         review = ann.respond("say", {"text":"moonlichen"})
-        self.at("Bo").say("build a bench")
+        self.at("Bo").say("turn teal")
         for number in (None, True, 2, 999):
             other = dict(review, question=dict(review["question"], memory=number))
             self.assertTrue(game.Dialogue("Ann").respond("confirm", other)["stale"])
-        game.Dialogue("Ann").say("plant flowers")
-        revised = game.Dialogue("Ann").respond("teach", dict(review, text="Just the mist."))
-        self.assertEqual(revised["definition"], "bring in the mist")
-        game.Dialogue("Ann").say("build a bench")
+        game.Dialogue("Ann").say("add log")
+        revised = game.Dialogue("Ann").respond("teach", dict(review, text="Just teal."))
+        self.assertEqual(revised["definition"], "turn teal")
+        game.Dialogue("Ann").say("turn gold")
         again = game.Dialogue("Ann").respond("confirm", revised)
         self.assertEqual(again["definition"], revised["definition"])
         self.assertNotEqual(again["proposal"], revised["proposal"])
@@ -1797,13 +1921,14 @@ class Spirit(unittest.TestCase):
         self.assertEqual(len(game.WORLD.issues), 4)
 
     def test_live_dialogue_also_rechecks_the_demonstration_before_saving(self):
+        self.by_firelight()
         ann = self.at("Ann")
-        ann.say("wear silver")
+        ann.say("turn silver")
         review = ann.say("call that moonlichen")
-        game.Dialogue("Ann").say("plant flowers")
+        game.Dialogue("Ann").say("turn teal")
         again = ann.confirm(review["proposal"])
         self.assertTrue(again["confirm"])
-        self.assertEqual(again["definition"], "wear silver")
+        self.assertEqual(again["definition"], "turn silver")
         self.assertFalse(game.SPARK.known())
         self.assertTrue(ann.confirm(again["proposal"])["learned"])
         self.assertEqual(len(game.WORLD.issues), 2)
@@ -1812,75 +1937,83 @@ class Spirit(unittest.TestCase):
         ann = self.at("Ann")
         start = game.WORLD.of("Ann")["since"]
         with patch("time.time", return_value=start) as clock:
-            ann.say("clear the brush, then build a fire pit")
             for evening in range(3):
                 clock.return_value += 180
+                self.woodfall("Ann")
                 if evening == 1:
-                    ann.say("collect wood, then add a log")
+                    ann.say("add kindling, then spark, then add log, then add a log to the fire")
                 else:
-                    ann.say("gather wood")
-                    ann.say("add a log")
+                    ann.say("add kindling, then spark, then add log")
+                    ann.say("add log")
                 last = game.look("Ann")["last"]
                 self.assertEqual("We’ve done this before." in last["line"], evening == 2)
                 self.assertNotIn("We’ve done", last["change"])
+                if evening < 2:
+                    ann.say("put out the fire")
             self.assertFalse(game.SPARK.known())
             self.assertIsNone(ann.question)
             before = game.WORLD.of("Ann"), len(game.WORLD.issues)
             review = ann.respond("say", dict(text="Emberkeep.", observed=last["id"]))
-            self.assertEqual(review["definition"], "gather wood, then add a log")
+            self.assertEqual(review["definition"], "add kindling, then spark, then add log, then add log")
             self.assertTrue(review["confirm"])
             self.assertFalse(game.SPARK.known())
             saved = game.Dialogue("Ann").respond("confirm", dict(review, source="save"))
             self.assertTrue(saved["learned"])
             self.assertEqual((game.WORLD.of("Ann"), len(game.WORLD.issues)), before)
 
-    def test_repetition_crosses_clearings_but_never_supplies_a_name(self):
-        game.enter("Dale", create=True)
+    def test_repetition_crosses_campsites_but_never_supplies_a_name(self):
+        self.by_firelight()
+        game.enter("Dale")
         for name in ("Ann", "Bo", "Cy", "Dale"):
-            self.at(name).say("wear silver, then bring in the mist")
+            self.at(name).say("turn silver, then turn teal")
             line = game.last(name)["line"]
             self.assertEqual("We’ve done this before." in line, name == "Cy")
             self.assertNotIn("Ann", line)
             self.assertFalse(game.SPARK.known())
 
     def test_repetition_is_quiet_for_known_sequences_and_rapid_repeats(self):
+        self.by_firelight()
         ann = self.at("Ann")
         ann.invent("moonlichen")
-        ann.teach("wear silver, then bring in the mist")
+        ann.teach("turn silver, then turn teal")
         ann.confirm(ann.question.version, try_now=False)
         for name in ("Ann", "Bo", "Cy"):
-            self.at(name).say("wear silver, then bring in the mist")
+            self.at(name).say("turn silver, then turn teal")
             self.assertNotIn("We’ve done", game.last(name)["line"])
-        with patch("time.time", return_value=game.WORLD.of("Ann")["since"]):
-            ann.say("clear the brush, then build a fire pit")
+        with patch("time.time", return_value=game.WORLD.of("Ann")["fed"]):
+            ann.say("put out the fire")
             for _ in range(5):
-                ann.say("gather wood, then add a log")
+                self.woodfall("Ann")
+                ann.say("add kindling, then spark, then add log, then add log, then put out the fire")
+                self.assertEqual(game.last("Ann")["outcome"], "changed")
                 self.assertNotIn("We’ve done", game.last("Ann")["line"])
 
     def test_repetition_does_not_join_distant_steps_or_reach_through_regrowth(self):
+        self.by_firelight()
         start = game.WORLD.of("Ann")["since"]
         with patch("time.time", return_value=start) as clock:
             for name in ("Ann", "Bo", "Cy"):
                 talk = self.at(name)
-                talk.say("wear silver")
+                talk.say("turn silver")
                 clock.return_value += 180
-                talk.say("bring in the mist")
+                talk.say("turn teal")
                 self.assertNotIn("We’ve done", game.last(name)["line"])
             for name in ("Ann", "Bo"):
-                self.at(name).say("plant flowers, then hang a lantern")
-            self.at("Cy").say("build a fire pit")
+                self.at(name).say("turn gold, then add log")
+            self.neglect("Cy")
             self.assertTrue(game.WORLD.over())
-            game.enter("Dale", create=True)
-            self.at("Dale").say("plant flowers, then hang a lantern")
+            game.enter("Dale")
+            self.at("Dale").say("turn gold, then add log")
             self.assertNotIn("We’ve done", game.last("Dale")["line"])
 
     def test_repetition_ignores_undo_and_unchanged_steps(self):
+        self.by_firelight()
         for name in ("Ann", "Bo", "Cy"):
             talk = self.at(name)
-            talk.say("wear green, then bring in the mist")
+            talk.say("turn green, then turn teal")
             self.assertIsNone(game.look(name)["sequence"])
             self.assertNotIn("We’ve done", game.last(name)["line"])
-            result = talk.say("plant flowers, then hang a lantern")
+            result = talk.say("turn gold, then add log")
             self.assertNotIn("We’ve done", game.last(name)["line"])
             if name == "Ann":
                 self.undo(name, result)
@@ -1889,13 +2022,13 @@ class Spirit(unittest.TestCase):
         def view():
             return agents.options(game.look("Ann"), None)
         self.assertFalse(view()["ideas"])
-        self.assertIn("gather wood", agents.options(game.look("Ann"), {"actions":True})["ideas"].values())
+        self.assertIn("add kindling", agents.options(game.look("Ann"), {"actions":True})["ideas"].values())
         ann = self.at("Ann")
-        ann.say("clear the brush")
+        ann.say("add kindling")
         self.assertIsNone(view()["sequence"])
-        ann.say("gather wood")
+        ann.say("spark")
         self.assertIsNone(game.look("Bo")["sequence"])
-        self.assertEqual(view()["sequence"], "clear the brush, then gather wood")
+        self.assertEqual(view()["sequence"], "add kindling, then spark")
         move = agents.select({"remember":"turning leaves"}, view())
         review = game.Dialogue("Ann").respond("invent", move)
         self.assertTrue(review["confirm"], review)
@@ -1907,19 +2040,20 @@ class Spirit(unittest.TestCase):
         self.at("Bo").say("turning leaves")
         self.assertEqual(game.last("Bo")["outcome"], "changed")
         self.assertEqual(game.SPARK.known()[0]["ok"], 1)
-        self.at("Bo").say("build a bench")
-        self.assertEqual(game.look("Bo")["sequence"], "turning leaves, then build a bench")
-        ann.say("leave a sign saying hello")
+        self.at("Bo").say("put out the fire")
+        self.assertEqual(game.look("Bo")["sequence"], "turning leaves, then put out the fire")
+        ann.say("add kindling, then spark, then add log")
         self.assertIsNone(view()["sequence"])
         self.assertNotIn("confirm", game.Dialogue("Ann").respond("invent", dict(move, text="rain basket")))
 
-    def test_selected_parts_are_learned_and_reused_in_another_clearing(self):
+    def test_selected_parts_are_learned_and_reused_in_another_campsite(self):
         ann = self.at("Ann")
         question = ann.say("light a fire")
         self.assertTrue(question["ask"])
         view = agents.options(game.look("Ann"), question)
         numbers = {word:i for i,word in view["parts"].items()}
-        lesson = agents.select({"teach":[numbers["clear the brush"],numbers["build a fire pit"]]},view)
+        # The first word anyone teaches: "light a fire" is kindling and a spark.
+        lesson = agents.select({"teach":[numbers["add kindling"],numbers["spark"]]},view)
         self.assertTrue(ann.teach(lesson["text"])["confirm"])
         self.assertFalse(game.WORLD.issues)
         self.assertTrue(self.confirm("Ann")["learned"])
@@ -1927,29 +2061,28 @@ class Spirit(unittest.TestCase):
         self.assertNotIn("light a fire", other["ideas"].values())
         self.at("Bo").say("light a fire")
         self.assertTrue(game.last("Bo")["used"])
-        self.assertEqual(game.WORLD.of("Bo")["things"],["fire pit"])
+        # A spark costs nothing. Only a log burns the wood lying around.
+        self.assertEqual((game.WORLD.of("Bo")["things"], logs(game.WORLD.of("Bo"))), (["fire pit"], 3))
         self.assertEqual(game.SPARK.known()[0]["ok"],2)
-        self.assertNotIn("add a log",game.look("Bo")["ideas"])
-        self.assertIn("add a log",game.look("Bo")["parts"])
-        self.assertIn("clear the brush",game.look("Bo")["parts"])
-        self.assertNotIn("clear the brush",game.look("Bo")["ideas"])
+        self.assertIn("add log",game.look("Bo")["parts"])
 
     def test_remote_spell_takes_precedence_over_map_shortcut(self):
+        self.by_firelight()
         words = "find starlight"
         lookup = {"text": words, "source": "lookup"}
         self.assertTrue(self.at("Bo").respond("say", lookup)["lookup"])
         self.assertIsNone(game.last("Bo"))
         self.assertTrue(self.at("Ann").invent(words)["ask"])
-        self.at("Ann").teach("call the aurora")
+        self.at("Ann").teach("turn teal")
         self.assertTrue(self.confirm("Ann")["learned"])
         self.assertNotIn(words, game.forest("Bo")["phrases"])
         self.assertIn("issue", self.at("Bo").respond("say", lookup))
-        self.assertTrue(game.WORLD.of("Bo")["aurora"])
+        self.assertEqual(game.WORLD.of("Bo")["lichen"], "teal")
 
     def test_shared_execution_without_a_directory(self):
         words = "sparkwhisper"
         self.assertTrue(self.at("Ann").invent(words)["ask"])
-        self.at("Ann").teach("gather wood")
+        self.at("Ann").teach("add kindling, then spark, then add log")
         self.assertTrue(self.confirm("Ann")["learned"])
         before = game.SPARK.known()
         for view in (game.forest("Bo"), game.look("Bo"), game.book("Bo"), self.at("Bo").listen()):
@@ -1959,15 +2092,16 @@ class Spirit(unittest.TestCase):
         self.assertEqual(before, game.SPARK.known())
         self.assertIsNone(game.last("Bo"))
         self.at("Bo").say(words, "book", preview["reading"])
-        self.assertEqual(logs(game.WORLD.of("Bo")), 3)
+        self.assertEqual((game.WORLD.of("Bo")["things"], logs(game.WORLD.of("Bo"))), (["fire pit"], 2))
         self.assertIn(words, game.book("Bo")["sprigs"])
         self.assertNotIn(words, game.look("Bo")["parts"])
         self.assertNotIn(words, game.look("Bo")["ideas"])
         self.assertNotIn(words, json.dumps(game.book("Cy")))
 
     def test_invent_borrow_and_weave(self):
+        self.by_firelight()
         self.assertTrue(self.at("Ann").invent("moonlichen")["ask"])
-        self.assertTrue(self.at("Ann").teach("wear silver, then bring in the mist")["confirm"])
+        self.assertTrue(self.at("Ann").teach("turn silver")["confirm"])
         self.assertNotIn("moonlichen", game.forest("Bo")["phrases"])
         self.assertTrue(self.confirm("Ann")["learned"])
         self.assertNotIn("moonlichen", game.forest("Bo")["phrases"])
@@ -1975,7 +2109,7 @@ class Spirit(unittest.TestCase):
         self.assertIn("silver", game.book("Ann")["pages"][0]["line"])
         before = game.SPARK.known()
         preview = self.at("Bo").preview("moonlichen")
-        self.assertIn("wear silver", preview["reply"])
+        self.assertIn("turn silver", preview["reply"])
         self.assertIn("at Ann", preview["reply"])
         self.assertNotIn("sprig", self.at("Bo").listen())
         self.assertEqual(game.book("Ann")["sprigs"]["moonlichen"], preview["sprig"])
@@ -1983,19 +2117,22 @@ class Spirit(unittest.TestCase):
         self.assertFalse(game.forest("Ann", since=0)["echoes"])
         self.assertEqual(before, game.SPARK.known())
         self.at("Bo").say("moonlichen", "book", preview["reading"])
-        self.assertTrue(game.WORLD.of("Bo")["mist"])
+        self.assertEqual(game.WORLD.of("Bo")["lichen"], "silver")
         self.assertFalse(game.forest("Bo")["last"]["composed"])
         self.assertEqual(len(game.forest("Ann", since=0)["echoes"]), 1)
+        # From another colour, so the woven spell visibly changes Bo.
+        self.at("Bo").say("turn gold")
         self.assertTrue(self.at("Bo").invent("silver dusk")["ask"])
-        proposal = self.at("Bo").teach("moonlichen, then hang a lantern")
-        self.assertIn("wear silver", proposal["reply"])
+        proposal = self.at("Bo").teach("turn teal, then moonlichen")
+        self.assertIn("turn silver", proposal["reply"])
         self.assertTrue(self.confirm("Bo")["learned"])
-        self.assertIn("lantern", game.WORLD.of("Bo")["things"])
+        self.assertEqual(game.WORLD.of("Bo")["lichen"], "silver")
         echo = game.forest("Ann", 0)["echoes"][-1]
         self.assertIn("At Bo, someone wove “moonlichen” into “silver dusk”", echo[1])
         self.assertEqual(echo[2], "silver dusk")
-        self.assertIn("hang a lantern", self.at("Ann").preview(echo[2])["reply"])
-        self.assertNotIn("lantern", game.WORLD.of("Ann")["things"])
+        unseen = game.WORLD.of("Ann")
+        self.assertIn("turn teal", self.at("Ann").preview(echo[2])["reply"])
+        self.assertEqual(game.WORLD.of("Ann"), unseen)
         child = next(e for e in game.book("Bo")["words"] if e["words"] == "silver dusk")
         self.assertEqual(child["sprig"][0], preview["sprig"][0])
         self.assertNotEqual(child["sprig"][1], preview["sprig"][1])
@@ -2004,7 +2141,6 @@ class Spirit(unittest.TestCase):
         use = self.at("Cy").say("silver dusk")
         self.assertEqual(game.WORLD.of("Cy")["lichen"], "silver")
         self.assertTrue(game.forest("Cy")["last"]["composed"])
-        self.assertIn("lantern", game.WORLD.of("Cy")["things"])
         self.assertIn("silver dusk", game.book("Ann")["words"][0]["memory"]["woven"])
         visitor = self.at("Cy")
         count = len(game.WORLD.issues)
@@ -2025,39 +2161,38 @@ class Spirit(unittest.TestCase):
         self.assertFalse(game.forest("Cy")["last"]["composed"])
         preview = self.at("Cy").preview("silver dusk")
         self.repair("Ann")
-        self.at("Ann").teach("wear copper")
+        self.at("Ann").teach("turn copper")
         self.confirm("Ann")
         reply = self.at("Cy").say("silver dusk", "book", preview["reading"])
-        self.assertIn("wear copper", reply["reply"])
+        self.assertIn("turn copper", reply["reply"])
         self.assertNotIn("issue", reply)
         self.assertNotIn("lichen", game.WORLD.of("Cy"))
         self.at("Cy").say("silver dusk", "book", reply["reading"])
         self.assertEqual(game.WORLD.of("Cy")["lichen"], "copper")
-        self.assertIn("lantern", game.WORLD.of("Cy")["things"])
         history = " ".join(next(e for e in game.book("Bo")["words"] if e["words"] == "silver dusk")["notes"])
         self.assertIn("taught at Ann", history)
-        self.assertIn("wear silver", history)
-        self.assertIn("wear copper", history)
+        self.assertIn("turn silver", history)
+        self.assertIn("turn copper", history)
         trace = self.at("Cy").say("how has the meaning of silver dusk changed?")
-        self.assertIn("wear silver", trace["reply"])
-        self.assertIn("wear copper", trace["reply"])
+        self.assertIn("turn silver", trace["reply"])
+        self.assertIn("turn copper", trace["reply"])
         self.assertEqual(trace["provenance"]["dependencies"][0]["words"], "moonlichen")
         self.at("Cy").say("silver dusk")
         self.assertEqual(game.last("Cy")["outcome"], "unchanged")
         self.assertFalse(game.forest("Cy")["last"]["composed"])
 
     def test_invent_does_not_execute_or_replace_a_name(self):
-        self.assertTrue(self.at("Bo").invent("wear copper")["name_needed"])
+        self.assertTrue(self.at("Bo").invent("turn copper")["name_needed"])
         self.assertIsNone(game.last("Bo"))
         for player in ("Ann", "Bo"):
             self.assertTrue(self.at(player).invent("amber veil")["ask"])
-            self.assertTrue(self.at(player).teach("wear copper" if player == "Ann" else "wear silver")["confirm"])
+            self.assertTrue(self.at(player).teach("turn copper" if player == "Ann" else "turn silver")["confirm"])
         self.assertTrue(self.confirm("Ann")["learned"])
         self.assertTrue(self.confirm("Bo")["name_needed"])
         self.assertIsNone(game.last("Bo"))
-        self.assertIn("wear copper", self.at("Bo").preview("amber veil")["reply"])
+        self.assertIn("turn copper", self.at("Bo").preview("amber veil")["reply"])
         self.at("Bo").invent("dawn bell")
-        self.assertTrue(self.at("Bo").teach("wear silver")["confirm"])
+        self.assertTrue(self.at("Bo").teach("turn silver")["confirm"])
         self.at("Bo").cancel()
         self.assertNotIn("learned", self.confirm("Bo"))
         self.assertNotIn("dawn bell", game.forest("Bo")["phrases"])
@@ -2067,60 +2202,61 @@ class Spirit(unittest.TestCase):
             return game.Dialogue("Bo").respond(move, body)
 
         question = visit("say", text="evening hush")["question"]
-        review = visit("teach", question=question, text="wear silver")
+        review = visit("teach", question=question, text="turn silver")
         self.at("Ann").say("evening hush")
-        self.at("Ann").teach("hang a lantern")
+        self.at("Ann").teach("add kindling, then spark, then add log")
         self.assertTrue(self.confirm("Ann")["learned"])
         self.assertTrue(visit("confirm", **review).get("name_needed"))
-        self.assertTrue(visit("teach", question=question, text="wear copper").get("name_needed"))
-        native = dict(question, words="build a bench", request="build a bench")
-        self.assertTrue(visit("teach", question=native, text="wear copper").get("name_needed"))
+        self.assertTrue(visit("teach", question=question, text="turn copper").get("name_needed"))
+        native = dict(question, words="add kindling", request="add kindling")
+        self.assertTrue(visit("teach", question=native, text="turn copper").get("name_needed"))
         self.assertIsNone(game.last("Bo"))
-        self.assertIn("hang a lantern", visit("preview", text="evening hush")["reply"])
+        self.assertIn("add kindling, then spark, then add log", visit("preview", text="evening hush")["reply"])
         self.assertEqual(len(chronicle.lessons(game.WORLD)), 1)
 
     def test_changed_dependency_needs_a_new_confirmation(self):
+        self.by_firelight()
         self.at("Ann").say("hold the dawn")
-        self.at("Ann").teach("gather wood")
+        self.at("Ann").teach("turn copper")
         self.confirm("Ann")
         self.at("Bo").say("greet the hills")
-        self.assertTrue(self.at("Bo").teach("hold the dawn, then hang a lantern")["confirm"])
+        self.assertTrue(self.at("Bo").teach("turn teal, then hold the dawn")["confirm"])
         self.repair("Ann")
-        self.at("Ann").teach("bring in the mist")
+        self.at("Ann").teach("turn gold")
         self.confirm("Ann")
         before = game.WORLD.of("Bo")
         reply = self.confirm("Bo")
         self.assertTrue(reply["confirm"])
-        self.assertIn("mist", reply["reply"])
+        self.assertIn("gold", reply["reply"])
         self.assertEqual(before, game.WORLD.of("Bo"))
         self.assertIsNone(game.last("Bo"))
         self.assertEqual(len(game.chronicle.lessons(game.WORLD)), 2)
         self.assertTrue(self.confirm("Bo")["learned"])
-        self.assertTrue(game.WORLD.of("Bo")["mist"])
-        self.assertIn("lantern", game.WORLD.of("Bo")["things"])
-        self.assertIn("mist", game.chronicle.lessons(game.WORLD)[-1]["meaning"])
+        self.assertEqual(game.WORLD.of("Bo")["lichen"], "gold")
+        self.assertIn("gold", game.chronicle.lessons(game.WORLD)[-1]["meaning"])
 
     def test_review_expires_even_when_a_nested_meaning_changes_back(self):
+        self.by_firelight()
         def visit(move, **body):
             return game.Dialogue("Cy").respond(move, body)
 
         self.at("Ann").say("dew drop")
-        self.at("Ann").teach("wear silver")
+        self.at("Ann").teach("turn silver")
         self.assertTrue(self.confirm("Ann")["learned"])
         self.at("Bo").say("morning dew")
-        self.at("Bo").teach("dew drop, then hang a lantern")
+        self.at("Bo").teach("turn teal, then dew drop")
         self.assertTrue(self.confirm("Bo")["learned"])
         question = visit("invent", text="morning garden")["question"]
-        review = visit("teach", question=question, text="morning dew, then plant flowers")
+        review = visit("teach", question=question, text="morning dew, then add log")
         for color in ("copper", "silver"):
             self.repair("Ann")
-            self.at("Ann").teach("wear " + color)
+            self.at("Ann").teach("turn " + color)
             self.assertTrue(self.confirm("Ann")["learned"])
 
         revised = visit("confirm", **review)
         self.assertTrue(revised["confirm"])
         self.assertNotEqual(revised["proposal"], review["proposal"])
-        self.assertIn("wear silver, then hang a lantern, then plant flowers", revised["reply"])
+        self.assertIn("turn teal, then turn silver, then add log", revised["reply"])
         self.assertIsNone(game.last("Cy"))
         self.assertNotIn("morning garden", game.forest("Cy")["phrases"])
         self.assertTrue(visit("confirm", **revised)["learned"])
@@ -2128,19 +2264,20 @@ class Spirit(unittest.TestCase):
 
     def test_unrelated_lesson_does_not_invalidate_confirmation(self):
         self.at("Bo").say("morning chorus")
-        self.assertTrue(self.at("Bo").teach("hang a lantern")["confirm"])
-        self.at("Ann").say("quiet clearing")
-        self.assertTrue(self.at("Ann").teach("build a bench")["confirm"])
+        self.assertTrue(self.at("Bo").teach("add kindling, then spark, then add log")["confirm"])
+        self.at("Ann").say("quiet campsite")
+        self.assertTrue(self.at("Ann").teach("put out the fire")["confirm"])
         self.assertTrue(self.confirm("Ann")["learned"])
         self.assertTrue(self.confirm("Bo")["learned"])
-        self.assertIn("lantern", game.WORLD.of("Bo")["things"])
+        self.assertIn("fire pit", game.WORLD.of("Bo")["things"])
 
-    def test_poll_cannot_mix_a_new_reply_with_the_old_clearing(self):
+    def test_poll_cannot_mix_a_new_reply_with_the_old_campsite(self):
+        self.by_firelight()
         queued = []
         with patch.object(game, "start_action", queued.append):
-            self.at("Ann").say("wear silver")
+            self.at("Ann").say("turn silver")
         world = game.WORLD
-        read = world.clearings
+        read = world.campsites
         attempted = threading.Event()
 
         def finish():
@@ -2163,11 +2300,11 @@ class Spirit(unittest.TestCase):
                 self.assertTrue(attempted.wait(5))
             return places
 
-        with patch.object(world, "clearings", interrupted_read):
+        with patch.object(world, "campsites", interrupted_read):
             view = game.forest("Ann")
         worker.join(5)
         self.assertFalse(worker.is_alive())
-        home = next(c for c in view["clearings"] if c["name"] == view["you"])
+        home = next(c for c in view["campsites"] if c["name"] == view["you"])
         self.assertEqual(view["last"]["status"] == "merged", home.get("lichen") == "silver")
         self.assertEqual(world.of("Ann")["lichen"], "silver")
 
@@ -2183,34 +2320,34 @@ class Spirit(unittest.TestCase):
             return original(issue, draft)
         with patch.object(game, "start_action", self.enqueue), patch.object(actions, "apply", pause_first):
             try:
-                first = self.at("Ann").say("build a bench")["issue"]
+                first = self.at("Ann").say("add kindling, then spark, then add log")["issue"]
                 self.assertTrue(started.wait(5))
-                second = self.at("Bo").say("build a tent")["issue"]
-                third = self.at("Ann").say("clear the bench")["issue"]
+                second = self.at("Bo").say("add kindling, then spark, then add log")["issue"]
+                third = self.at("Ann").say("put out the fire")["issue"]
             finally:
                 release.set()
                 game.PENDING.join()
         self.assertEqual(order, [first, second, third])
         self.assertEqual([i["status"] for i in game.WORLD.current()], ["merged"] * 3)
-        self.assertNotIn("bench", game.WORLD.of("Ann")["things"])
+        self.assertEqual((fire(game.WORLD.of("Ann")), fire(game.WORLD.of("Bo"))), ("cold", "kindling"))
 
     def test_public_ending_remains_after_regrowth_without_lessons(self):
         self.assertEqual(game.book("Ann")["chapters"], [])
-        self.at("Cy").say("build a fire pit")
+        self.neglect("Cy")
         ending = game.lost(game.WORLD.over())
-        game.enter("Next", create=True)
+        game.enter("Next")
         chapter = game.book("Next")["chapters"][0]
         self.assertEqual(chapter["ending"], ending)
-        self.assertIn("build a fire pit", ending["line"])
-        self.assertIn("brush", ending["line"])
+        self.assertIn("A fire was left burning at Cy.", ending["line"])
         self.assertFalse(chapter["words"])
 
     def test_book_through_regrowth(self):
-        game.enter("Moss", create=True)
+        self.by_firelight()
+        game.enter("Moss")
         self.at("Moss").agent = True
         words = "evening hush"
         self.at("Ann").say(words)
-        self.at("Ann").teach("bring in the mist")
+        self.at("Ann").teach("turn teal")
         self.assertFalse(game.book("Ann")["words"])
         self.confirm("Ann")
         self.assertNotIn("margin", game.book("Ann")["pages"][0])
@@ -2223,13 +2360,13 @@ class Spirit(unittest.TestCase):
         self.undo("Moss", use)
         self.assertFalse(game.book("Moss")["pages"])
         self.repair("Moss")
-        self.at("Moss").teach("call the aurora")
+        self.at("Moss").teach("turn gold")
         self.assertTrue(self.confirm("Moss")["learned"])
         self.assertEqual(game.book("Bo")["pages"][0]["margin"], "Taught at Ann")
-        self.at("Cy").say("build a fire pit")
+        self.neglect("Cy")
         self.assertEqual(game.book("Bo")["chapters"][0]["places"], 4)
         self.assertNotIn(words, json.dumps(game.book("Cy")))
-        game.enter("Ann", create=True)
+        game.enter("Ann")
         game.WORLD = World(game.WORLD.root)
         book = game.book("Ann")
         self.assertEqual(book["number"], 2)
@@ -2238,19 +2375,20 @@ class Spirit(unittest.TestCase):
         self.assertFalse(book["pages"])
         entry = book["chapters"][0]["words"][0]
         self.assertEqual(entry["words"], words)
-        self.assertIn("bring in the mist", entry["notes"][0])
-        self.assertIn("call the aurora", entry["notes"][1])
+        self.assertIn("turn teal", entry["notes"][0])
+        self.assertIn("turn gold", entry["notes"][1])
         self.assertIn("An agent", entry["notes"][1])
         self.assertEqual(entry["memory"]["places"], 3)
         self.assertEqual([m["title"] for m in entry["memory"]["moments"]], ["Ann", "Bo", "Moss"])
         self.assertEqual([m["meaning"] for m in entry["memory"]["moments"]],
-                         ["bring in the mist", "bring in the mist", "call the aurora"])
+                         ["turn teal", "turn teal", "turn gold"])
         self.assertEqual([m["change"] for m in entry["memory"]["moments"]],
-                         ["Mist gathered.", "Mist gathered.", "The aurora appeared."])
+                         ["The lichen turned teal.", "The lichen turned teal.",
+                          # Moss's first cast was undone, so the sky answered the cast that stayed.
+                          "The lichen turned gold. The sky answered “evening hush”, spoken at Ann, Bo and Moss."])
         self.assertTrue(entry["memory"]["moments"][-1]["agent"])
         self.at("Ann").say(words)
-        self.assertTrue(game.WORLD.of("Ann")["aurora"])
-        self.assertNotIn("mist", game.WORLD.of("Ann"))
+        self.assertEqual(game.WORLD.of("Ann")["lichen"], "gold")
         self.assertEqual(game.book("Ann")["pages"][0]["words"], words)
         self.assertEqual(game.book("Ann")["pages"][0]["margin"], "Taught at Moss · Forest 1")
         self.assertEqual(game.book("Ann")["chapters"], book["chapters"])
@@ -2259,9 +2397,10 @@ class Spirit(unittest.TestCase):
         self.assertEqual([m["forest"] for m in memory["moments"]], [1, 1, 1, 2])
 
     def test_recover_grammar_and_change_together(self):
+        self.by_firelight()
         words = "quiet weather"
         self.at("Ann").say(words)
-        self.at("Ann").teach("bring in the mist")
+        self.at("Ann").teach("turn teal")
         self.confirm("Ann")
         w = game.WORLD
         replace = w._replace
@@ -2274,24 +2413,25 @@ class Spirit(unittest.TestCase):
         for _ in range(2):
             game.WORLD = World(w.root)
             self.assertEqual(game.last("Cy")["status"], "merged")
-            self.assertTrue(game.WORLD.of("Cy")["mist"])
+            self.assertEqual(game.WORLD.of("Cy")["lichen"], "teal")
             self.assertEqual(json.loads((w.root / "grammar.json").read_text()),
                              json.loads(json.dumps(expected)))
             self.assertEqual(len(game.forest("Ann", since=0)["echoes"]), 1)
 
     def test_namesake_does_not_inherit_credit_across_regrowth(self):
+        self.by_firelight()
         self.at("Ann").say("silver sky")
-        self.at("Ann").teach("call the aurora")
+        self.at("Ann").teach("turn teal")
         self.confirm("Ann")
         prior = game.forest("Ann")["mark"]
         self.assertEqual(game.forest("Ann")["arrival_memory"]["words"], "silver sky")
-        self.at("Cy").say("build a fire pit")
+        self.neglect("Cy")
         self.assertIsNone(game.forest("Ann")["arrival_memory"])
-        game.enter("Bo", create=True)
-        game.enter("Ann", create=True)
+        game.enter("Bo")
+        game.enter("Ann")
         game.WORLD = World(game.WORLD.root)
         self.assertNotEqual(prior, game.forest("Ann")["mark"])
-        self.at("Ann").say("call the aurora")
+        self.at("Ann").say("turn teal")
         self.assertIsNone(game.forest("Ann")["arrival_memory"])
         self.assertNotIn("You taught", self.at("Ann").say("who taught you silver sky?")["reply"])
         self.at("Bo").say("silver sky", "book")
@@ -2299,19 +2439,20 @@ class Spirit(unittest.TestCase):
         self.assertFalse(game.forest("Ann", since=0)["echoes"])
 
     def test_correction_travels(self):
-        game.enter("Moss", create=True)
+        game.enter("Moss")
         self.at("Moss").agent = True
+        self.firelight("Bo")
         base, routine = "bank the glow", "close the day"
         self.at("Ann").say(base)
-        self.at("Ann").teach("gather wood")
+        self.at("Ann").teach("turn teal")
         self.confirm("Ann")
         self.at("Bo").say(base, "suggestion")
         self.at("Moss").say(routine)
-        self.at("Moss").teach(base + ", then hang a lantern")
+        self.at("Moss").teach(base + ", then turn gold")
         self.assertTrue(self.confirm("Moss")["learned"])
-        self.at("Cy").say("clear the brush, then build a fire pit")
+        self.at("Cy").say("add kindling, then spark, then add log")
         original = game.WORLD.of("Cy")
-        with patch("time.time", return_value=original["fed"] + 430):
+        with patch("time.time", return_value=original["fed"] + EMBERS_SECONDS + 10):
             self.at("Cy").say(routine)
             old = game.last("Cy")
             self.assertEqual(old["outcome"], "changed")
@@ -2319,44 +2460,44 @@ class Spirit(unittest.TestCase):
             # Restore the fixture without recording a rejection of the longer routine.
             game.WORLD.keep(original)
             self.repair("Bo")
-            self.at("Bo").teach("gather wood, then add a log")
+            self.at("Bo").teach("turn teal, then add log")
             self.assertTrue(self.confirm("Bo")["learned"])
             self.at("Cy").say(routine)
             here = game.WORLD.of("Cy")
-            self.assertEqual((fire(here), logs(here)), ("blazing", 2))
-            self.assertIn("lantern", here["things"])
+            self.assertEqual((fire(here), logs(here)), ("blazing", 1))
+            self.assertEqual(here["lichen"], "gold")
             new = game.last("Cy")
             self.assertEqual(old["phrase"]["revision"], new["phrase"]["revision"])
             self.assertNotEqual(old["inside"][0]["revision"], new["inside"][0]["revision"])
             self.assertEqual(old["inside"][0]["expression"], new["inside"][0]["expression"])
             self.assertEqual(game.chronicle.lessons(game.WORLD)[-1]["previous"], old["inside"][0]["revision"])
         notes = game.book("Moss")["words"][0]["notes"]
-        self.assertEqual(sum("revision from Bo" in note and "add a log" in note for note in notes), 1)
-        self.at("Ann").say("build a fire pit")
+        self.assertEqual(sum("revision from Bo" in note and "add log" in note for note in notes), 1)
+        self.neglect("Ann")
         self.assertTrue(game.WORLD.over())
-        game.enter("Dee", create=True)
-        self.at("Dee").say("clear the brush, then build a fire pit")
+        game.enter("Dee")
+        self.at("Dee").say("add kindling, then spark, then add log")
         self.at("Dee").say(routine, "book")
-        self.assertEqual(logs(game.WORLD.of("Dee")), 2)
-        self.assertIn("lantern", game.WORLD.of("Dee")["things"])
+        self.assertEqual(logs(game.WORLD.of("Dee")), 1)
+        self.assertEqual(game.WORLD.of("Dee")["lichen"], "gold")
 
     def test_conditions_survive(self):
-        for words in ("build a fire so long as the brush is gone", "build a fire inside a ring of stones",
-                      "build a fire inside the tent only after clearing the brush"):
+        for words in ("add log so long as the wind is calm", "add log inside a ring of stones",
+                      "add log inside the tent only after clearing the brush"):
             with self.subTest(words=words):
                 self.assertEqual(set(self.at("Ann").say(words)), {"reply"})
                 self.assertIsNone(self.at("Ann").question)
                 self.assertIsNone(game.last("Ann"))
-        self.assertTrue(self.at("Ann").say("build a fire, then do something mysterious").get("ask"))
+        self.assertTrue(self.at("Ann").say("add kindling, then do something mysterious").get("ask"))
         self.assertIsNone(game.last("Ann"))
 
     def test_reordering_has_no_credit_echo_or_memory(self):
+        self.by_firelight()
         self.at("Ann").say("fresh seat")
-        self.assertTrue(self.at("Ann").teach("clear the bench, then build a bench")["confirm"])
+        self.assertTrue(self.at("Ann").teach("turn plum, then turn gold")["confirm"])
         self.confirm("Ann")
-        self.at("Bo").say("build a bench, then build a tent")
+        self.at("Bo").say("turn teal, then turn gold")
         before = game.WORLD.of("Bo")
-        self.assertLess(before["things"].index("bench"), before["things"].index("tent"))
         pages = game.book("Bo")["pages"]
         with patch.object(game.SPARK, "record") as record:
             same = self.at("Bo").say("fresh seat")
@@ -2369,74 +2510,101 @@ class Spirit(unittest.TestCase):
 
     def test_undo_never_counts_as_a_rejected_lesson(self):
         self.at("Bo").say("make camp")
-        self.assertTrue(self.at("Bo").teach("build a bench")["confirm"])
+        self.assertTrue(self.at("Bo").teach("add kindling, then spark, then add log")["confirm"])
         taught = self.confirm("Bo")
         self.at("Cy").say("make camp")
         before = game.SPARK.known()
         self.undo("Bo", taught)
         self.assertEqual(game.SPARK.known(), before)
         self.assertIn("issue", self.at("Ann").say("make camp"))
-        self.assertEqual(game.WORLD.of("Bo")["things"], ["brush"])
+        self.assertEqual(game.WORLD.of("Bo")["things"], [])
 
-    def test_sky_words(self):
-        before = game.WORLD.of("Cy")
-        self.assertTrue(self.at("Ann").say("midnight veil")["ask"])
-        meaning = "bring in the mist, then call the aurora"
-        self.assertIn(meaning, self.at("Ann").teach(meaning)["reply"])
+    def test_the_sky_answers_a_spell_at_its_third_campsite_once(self):
+        self.by_firelight()
+        game.enter("Dee")
+        words = "dawn veil"
+        self.at("Ann").say(words)
+        self.at("Ann").teach("turn rust")
         self.confirm("Ann")
-        self.assertEqual(game.WORLD.of("Cy"), before)
-        self.assertIn(meaning, self.at("Cy").say("what does midnight veil mean?")["reply"])
-        use = self.at("Cy").say("midnight veil")
-        self.assertIn("at Ann", use["reply"])
-        self.assertEqual(game.WORLD.of("Cy"), dict(before, mist=True, aurora=True))
-        view = game.forest("Cy")
-        self.assertIn("Mist gathered", view["last"]["change"])
-        self.assertNotIn("midnight veil", view["asks"])
-        self.assertIn("midnight veil", view["phrases"])
-        self.assertIn("bring in the mist", view["ideas"])
-        self.assertNotIn("bring in the mist", view["asks"])
-        self.assertIn("clear the mist", view["asks"])
+        self.at("Bo").say(words)
+        self.assertEqual(game.forest("Bo")["skies"].count("rust"), 0)
+        third = self.at("Cy").say(words)
+        self.assertEqual(game.look("Cy", issue=third["issue"])["receipt"]["line"],
+                         "The lichen turned rust. The sky remembers it too.")
+        self.assertEqual(game.forest("Cy")["skies"].count("rust"), 3)
+        bo = game.forest("Bo")
+        home = next(c for c in bo["campsites"] if c["name"] == bo["you"])
+        self.assertEqual(home["aurora"], "rust")
+        self.assertIn("An aurora ripples overhead.", home["look"])
+        self.assertNotIn("northern", home)
+        # Recollection compares what the words do each time. The sky answered only once.
+        self.assertNotIn("sky", self.at("Dee").say(f"Do you remember {words}?")["reply"])
+        self.assertIn("The sky answered “dawn veil”, spoken at Ann, Bo and Cy.", game.book("Cy")["pages"][0]["line"])
+        # Once for each spell in each forest: a fourth campsite, or a second cast, brings no other.
+        self.at("Dee").say(words)
+        self.at("Cy").say("turn green")
+        self.at("Cy").say(words)
+        self.assertEqual(sum("aurora" in i for i in game.WORLD.current()), 1)
+        # It lasts an hour, then the sky is clear again.
+        with patch("time.time", return_value=time.time() + game.AURORA_SECONDS + 1):
+            self.assertEqual(set(game.forest("Cy")["skies"]), {None})
+
+    def test_undoing_the_cast_that_brought_the_sky_withdraws_it(self):
+        self.by_firelight()
+        game.enter("Dee")
+        words = "dawn veil"
+        self.at("Ann").say(words)
+        self.at("Ann").teach("turn rust")
+        self.confirm("Ann")
+        self.at("Bo").say(words)
+        third = self.at("Cy").say(words)
+        self.assertEqual(game.forest("Cy")["skies"].count("rust"), 3)
+        self.undo("Cy", third)
+        self.assertEqual(set(game.forest("Cy")["skies"]), {None})
+        self.assertFalse(any("aurora" in i for i in game.WORLD.current()))
+        # The next third campsite brings it, over the places the words were really spoken.
+        self.at("Dee").say(words)
+        self.assertEqual(next(i for i in reversed(game.WORLD.current()) if "aurora" in i)["aurora"]["places"], ["Ann", "Bo", "Dee"])
+
+    def test_the_aurora_answers_nobodys_call(self):
+        # The sky answers a spell that has travelled. Words cannot call or clear it.
+        self.firelight("Ann")
+        before = game.WORLD.of("Ann")
+        for words in ("call the aurora", "northern lights", "clear the aurora", "build the aurora"):
+            reply = game.Dialogue("Ann").say(words)
+            self.assertNotIn("issue", reply)
+            # Nor does the spirit guess that the words mean the aurora.
+            self.assertNotIn("aurora", reply.get("reply", "").replace(words, ""))
+            self.assertEqual(game.WORLD.of("Ann"), before)
+        view = game.forest("Ann")
+        self.assertFalse([w for w in (*view["asks"], *view["ideas"]) if "aurora" in w])
         self.assertNotIn("light a fire", game.look("Bo")["ideas"])
-        self.assertIn("build a fire pit", game.look("Bo")["ideas"])
-        self.assertIn("clear the brush", game.look("Bo")["ideas"])
-        echoes = game.forest("Ann", since=0)["echoes"]
-        self.assertEqual(len(echoes), 1)
-        self.assertIn("brought in the mist and called the aurora", echoes[0][1])
-        self.undo("Cy", use)
-        self.assertEqual(game.WORLD.of("Cy"), before)
-        self.at("Ann").say("clear the mist")
-        self.assertNotIn("mist", game.WORLD.of("Ann"))
-        self.assertNotIn("midnight veil", game.forest("Ann")["asks"])
-        self.assertTrue(game.WORLD.of("Ann")["aurora"])
-        self.at("Ann").say("gather wood")
-        self.assertNotIn("Mist", game.forest("Ann")["last"]["change"])
-        self.at("Cy").say("call the aurora, then add a log")
-        self.assertEqual(game.last("Cy")["status"], "refused")
-        self.assertEqual(game.WORLD.of("Cy"), before)
+        self.assertIn("add kindling", game.look("Bo")["ideas"])
 
     def test_shared_words(self):
+        self.by_firelight()
         self.assertTrue(self.at("Ann").say("welcome spring")["ask"])
-        self.assertTrue(self.at("Ann").teach("plant flowers")["confirm"])
+        self.assertTrue(self.at("Ann").teach("turn teal")["confirm"])
         self.confirm("Ann")
         self.assertNotIn("welcome spring", game.forest("Cy")["asks"])
         before = game.SPARK.known()
         issue = game.last("Cy")
-        self.assertIn("plant flowers", self.at("Cy").say("What does “welcome spring” mean?")["reply"])
+        self.assertIn("turn teal", self.at("Cy").say("What does “welcome spring” mean?")["reply"])
         self.assertIn("at Ann", self.at("Cy").say("Who taught you that?")["reply"])
         self.assertIn("haven't been taught", self.at("Cy").say("Who taught you build a fire?")["reply"])
         self.assertEqual(game.last("Cy"), issue)
         self.assertEqual(game.SPARK.known(), before)
         self.assertTrue(self.at("Bo").say("make it lovely")["ask"])
-        self.assertTrue(self.at("Bo").teach("welcome spring, then lay a rug")["confirm"])
+        self.assertTrue(self.at("Bo").teach("welcome spring, then turn gold")["confirm"])
         taught = self.confirm("Bo")
         first = taught["issue"]
         second = self.at("Cy").say("make it lovely")["issue"]
         self.assertEqual([n for n, *_ in game.forest("Ann", since=0)["echoes"]], [first, second])
         self.assertEqual([n for n, *_ in game.forest("Bo", since=first)["echoes"]], [second])
         self.assertFalse(game.forest("Ann", second)["echoes"])
-        self.assertIn("plant flowers, then lay a rug", self.at("Cy").say("What does that mean?")["reply"])
+        self.assertIn("turn teal, then turn gold", self.at("Cy").say("What does that mean?")["reply"])
 
-        self.at("Cy").say("make it lovely")  # Already built.
+        self.at("Cy").say("make it lovely")  # Already done.
         self.assertFalse(game.forest("Ann", since=second)["echoes"])
         standing = game.SPARK.known()
         memory = game.book("Ann")["words"][0]["memory"]
@@ -2445,7 +2613,7 @@ class Spirit(unittest.TestCase):
         self.assertEqual(memory["moments"][-1]["issue"], second)
         self.assertTrue(memory["moments"][-1]["nested"])
         self.assertEqual(memory["moments"][-1]["words"], "make it lovely")
-        self.assertIn("rug", memory["moments"][-1]["change"])
+        self.assertIn("gold", memory["moments"][-1]["change"])
         self.assertEqual(game.SPARK.known(), standing)
         self.undo("Bo", taught)
         self.assertEqual(game.book("Ann")["words"][0]["memory"]["places"], 2)
@@ -2453,201 +2621,160 @@ class Spirit(unittest.TestCase):
 
     def test_ending_after_another_player_restarts(self):
         mark = game.forest("Ann")["mark"]
-        issue = self.at("Ann").say("Build a fire!")["issue"]
-        game.last("Ann")["stood"] = 19.8
+        self.neglect("Ann")
+        game.WORLD.over()["stood"] = 19.8
         end = game.forest("Cy")["over"]
-        self.assertIn("19 seconds", end["score"])
-        self.assertNotIn("Build a fire!", end["line"])
-        self.assertIn("build a fire pit", end["line"])
-        game.last("Ann")["line"] = "Legacy ending with raw words"
-        self.assertEqual(game.forest("Ann")["last"]["line"], end["line"])
-        receipt = game.look(mark=mark, issue=issue)["receipt"]
-        self.assertEqual(receipt["line"], end["line"])
-        self.assertEqual(receipt["outcome"], "lost")
-        game.enter("Bo", create=True)
-        self.assertTrue(game.look(mark=mark, issue=issue)["expired"])
+        self.assertEqual(end["score"], "Stood 19 seconds, 3 campsites.")
+        self.assertTrue(end["line"].startswith("A fire was left burning at Ann. Nobody put it out, and the forest burned."))
+        self.assertEqual(game.forest("Ann")["over"], end)
+        game.enter("Bo")
+        self.assertIsNone(game.WORLD.over())
         self.assertIsNone(game.forest(mark=mark)["you"])
 
     def test_loss_is_a_world_outcome_and_the_spirit_remembers_it_after_regrowth(self):
         words = "start the evening"
         self.assertNotEqual(game.forest("Bo")["asks"][0], words)
         self.assertTrue(self.at("Bo").say(words)["ask"])
-        review = self.at("Bo").teach("build a fire pit")
+        review = self.at("Bo").teach("add kindling, then spark, then add log")
         self.assertTrue(review["confirm"])
-        self.assertTrue(review["forest_loss"])
-        self.assertFalse(game.WORLD.over())
         self.confirm("Bo")
-        self.assertTrue(game.WORLD.over())
+        self.assertIsNone(game.WORLD.over())
+        self.neglect("Bo")
         game.SPARK.load_grammar(game.WORLD.root / "grammar.json")
-        standing = game.SPARK.rows()[0].standing
-        self.assertEqual((standing.uses_ok, standing.uses_failed, standing.uses_world), (0, 0, 1))
-        game.enter("Cy", create=True)
+        game.enter("Cy")
         self.assertNotEqual(game.forest("Cy")["asks"][0], words)
-        game.enter("Bo", create=True)
+        game.enter("Bo")
         before = game.SPARK.known()
         self.assertNotEqual(game.forest("Bo")["asks"][0], words)
-        self.at("Bo").say("gather wood")
+        self.at("Bo").say("put out the fire")
         self.assertNotEqual(game.forest("Bo")["asks"][0], words)
         bo = self.at("Bo")
         previous = game.last("Bo")
         answer = bo.say("Do you remember start the evening?")["reply"]
-        self.assertIn("build a fire pit", answer)
-        self.assertIn("at Bo in an earlier forest", answer)
-        self.assertIn("forest fell", bo.say("What happened last time?")["reply"])
+        self.assertIn("add kindling, then spark, then add log", answer)
+        self.assertIn("At Bo in an earlier forest", answer)
         self.assertNotIn("at Bo", bo.say("where has it worked?")["reply"])
         self.assertEqual(game.SPARK.known(), before)
         self.assertEqual(game.last("Bo"), previous)
-        self.assertTrue(bo.say("start the evening means wear copper")["name_needed"])
-        bo.say("clear the brush")
+        self.assertTrue(bo.say("start the evening means turn copper")["name_needed"])
         self.assertIn("issue", bo.say(words))
         self.assertIsNone(game.WORLD.over())
-        self.assertIn("lit a fire", bo.say("What happened last time?")["reply"])
-        self.assertEqual(game.SPARK.rows()[0].standing.uses_ok, 1)
+        self.assertIn("sparked the fire", bo.say("What happened last time?")["reply"])
+        self.assertEqual(game.SPARK.rows()[0].standing.uses_ok, 2)
 
     def test_only_live_fires_score(self):
-        self.at("Ann").say("clear the brush, then build a fire pit")
-        start = game.WORLD.of("Ann")["fed"]
-        with patch("time.time", return_value=start + 420):
+        self.at("Ann").say("add kindling, then spark, then add log")
+        with patch("time.time", return_value=game.WORLD.of("Ann")["fed"] + EMBERS_SECONDS):
             self.assertEqual(game.forest("Ann")["fires"], 1)
-        with patch("time.time", return_value=start + 1020):
+        self.at("Ann").say("put out the fire")
+        self.assertEqual(game.forest("Ann")["fires"], 0)
+        self.at("Ann").say("add kindling, then spark, then add log")
+        self.assertEqual(game.forest("Ann")["fires"], 1)
+        with patch("time.time", return_value=game.WORLD.of("Ann")["fed"] + COLD_SECONDS):
             self.assertEqual(game.forest("Ann")["fires"], 0)
-            self.at("Ann").say("relight the fire")
-            self.assertEqual(game.forest("Ann")["fires"], 1)
-        with patch("time.time", return_value=start + 2040):
-            self.at("Bo").say("build a fire pit")
-        with patch("time.time", return_value=start + 5000):
-            self.assertIn("1 lit clearing.", game.forest("Cy")["over"]["score"])
+            self.assertTrue(game.WORLD.over())
 
     def test_spirit_notices_the_place_without_proposing_a_spell(self):
         ann = self.at("Ann")
         self.assertIn("pines", ann.listen()["reply"])
-        ann.say("hang a lantern, then bring in the mist")
-        self.assertIn("moon", ann.listen()["reply"])
-        ann.say("clear the mist")
-        self.assertNotIn("mist", ann.listen()["reply"])
-        ann.say("clear the brush, then build a fire pit, then hang a kettle")
-        self.assertIn("kettle", ann.listen()["reply"])
-        with patch("time.time", return_value=game.WORLD.of("Ann")["fed"] + 1020):
-            self.assertIn("ashes", ann.listen()["reply"])
+        self.firelight("Ann")
+        self.assertIn("fire", ann.listen()["reply"])
+        name = game.WORLD.of("Ann")["name"]
+        game.WORLD.keep({**game.WORLD.held[name], "northern": {"color": "teal", "until": time.time() + 60}})
+        self.assertIn("sky", ann.listen()["reply"])
+        game.WORLD.keep({**game.WORLD.held[name], "northern": {"color": "teal", "until": time.time() - 1}})
+        self.assertNotIn("sky", ann.listen()["reply"])
+        ann.say("put out the fire")
+        self.assertIn("ashes", ann.listen()["reply"])
 
     def test_listening_interrupts_neither_a_lesson_nor_a_fire(self):
         self.assertEqual(self.at("Ann").listen()["cue"], "observe")
-        self.at("Ann").say("clear the brush, then build a fire pit")
+        self.at("Ann").say("add kindling, then spark, then add log")
         self.assertEqual(self.at("Ann").listen()["cue"], "observe")
-        self.at("Ann").say("gather wood")
-        with patch("time.time", return_value=game.WORLD.of("Ann")["fed"] + 430):
+        with patch("time.time", return_value=game.WORLD.of("Ann")["fed"] + EMBERS_SECONDS + 10):
             self.assertEqual(self.at("Ann").listen()["cue"], "observe")
         self.at("Ann").invent("keep the glow")
         self.assertNotIn("question", game.Dialogue("Ann").respond("listen", {}))
-        check = self.at("Ann").teach("add a log")
+        check = self.at("Ann").teach("add log")
         self.assertTrue(check["confirm"])
         self.assertNotIn("proposal", game.Dialogue("Ann").respond("listen", {}))
         self.assertTrue(self.confirm("Ann")["learned"])
+        self.woodfall("Ann")
         before = game.WORLD.of("Ann")
         count, standing = len(game.WORLD.issues), game.SPARK.known()
-        with patch("time.time", return_value=before["fed"] + 430):
+        with patch("time.time", return_value=before["fed"] + EMBERS_SECONDS + 10):
             for _ in range(3):
                 idea = self.at("Ann").listen()
                 self.assertNotIn("keep the glow", json.dumps(idea))
                 self.assertEqual(idea["cue"], "observe")
-        with patch("time.time", return_value=before["fed"] + 1020):
+        with patch("time.time", return_value=before["fed"] + COLD_SECONDS - 1):
             self.assertEqual(self.at("Ann").listen()["cue"], "observe")
         self.assertEqual(game.WORLD.of("Ann"), before)
         self.assertEqual(len(game.WORLD.issues), count)
         self.assertEqual(game.SPARK.known(), standing)
-        with patch("time.time", return_value=before["fed"] + 430):
+        with patch("time.time", return_value=before["fed"] + EMBERS_SECONDS + 10):
             self.at("Ann").say("keep the glow")
             self.assertEqual(logs(game.WORLD.of("Ann")), logs(before) - 1)
             self.assertEqual(game.last("Ann")["source"], "input")
-        with patch("time.time", return_value=before["fed"] + 860):
+        with patch("time.time", return_value=before["fed"] + 2 * (EMBERS_SECONDS + 10)):
             self.at("Ann").say("keep the glow")
-            self.assertEqual(logs(game.WORLD.of("Ann")), 0)
-        with patch("time.time", return_value=before["fed"] + 1290):
+            self.assertEqual(logs(game.WORLD.of("Ann")), logs(before) - 2)
+        with patch("time.time", return_value=before["fed"] + 3 * (EMBERS_SECONDS + 10)):
             self.assertEqual(self.at("Ann").listen()["cue"], "observe")
 
     def test_taught_tending(self):
         for player in ("Ann", "Bo"):
-            self.at(player).say("clear the brush, then build a fire pit")
-        self.assertIn("gather wood", game.last("Ann")["line"])
-        self.assertEqual(game.forest("Ann")["asks"][0], "gather wood")
-        self.at("Ann").say("gather wood")
-        self.assertEqual(game.forest("Ann")["asks"][0], "build a bench")
-        self.assertIn("add a log", game.forest("Ann")["asks"])
-        self.assertEqual(logs(game.WORLD.of("Ann")), 3)
+            self.at(player).say("add kindling, then spark, then add log")
+        self.bare("Bo")
+        self.assertIn("add log", game.forest("Ann")["asks"])
+        self.assertEqual(logs(game.WORLD.of("Ann")), 2)
         self.assertTrue(self.at("Ann").say("tend the fire")["ask"])
-        self.assertTrue(self.at("Ann").teach("add a log")["confirm"])
+        self.assertTrue(self.at("Ann").teach("add log")["confirm"])
         self.assertTrue(self.confirm("Ann")["learned"])
         self.assertNotIn("tend the fire", game.forest("Bo")["phrases"])
-        self.assertIn("out of logs", self.at("Bo").preview("tend the fire")["reply"])
+        self.assertIn("no dry wood", self.at("Bo").preview("tend the fire")["reply"])
         self.assertNotIn("tend the fire", game.forest("Bo")["asks"])
-        with patch("time.time", return_value=game.WORLD.of("Ann")["fed"] + 420):
+        with patch("time.time", return_value=game.WORLD.of("Ann")["fed"] + EMBERS_SECONDS):
             self.assertNotEqual(game.forest("Ann")["asks"][0], "tend the fire")
-        self.assertEqual(logs(game.WORLD.of("Ann")), 2)
+        self.assertEqual(logs(game.WORLD.of("Ann")), 1)
         standing = game.SPARK.known()
         self.at("Bo").say("tend the fire")
         self.assertEqual(game.SPARK.known(), standing)
         self.assertFalse(game.forest("Ann", since=0)["echoes"])
         self.assertEqual(game.last("Bo")["status"], "refused")
-        self.assertIn("out of logs", game.last("Bo")["line"])
-        with patch("time.time", return_value=game.WORLD.of("Ann")["fed"] + 420):
+        self.assertIn("no dry wood", game.last("Bo")["line"])
+        with patch("time.time", return_value=game.WORLD.of("Ann")["fed"] + EMBERS_SECONDS):
             self.assertNotIn("fire_words", game.forest("Ann"))
-        self.at("Cy").say("clear the brush, then build a fire pit, then gather wood")
+        self.at("Cy").say("add kindling, then spark, then add log")
         self.at("Cy").say("tend the fire")
         self.assertIn("added a log", game.forest("Ann", since=0)["echoes"][0][1])
+        self.woodfall("Bo")
         self.assertTrue(self.at("Ann").say("settle in for the night")["ask"])
-        self.assertTrue(self.at("Ann").teach("gather wood, tend the fire and hang a lantern")["confirm"])
-        self.assertIn("issue", self.confirm("Ann"))
+        self.assertTrue(self.at("Ann").teach("tend the fire, turn gold and add log")["confirm"])
+        self.assertTrue(self.confirm("Ann")["learned"])
         self.assertNotIn("settle in for the night", game.forest("Bo")["asks"])
         self.assertIn("issue", self.at("Bo").say("settle in for the night"))
-        self.assertEqual(logs(game.WORLD.of("Bo")), 2)
-        self.assertIn("lantern", game.WORLD.of("Bo")["things"])
-        self.assertIn("add a log", self.at("Bo").say("what does tend the fire mean?")["reply"])
-        old = game.WORLD.of("Bo")
-        with patch("time.time", return_value=old["fed"] + 1020):
-            self.assertNotIn("tend the fire", game.forest("Bo")["asks"])
-            self.assertNotIn("settle in for the night", game.forest("Bo")["asks"])
-            self.assertEqual(game.WORLD.of("Bo"), old)
-            self.at("Bo").say("add another log")
-            self.assertEqual(game.WORLD.of("Bo"), old)
-            relit = self.at("Bo").say("relight the fire")
-            self.assertEqual(fire(game.WORLD.of("Bo")), "blazing")
-            self.undo("Bo", relit)
-            self.assertEqual(game.WORLD.of("Bo"), old)
-
-    def test_pattern_review_shows_nested_steps_and_their_revisions(self):
-        visit = lambda move, **body: game.Dialogue("Bo").respond(move, body)
-        self.at("Ann").say("morning glow")
-        self.at("Ann").teach("clear the bench, then wear copper")
-        self.assertTrue(self.confirm("Ann")["learned"])
-        visit("say", text="build a bench")
-        question = visit("say", text="make a dappled tent")["question"]
-        review = visit("teach", question=question, text="build a tent, then morning glow")
-        self.assertIn("whatever you name", review["reply"])
-        self.assertIn("pitch a tent, then clear the bench, then wear copper", review["reply"])
-        before = game.WORLD.of("Bo")
-        self.repair("Ann")
-        self.at("Ann").teach("wear silver, then hang a lantern")
-        self.assertTrue(self.confirm("Ann")["learned"])
-        revised = visit("confirm", **review)
-        self.assertTrue(revised["confirm"])
-        self.assertNotEqual(revised["proposal"], review["proposal"])
-        self.assertIn("pitch a tent, then wear silver, then hang a lantern", revised["reply"])
-        self.assertNotIn("clear the bench", revised["reply"])
-        self.assertEqual(game.WORLD.of("Bo"), before)
-        self.assertTrue(visit("confirm", **revised)["learned"])
-        here = game.WORLD.of("Bo")
-        self.assertEqual(here["things"], ["brush", "bench", "tent", "lantern"])
-        self.assertEqual(here["lichen"], "silver")
-        self.assertIn("hang a hammock, then wear silver, then hang a lantern",
-                      self.at("Cy").preview("make a dappled hammock")["reply"])
+        self.assertEqual(logs(game.WORLD.of("Bo")), 1)
+        self.assertEqual(game.WORLD.of("Bo")["lichen"], "gold")
+        self.assertIn("add log", self.at("Bo").say("what does tend the fire mean?")["reply"])
+        self.at("Bo").say("put out the fire")
+        settled = game.WORLD.of("Bo")
+        self.assertNotIn("tend the fire", game.forest("Bo")["asks"])
+        self.assertNotIn("settle in for the night", game.forest("Bo")["asks"])
+        self.at("Bo").say("add another log")
+        self.assertEqual(game.WORLD.of("Bo"), settled)
+        relit = self.at("Bo").say("add kindling, then spark, then add log")
+        self.assertEqual(fire(game.WORLD.of("Bo")), "kindling")
+        self.undo("Bo", relit)
+        self.assertEqual(game.WORLD.of("Bo"), settled)
 
     def test_terrain_words_cannot_break_a_portable_spell(self):
         for i in range(3, 13):
-            game.enter("Hill " + chr(97+i), create=True)
+            game.enter("Hill " + chr(97+i))
         hill = self.at("Hill m")
-        self.assertEqual(game.WORLD.of("Hill m")["name"], "little pine clearing")
-        for actor, words, steps in ((hill, "hearthside gathering", "build a bench"),
-                                    (self.at("Ann"), "frost bloom", "wear silver")):
+        self.assertEqual(game.WORLD.of("Hill m")["name"], "little pine campsite")
+        for actor, words, steps in ((hill, "hearthside gathering", "add kindling, then spark, then add log"),
+                                    (self.at("Ann"), "frost bloom", "turn silver")):
             actor.invent(words)
             actor.teach(steps)
             self.assertTrue(actor.confirm(actor.question.version, try_now=False)["learned"])
@@ -2657,25 +2784,16 @@ class Spirit(unittest.TestCase):
                 turn = game.last(name)
                 self.assertEqual(turn["steps"][0]["place"], game.WORLD.of(name)["name"])
                 self.assertEqual(turn["spoken"], words)
-        # “the pine clearing” is a local alias here. Birch is a different destination.
-        self.assertNotIn("issue", hill.say("frost bloom at the birch clearing"))
+        # “the pine campsite” is a local alias here. Birch is a different destination.
+        self.assertNotIn("issue", hill.say("frost bloom at the birch campsite"))
         self.assertNotIn("issue", hill.say("frost bloom tomorrow"))
 
-    def test_compound_pattern_moves_only_the_named_object(self):
-        ann = self.at("Ann")
-        self.assertTrue(ann.say("make a moon bright bench")["ask"])
-        review = ann.teach("build a bench, then hang a lantern")
-        self.assertIn("whatever you name", review["reply"])
-        self.assertFalse(game.SPARK.known())
-        self.confirm("Ann")
-        self.at("Bo").say("make a moon bright hammock")
-        self.assertEqual(game.WORLD.of("Bo")["things"], ["brush", "hammock", "lantern"])
-
     def test_scene_and_step_evidence_do_not_credit_a_refused_draft(self):
+        self.by_firelight()
         ann = self.at("Ann")
-        ann.say("build a bench")
+        ann.say("turn teal")
         ann.invent("starseat")
-        ann.teach("build a bench, then hang a lantern")
+        ann.teach("turn teal, then turn gold")
         self.confirm("Ann")
         self.assertIn("Only 1 of 2", ann.trace("starseat", "last")["reply"])
         ann.say("starseat")
@@ -2683,124 +2801,99 @@ class Spirit(unittest.TestCase):
         self.assertEqual(len(trail["uses"]), 1)
         first, second = trail["attempts"]
         self.assertEqual(first["step_changes"], [False, True])
-        self.assertNotIn("lantern", first["scene"]["things"])
+        self.assertNotEqual(first["scene"].get("lichen"), "gold")
         self.assertEqual(second["outcome"], "unchanged")
         ann.invent("emberseat")
-        ann.teach("pitch a tent, then add a log")
+        # The first step works. The second needs dry wood, and none is left.
+        self.bare("Ann")
+        ann.teach("turn plum, then add log")
         self.confirm("Ann")
         trail = ann.trace("emberseat")["provenance"]
         self.assertFalse(trail["uses"])
         attempt, = trail["attempts"]
         self.assertEqual((attempt["outcome"], attempt["blocked_step"]), ("refused", 2))
         self.assertIsNone(attempt["step_changes"])
-        self.assertNotIn("tent", game.WORLD.of("Ann")["things"])
+        # The refused draft left the lichen as it was.
+        self.assertEqual(game.WORLD.of("Ann")["lichen"], "gold")
         self.assertIn("step 2", ann.trace("emberseat", "last")["reply"])
         self.assertIn("I stopped at step 2", ann.say("Do you remember emberseat?")["reply"])
 
-    def test_observations_follow_the_clearing_without_starting_a_lesson(self):
+    def test_observations_follow_the_campsite_without_starting_a_lesson(self):
         ann = self.at("Ann")
-        ann.say("build a bench")
-        self.assertIn("Yes", ann.say("Is there a bench here?")["reply"])
-        self.assertNotIn("Yes", self.at("Bo").say("Is there a bench here?")["reply"])
+        ann.say("add kindling, then spark, then add log")
+        self.assertIn("Yes", ann.say("Is there a fire pit here?")["reply"])
+        self.assertNotIn("Yes", self.at("Bo").say("Is there a fire pit here?")["reply"])
         for line in ("What do you see?", "I feel at home", "I wish we could stay"):
-            self.assertIn("bench", ann.say(line)["reply"])
+            self.assertEqual(set(ann.say(line)), {"reply"})
             self.assertIsNone(ann.question)
         self.assertEqual(len(game.WORLD.issues), 1)
 
-    def color_lesson(self, player, color, tail, effect="bring in the mist"):
-        draft = self.at(player).respond("say", {"text": f"{color} {tail} means wear {color}, then {effect}"})
-        self.assertTrue(draft.get("confirm"), draft)
-        saved = game.Dialogue(player).respond("confirm", dict(draft, source="save"))
-        self.assertTrue(saved.get("learned"), saved)
-
-    def test_color_family(self):
-        self.color_lesson("Ann", "silver", "veil")
-        cy = self.at("Cy")
-        self.assertTrue(cy.say("green veil")["ask"])
-        self.color_lesson("Bo", "copper", "veil")
-        self.assertNotIn("confirm", cy.say("pink veil"))
-        review = cy.respond("say", dict(text="Green veil.", visual=True))
-        self.assertTrue(review.get("confirm"), review)
-        self.assertIn("Shall I remember the pattern for the whole forest and try it here?", review["reply"])
-        self.assertEqual(review["demonstration"], dict(lichen="green", mist=True))
-        self.assertFalse(game.WORLD.issues)
-        self.assertEqual(len(game.SPARK.known()), 2)
-        cy.cancel()
-        self.assertEqual(len(game.SPARK.known()), 2)
-        cy.say("wear silver")
-        review = cy.respond("say", dict(text="Green veil."))
-        result = game.Dialogue("Cy").respond("confirm", review)
-        self.assertIn("issue", result)
-        self.assertTrue(game.WORLD.of("Cy")["mist"])
-        self.assertEqual(game.WORLD.of("Cy").get("lichen", "green"), "green")
-        self.assertEqual(game.last("Cy")["spoken"], "green veil")
-        a, b, family = chronicle.lessons(game.WORLD)
-        self.assertEqual(set(family["woven_from"]), {a["revision"], b["revision"]})
-        game.SPARK.load_grammar(game.WORLD.root / "grammar.json")
-        for color, lesson in (("green", family), ("silver", a), ("copper", b)):
-            words = color + " veil"
-            self.assertIn("issue", self.at("Bo").say(words))
-            self.assertEqual(game.last("Bo")["phrase"]["revision"], lesson["revision"])
-            self.assertIn("wear " + color, self.at("Bo").preview(words)["reply"])
-        self.assertNotIn("issue", cy.say("pink veil"))
-
-    def test_color_family_evidence(self):
-        self.color_lesson("Ann", "green", "dream")
-        self.color_lesson("Bo", "copper", "dream", "call the aurora")
-        cy = self.at("Cy")
-        self.assertNotIn("confirm", cy.say("silver dream"))
-        self.color_lesson("Ann", "green", "hush")
-        self.color_lesson("Bo", "copper", "hush")
-        review = cy.respond("say", dict(text="Silver hush."))
-        self.assertTrue(review.get("confirm"), review)
-        self.assertNotIn("confirm", cy.say("silver hush, then build a bench"))
-        edited = game.Dialogue("Cy").respond("teach", dict(review, text="just the mist"))
-        self.assertNotIn("color_pattern", edited["question"])
-        self.assertTrue(game.Dialogue("Cy").respond("confirm", edited)["learned"])
-        self.assertEqual(chronicle.lessons(game.WORLD)[-1]["form"], "silver hush at {P}")
-        self.assertNotIn("learned", game.Dialogue("Cy").respond("confirm", review))
-
-    def test_color_family_withdrawal(self):
-        from stewardship import snapshot, prepare, commit
-        self.color_lesson("Ann", "silver", "dream")
-        self.color_lesson("Bo", "copper", "dream")
-        review = self.at("Cy").respond("say", dict(text="green dream"))
-        self.assertTrue(review.get("confirm"), review)
-        saved = game.Dialogue("Cy").respond("confirm", dict(review, source="save"))
-        self.assertTrue(saved.get("learned"), saved)
-        self.assertFalse(game.WORLD.issues)
-        root = game.WORLD.root
-        before = snapshot(root)
-        after, counts, _ = prepare(before, "forget", "silver dream")
-        self.assertEqual(counts["dependent spells"], 1)
-        commit(root, before, after)
-        game.WORLD = World(root)
-        game.SPARK.load_grammar(root / "grammar.json")
-        self.assertTrue(game.Dialogue("Cy").respond("confirm", review)["stale"])
-        self.assertNotIn("issue", self.at("Cy").say("silver dream"))
-        self.assertIn("issue", self.at("Cy").say("copper dream"))
-
-    def test_variable_object(self):
-        self.assertTrue(self.at("Ann").say("make a cozy bench")["ask"])
-        draft = self.at("Ann").teach("build a bench, lay a rug, then hang a lantern")
-        self.assertIn("whatever you name", draft["reply"])
+    def test_a_named_thing_in_a_lesson_is_not_a_slot(self):
+        self.assertTrue(self.at("Ann").say("make a cozy fire pit")["ask"])
+        draft = self.at("Ann").teach("add kindling, then spark, then add log, then add log")
+        self.assertNotIn("whatever you name", draft["reply"])
         self.assertIn("issue", self.confirm("Ann"))
-        self.assertIn("make a cozy bench", game.forest("Ann")["phrases"])
-        self.assertNotIn("make a cozy bench", game.forest("Ann")["asks"])
-        self.assertNotIn("make a cozy hammock", game.forest("Ann")["phrases"])
-        self.assertNotIn("make a cozy hammock", game.forest("Cy")["phrases"])
+        self.assertIn("make a cozy fire pit", game.forest("Ann")["phrases"])
+        self.assertNotIn("make a cozy fire pit", game.forest("Ann")["asks"])
+        self.assertNotIn("make a cozy fire pit", game.forest("Cy")["phrases"])
         self.assertNotIn("make a cozy castle", game.forest("Cy")["phrases"])
-        self.assertIn("issue", self.at("Cy").say("make a cozy hammock"))
-        self.assertEqual(game.WORLD.of("Cy")["things"], ["brush", "hammock", "rug", "lantern"])
-        self.assertIn("hang a hammock", self.at("Cy").say("what does that mean?")["reply"])
+        self.assertIn("issue", self.at("Cy").say("make a cozy fire pit"))
+        self.assertEqual((game.WORLD.of("Cy")["things"], logs(game.WORLD.of("Cy"))), (["fire pit"], 1))
+        self.assertIn("add kindling, then spark, then add log", self.at("Cy").say("what does that mean?")["reply"])
         self.assertFalse(game.book("Bo")["words"])
-        self.assertEqual(game.book("Cy")["words"][0]["words"], "make a cozy hammock")
-        self.assertIn("cozy hammock", game.forest("Ann", since=0)["echoes"][0][1])
+        self.assertEqual(game.book("Cy")["words"][0]["words"], "make a cozy fire pit")
+        self.assertIn("cozy fire pit", game.forest("Ann", since=0)["echoes"][0][1])
         self.assertTrue(self.at("Bo").say("make a cozy castle")["ask"])
 
     def test_whole_request_after_teaching(self):
-        self.assertTrue(self.at("Ann").say("clear the dry brush, then light a fire")["ask"])
-        self.assertTrue(self.at("Ann").teach("build a fire pit")["confirm"])
+        self.assertTrue(self.at("Ann").say("light a fire, then add a log to the fire")["ask"])
+        self.assertTrue(self.at("Ann").teach("add kindling, then spark, then add log")["confirm"])
         self.assertIn("issue", self.confirm("Ann"))
-        self.assertEqual(game.WORLD.of("Ann")["things"], ["fire pit"])
+        self.assertEqual((game.WORLD.of("Ann")["things"], logs(game.WORLD.of("Ann"))), (["fire pit"], 1))
         self.assertFalse(game.WORLD.over())
+
+    def test_review_shows_nested_steps_and_their_revisions(self):
+        self.by_firelight()
+        visit = lambda move, **body: game.Dialogue("Bo").respond(move, body)
+        self.at("Ann").say("morning glow")
+        self.at("Ann").teach("turn plum, then turn copper")
+        self.assertTrue(self.confirm("Ann")["learned"])
+        visit("say", text="turn teal")
+        question = visit("say", text="dappled glow")["question"]
+        review = visit("teach", question=question, text="add kindling, then spark, then add log, then morning glow")
+        self.assertIn("add kindling, then spark, then add log, then turn plum, then turn copper", review["reply"])
+        before = game.WORLD.of("Bo")
+        self.repair("Ann")
+        self.at("Ann").teach("turn silver, then add log")
+        self.assertTrue(self.confirm("Ann")["learned"])
+        revised = visit("confirm", **review)
+        self.assertTrue(revised["confirm"])
+        self.assertNotEqual(revised["proposal"], review["proposal"])
+        self.assertIn("add kindling, then spark, then add log, then turn silver, then add log", revised["reply"])
+        self.assertNotIn("turn plum", revised["reply"])
+        self.assertEqual(game.WORLD.of("Bo"), before)
+        self.assertTrue(visit("confirm", **revised)["learned"])
+        here = game.WORLD.of("Bo")
+        # Kindling and a spark change nothing on a lit fire. Each log goes on.
+        self.assertEqual((here["things"], here["lichen"], logs(here)), (["fire pit"], "silver", 1))
+        self.assertIn("add kindling, then spark, then add log, then turn silver, then add log", self.at("Cy").preview("dappled glow")["reply"])
+
+    def test_a_guess_without_firelight_leaves_no_lesson_waiting(self):
+        talk = self.at("Ann")
+        question = talk.respond("say", {"text": "blue veil"})["question"]
+        reply = talk.respond("guess", {"question": question})
+        self.assertEqual(reply, {"reply": "Not without firelight.", "flicker": "blue"})
+        self.assertIsNone(talk.question)
+        self.assertEqual(talk.confirm(None), {"reply": "That lesson is no longer waiting."})
+        self.assertTrue(game.Dialogue("Ann").respond("teach", {"text": "turn blue"}).get("stale"))
+        self.assertTrue(game.Dialogue("Ann").respond("confirm", {"definition": "turn blue"}).get("stale"))
+        self.assertFalse(game.SPARK.known())
+        self.assertFalse(game.WORLD.issues)
+
+    def test_the_forest_shows_the_wood_lying_around(self):
+        def wood():
+            view = game.forest("Ann")
+            return next(c for c in view["campsites"] if c["name"] == view["you"])["logs"]
+        self.assertEqual(wood(), 3)
+        self.at("Ann").say("add kindling, then spark, then add log")
+        self.assertEqual(wood(), 2)

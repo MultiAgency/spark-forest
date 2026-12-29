@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "name": "next-step-and-guess",
+  "about": "Asked what can be done, the spirit suggests the fire's next step: spark once kindling is laid, a colour once it is lit. While it waits on its own guess for an unfamiliar word, a sentence it already knows sets the guess aside and is done; the word stays unlearned, and turning the next guess down leaves nothing learned.",
+  "steps": [
+    { "do":"open", "as":"fern",
+      "see": {
+        "fern.busy": false,
+        "fern.dialog": null,
+        "fern.draft": null,
+        "fern.focus": "body",
+        "fern.ideas": null,
+        "fern.job": "",
+        "fern.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "fern.map": "",
+        "fern.mode": "enter",
+        "fern.news": "",
+        "fern.picks": [],
+        "fern.placard": "",
+        "fern.reconnecting": false,
+        "fern.scene": "A campsite in the forest.",
+        "fern.send": "Enter",
+        "fern.sky": [],
+        "fern.text": "",
+        "fern.threads": "",
+        "fern.undo": false,
+        "fern.visitor": "",
+        "forest.fires": 0,
+        "forest.over": null,
+        "forest.rings": 0
+      } },
+    { "do":"say", "as":"fern", "text":"Fernwood",
+      "see": {
+        "fern.focus": "query",
+        "fern.line": "",
+        "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "fern.mode": "say",
+        "fern.scene": "Fernwood. The old pines are still. Here: nothing yet. The spirit keeps to the trees.",
+        "fern.send": "",
+        "fern.visitor": null,
+        "forest.Fernwood.fire": null,
+        "forest.Fernwood.last": null,
+        "forest.Fernwood.logs": 3,
+        "forest.Fernwood.look": "The old pines are still.",
+        "forest.Fernwood.sequence": null,
+        "forest.Fernwood.things": [],
+        "fern.posts": ["enter"]
+      } },
+    { "do":"press", "as":"fern", "button":"Enter Fernwood",
+      "see": {
+        "fern.focus": "text",
+        "fern.job": "The pine campsite · 3 logs",
+        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "fern.map": "",
+        "fern.placard": "Fernwood",
+        "fern.send": "Ask"
+      } },
+    { "do":"say", "as":"fern", "text":"add kindling",
+      "see": {
+        "fern.job": "Kindling waits in the pit · 3 logs",
+        "fern.line": "I added kindling.",
+        "fern.scene": "Fernwood. The old pines are still. Kindling waits in the pit. Here: fire pit. The spirit keeps to the trees.",
+        "fern.undo": true,
+        "forest.Fernwood.last": {"id":1,"status":"merged","line":"I added kindling.","undoable":1},
+        "forest.Fernwood.look": "The old pines are still. Kindling waits in the pit.",
+        "forest.Fernwood.things": ["fire pit"],
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"What can we do?",
+      "see": {
+        "fern.line": "Shall we spark? Open Ideas to see what else we could do.",
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"spark",
+      "see": {
+        "fern.job": "The kindling is catching · 3 logs",
+        "fern.line": "I sparked the fire.",
+        "fern.scene": "Fernwood. The old pines are still. The kindling is catching. Here: fire pit.",
+        "forest.Fernwood.fire": "kindling",
+        "forest.Fernwood.last": {"id":2,"status":"merged","line":"I sparked the fire.","undoable":2},
+        "forest.Fernwood.look": "The old pines are still. The kindling is catching.",
+        "forest.Fernwood.sequence": "add kindling, then spark",
+        "forest.fires": 1,
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"What can we do?",
+      "see": {
+        "fern.line": "Shall we turn gold? Open Ideas to see what else we could do.",
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"glowmoss",
+      "see": {
+        "fern.draft": {"mode":"teach","value":"add kindling, then spark","definition":"add kindling, then spark","approved":false},
+        "fern.job": "Nothing saved yet.",
+        "fern.line": "“glowmoss”… for what we just did: “add kindling, then spark”? Shall I remember it for the whole forest?",
+        "fern.mode": "confirm",
+        "fern.picks": ["Yes","No thanks"],
+        "fern.send": "Reply",
+        "fern.undo": false,
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"No",
+      "see": {
+        "fern.draft": {"mode":"teach","value":"turn gold","definition":"turn gold","approved":false},
+        "fern.job": "The spirit’s guess · Nothing saved yet.",
+        "fern.line": "Let me imagine it. “glowmoss” means turn gold. Shall I remember it for the whole forest and try it here?",
+        "fern.picks": ["Yes","Something else","No thanks"],
+        "fern.threads": "gold",
+        "fern.posts": ["guess"]
+      } },
+    { "do":"say", "as":"fern", "text":"turn blue",
+      "see": {
+        "fern.draft": null,
+        "fern.job": "The kindling is catching · 3 logs",
+        "fern.line": "The lichen turned blue.",
+        "fern.mode": "say",
+        "fern.picks": [],
+        "fern.scene": "Fernwood. The old pines are still. The spirit glows blue. The kindling is catching. Here: fire pit.",
+        "fern.send": "Ask",
+        "fern.threads": "blue",
+        "fern.undo": true,
+        "forest.Fernwood.last": {"id":3,"status":"merged","line":"The lichen turned blue.","undoable":3},
+        "forest.Fernwood.look": "The old pines are still. The spirit glows blue. The kindling is catching.",
+        "forest.Fernwood.sequence": "add kindling, then spark, then turn blue",
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"glowmoss",
+      "see": {
+        "fern.draft": {"mode":"teach","value":"add kindling, then spark, then turn blue","definition":"add kindling, then spark, then turn blue","approved":false},
+        "fern.job": "Nothing saved yet.",
+        "fern.line": "“glowmoss”… for what we just did: “add kindling, then spark, then turn blue”? Shall I remember it for the whole forest?",
+        "fern.mode": "confirm",
+        "fern.picks": ["Yes","No thanks"],
+        "fern.send": "Reply",
+        "fern.undo": false,
+        "fern.posts": ["say"]
+      } },
+    { "do":"press", "as":"fern", "button":"No thanks",
+      "see": {
+        "fern.draft": {"mode":"teach","value":"turn gold","definition":"turn gold","approved":false},
+        "fern.focus": "body",
+        "fern.job": "The spirit’s guess · Nothing saved yet.",
+        "fern.line": "Let me imagine it. “glowmoss” means turn gold. Shall I remember it for the whole forest and try it here?",
+        "fern.picks": ["Yes","Something else","No thanks"],
+        "fern.threads": "gold",
+        "fern.posts": ["guess"]
+      } },
+    { "do":"press", "as":"fern", "button":"No thanks",
+      "see": {
+        "fern.draft": null,
+        "fern.focus": "line",
+        "fern.job": "The kindling is catching · 3 logs",
+        "fern.line": "I’ll be here.",
+        "fern.mode": "say",
+        "fern.picks": [],
+        "fern.send": "Ask",
+        "fern.threads": "blue",
+        "fern.undo": true
+      } }
+  ]
+}

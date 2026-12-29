@@ -1,7 +1,7 @@
 // Exercise real user activation and the Web Audio graph in a disposable forest.
 import assert from "node:assert/strict";
 import { chromium, type Browser, type Page } from "playwright";
-import { ready, speak, withForest } from "./browser.ts";
+import { acquainted, arrive, light, ready, speak, unfamiliar, withForest } from "./browser.ts";
 import type { ForestHandle } from "./browser.ts";
 
 // One envelope scheduled on a voice, and how long its tail lasts.
@@ -61,7 +61,7 @@ function observeAudio() {
 
 async function signal(p: Page, audible: boolean) {
   await p.waitForFunction(on => contexts.at(-1)?.state === (on ? "running" : "closed"), audible);
-  const peaks = await p.evaluate(async () => {
+  const {peaks, clock} = await p.evaluate(async () => {
     const {sound} = await import("/sound.mjs");
     if (sound && window.meter?.context !== sound.ctx) {
       window.meter = sound.ctx.createAnalyser();
@@ -69,21 +69,40 @@ async function signal(p: Page, audible: boolean) {
     }
     meter.fftSize = 512;
     const samples = new Float32Array(meter.fftSize), peaks: number[] = [];
+    // Read only if the check fails: whether the audio clock ran while the meter listened.
+    const reading = () => ({state:meter.context.state, audio:meter.context.currentTime, wall:performance.now()});
+    const began = reading();
     for (let i=0; i<8; i++) {
       await new Promise(resolve => setTimeout(resolve, 40));
       meter.getFloatTimeDomainData(samples);
       peaks.push(Math.max(...samples.map(Math.abs)));
     }
-    return peaks;
+    return {peaks, clock:{began, ended:reading(), contexts:contexts.map(context => context.state)}};
   });
-  if (audible) assert(peaks.some(value => value > 0), "Silent master");
-  else assert(peaks.every(value => value === 0), "Audio survived mute");
+  const heard = `. Audio clock ${clock.began.audio.toFixed(3)} s to ${clock.ended.audio.toFixed(3)} s over ${
+    Math.round(clock.ended.wall - clock.began.wall)} ms, ${clock.began.state} to ${clock.ended.state}; contexts ${
+    clock.contexts.join(", ")}; peaks ${peaks.join(", ")}`;
+  if (audible) assert(peaks.some(value => value > 0), "Silent master" + heard);
+  else assert(peaks.every(value => value === 0), "Audio survived mute" + heard);
 }
 
 const notes = (p: Page) => p.evaluate(() => tones.splice(0));
 const pitches = (phrase: Note[]) => phrase.map(note => note.hz);
+// Each submitted line has its own two-note rise before any lesson audio.
+async function afterSubmissions(p: Page, count = 1) {
+  const heard = await notes(p);
+  for (let i = 0; i < count; i++) {
+    assert.deepEqual(heard.splice(0,2).map(({hz,ms}) => [hz,ms]), [[523,320],[784,420]]);
+  }
+  return heard;
+}
+
 async function ending(p: Page, phrase: Note[]) {
   assert.equal(phrase.length, 8, "Expected exactly one four-note phrase with overtones");
+  for (let i = 0; i < phrase.length; i += 2) {
+    assert(Math.abs(phrase[i+1]!.hz - phrase[i]!.hz * 2.002) < .001);
+    assert.equal(phrase[i+1]!.ms, 280);
+  }
   // Sample the fundamental shortly after the last attack, while both tails are audible.
   return p.evaluate(async ({hz, time}) => {
     meter.fftSize = 4096;
@@ -100,19 +119,23 @@ async function ending(p: Page, phrase: Note[]) {
 }
 
 async function spells(p: Page) {
-  await speak(p,"silver drift","teach");
-  await speak(p,"wear silver, then bring in the mist","confirm");
+  // The spirit's own magic wakes only by firelight. Learning and casting are both heard by it.
+  await light(p);
+  await p.waitForSelector('#scene[data-fire="kindling"]');
+  await notes(p);
+  await unfamiliar(p,"silver drift");
+  await speak(p,"wear silver, then turn blue","confirm");
   await speak(p,"Just remember it");
-  const learned = await notes(p);
+  const learned = await afterSubmissions(p,4); // Name, Edit, definition, approval.
   const soft = await ending(p, learned);
   assert.equal(learned[6]!.ms, 600);
 
   await speak(p,"what does silver drift mean?","preview");
-  assert.deepEqual(pitches(await notes(p)), pitches(learned.slice(0,4)));
+  assert.deepEqual(pitches(await afterSubmissions(p)), pitches(learned.slice(0,4)));
   await p.getByRole("button",{name:"Cancel",exact:true}).click();
-  assert.deepEqual(await notes(p), []);
+  assert.deepEqual((await notes(p)).map(({hz,ms}) => [hz,ms]), [[330,90]], "Only the Cancel tap");
   await speak(p,"silver drift");
-  const cast = await notes(p);
+  const cast = await afterSubmissions(p);
   assert.deepEqual(pitches(cast), pitches(learned));
   assert.equal(cast[6]!.ms, 1150);
   assert(learned[6]!.peak < cast[6]!.peak);
@@ -122,37 +145,35 @@ async function spells(p: Page) {
   console.log("Final note (dB), learned and cast",soft,full);
 
   await speak(p,"silver drift");
-  assert.deepEqual(await notes(p), [], "Unchanged cast");
-  await speak(p,"dawn drift means silver drift, then call the aurora","confirm");
+  assert.deepEqual(await afterSubmissions(p), [], "Unchanged cast");
+  await speak(p,"dawn drift means silver drift, then turn gold","confirm");
   await speak(p,"Yes, try it");
-  const together = await notes(p);
+  const together = await afterSubmissions(p,2);
   assert.equal(together.length, 8);
   assert.equal(together[6]!.ms, cast[6]!.ms);
   assert.equal(together[6]!.peak, cast[6]!.peak);
   assert.deepEqual(pitches(together.slice(0,4)), pitches(learned.slice(0,4)));
 
-  await speak(p,"still mist means bring in the mist","confirm");
+  // Already gold from the trial before it, so this one changes nothing.
+  await speak(p,"still sky means turn gold","confirm");
   await speak(p,"Yes, try it");
-  assert.deepEqual(await notes(p), [], "Unchanged trial");
-  await speak(p,"hungry glow means build a fire pit, then add a log","confirm");
-  await speak(p,"Yes, try it");
-  assert.deepEqual(await notes(p), [], "Refused trial");
-  await speak(p,"emberveil means build a fire pit","confirm");
-  await speak(p,"Yes");
-  await notes(p);
-  assert.match(await speak(p,"what does emberveil mean?","preview"), /lose the forest/);
-  assert.deepEqual(await notes(p), [], "Forest-loss preview");
-  await p.getByRole("button",{name:"Cancel",exact:true}).click();
+  assert.deepEqual(await afterSubmissions(p,2), [], "Unchanged trial");
+  // Even a full supply cannot feed a fire four times in one trial.
+  await speak(p,"hungry glow means add log, then add log, then add log, then add log","confirm");
+  assert.match(await speak(p,"Yes, try it"), /learned the spell.*(?:out of logs|no dry wood)/i);
+  assert.deepEqual(await afterSubmissions(p,2), [], "Refused trial");
 }
 
 async function hearth(p: Page, advance: ForestHandle["advance"]) {
-  await speak(p,"clear the brush, then build a fire pit");
-  await p.waitForSelector('#scene[data-fire="blazing"]');
+  // Only a fed fire burns long enough to reach embers.
+  await light(p);
+  await speak(p,"add log");
+  await p.waitForSelector('#scene[data-fire="kindling"]');
   // Force one crackle on each tick for both stages. Reload restores randomness.
   await p.evaluate(() => { Math.random = () => .05; crackles.length = 0; });
   await p.waitForFunction(() => crackles.length);
   const blaze = await p.evaluate(() => crackles[0]!);
-  advance(420);
+  advance(2700);
   await p.waitForSelector('#scene[data-fire="embers"]');
   await p.evaluate(() => { crackles.length = 0; });
   await p.waitForFunction(() => crackles.length);
@@ -162,6 +183,7 @@ async function hearth(p: Page, advance: ForestHandle["advance"]) {
 
 async function check(browser: Browser, {url, advance}: ForestHandle) {
   const p = await browser.newPage({reducedMotion:"reduce",hasTouch:true});
+  await acquainted(p);
   p.setDefaultTimeout(15000);
   const errors: string[] = [];
   p.on("pageerror", error => errors.push(error.message));
@@ -175,6 +197,8 @@ async function check(browser: Browser, {url, advance}: ForestHandle) {
   const count = async (n: number) => assert.equal(await p.evaluate(() => contexts.length), n);
   async function reload(on: boolean) {
     await p.reload();
+    // Enter without spending the first trusted gesture that restores sound.
+    await p.locator("body.exploring #glades .glade.mine").dispatchEvent("click");
     await ready(p,"say");
     await pressed(on);
     await count(0);
@@ -182,7 +206,7 @@ async function check(browser: Browser, {url, advance}: ForestHandle) {
 
   await p.goto(url);
   await ready(p,"enter");
-  await speak(p,"Alder");
+  await arrive(p,"Alder");
   await pressed(false);
   await count(0);
   await toggle.click();
@@ -198,8 +222,8 @@ async function check(browser: Browser, {url, advance}: ForestHandle) {
   await p.keyboard.press("a");
   await count(1);
   assert.deepEqual(await notes(p), [], "Restoring sound should not chime");
-  // Playwright keeps background pages visible. Drive the same visibility
-  // events as discovery.ts and check the real context on each transition.
+  // Playwright keeps background pages visible. Drive the visibility events
+  // by hand and check the real context on each transition.
   const visibility = (hidden: boolean) => p.evaluate(value => {
     Object.defineProperty(document,"hidden",{configurable:true,value});
     document.dispatchEvent(new Event("visibilitychange"));
@@ -229,7 +253,7 @@ async function check(browser: Browser, {url, advance}: ForestHandle) {
   assert.equal(await p.evaluate(() => contexts.filter(c => c.state !== "closed").length), 1);
   await notes(p);
   await speak(p,"what does silver drift mean?","preview");
-  assert.equal((await notes(p)).length, 4, "Duplicate preview after rapid toggles");
+  assert.equal((await afterSubmissions(p)).length, 4, "Duplicate preview after rapid toggles");
   await toggle.click();
   await signal(p,false);
   assert.equal(await p.evaluate(() => localStorage.getItem("spark-sound")), "off");
@@ -267,7 +291,7 @@ async function check(browser: Browser, {url, advance}: ForestHandle) {
   assert.deepEqual(errors, []);
 }
 
-await withForest({setup:'game.enter("Alder", create=True)\ngame.enter("Moss", create=True)'}, async forest => {
+await withForest({setup:'game.enter("Alder")\ngame.enter("Moss")'}, async forest => {
   const browser = await chromium.launch({
     args:["--enable-unsafe-swiftshader","--autoplay-policy=document-user-activation-required"]});
   try { await check(browser, forest); }

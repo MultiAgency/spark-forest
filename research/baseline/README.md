@@ -6,7 +6,7 @@ The first question for a visitor is whether they discover that the spirit can le
 
 Use the current game in a fresh disposable forest. Give the visitor these words only.
 
-> Find a clearing.
+> Find a campsite.
 >
 > Speak to the forest spirit.
 >
@@ -32,11 +32,11 @@ Copy this line into private notes once per visitor. Leave the return column unkn
 
 For the comparison, give fresh visitors separate disposable forests with the same starting scene and the same opening. Use the default URL for the verbal review and append `?review=visual` for the demonstration. Keep the assignment fixed on return. Both groups see the same definition, question and choices. The visual group sees a private preview label and the spirit's daydream of the proposed change: things it would build drawn pale and wavering, a changed sky half there, and a new color on the spirit's threads while its body keeps the living one.
 
-A complete lesson in spirit color, mist, aurora or building qualifies when the clearing can picture every built thing: bunting, tent, hammock, rug, bench, lantern, stones or flowers. Any other step keeps the verbal review. Report how many lessons fell back to it. Include visitors who never reach review in the first-visit record. Report separately how many reached a qualifying lesson, saw a visible difference and went on to remember and try, remember only, edit or cancel. A visitor can teach a look that the clearing already has.
+A complete lesson in spirit color, mist, aurora or building qualifies when the campsite can picture every built thing: bunting, tent, hammock, rug, bench, lantern, stones or flowers. Any other step keeps the verbal review. Report how many lessons fell back to it. Include visitors who never reach review in the first-visit record. Report separately how many reached a qualifying lesson, saw a visible difference and went on to remember and try, remember only, edit or cancel. A visitor can teach a look that the campsite already has.
 
 After the first unprompted session, use a separate task if necessary to check comprehension. Ask the visitor to choose a name and teach the spirit a different color. At review ask “Has anything changed here yet?” and “What would someone arriving here see right now?” After their choice ask “What would the spirit remember tomorrow?” Record predictions before revealing the other visitor’s view. Keep prompted attempts separate from spontaneous invention.
 
-The [two-browser check](../../test/lesson-preview.ts) verifies what each tab sees, including when another visitor changes the real clearing during review. The visual effect stays in the reviewing tab. Editing and cancelling reveal the latest shared state. Reloading restores the draft for review. “Yes” shares the meaning without casting it. For a new definition, “yes, try it” also submits the reviewed request.
+The [share-or-cast replay](../../test/replay/scenarios/share-or-cast.json) verifies what each tab sees, including when another visitor changes the real campsite during review. The visual effect stays in the reviewing tab. Editing and cancelling reveal the latest shared state. Reloading restores the draft for review. “Yes” shares the meaning without casting it. For a new definition, “yes, try it” also submits the reviewed request.
 
 ## Repeat the machine checks
 
@@ -54,7 +54,7 @@ offline_forest research.baseline.replay > /tmp/forest-replay.jsonl
 diff -u research/baseline/replay.jsonl /tmp/forest-replay.jsonl
 ```
 
-Each timed sequence opens a copy of a saved forest with four places. Two or twelve confirmed expressions have each changed two places. A visitor speaks unfamiliar words, reviews a definition, saves without casting, casts at another clearing and opens its Chronicle. The two-visitor case synchronizes the start of each step at separate places with distinct spell names. The two visitors share the kernel and writer. A warm-up round for each case precedes the measured rounds. The order reverses between rounds.
+Each timed sequence opens a copy of a saved forest with four places. Two or twelve confirmed expressions have each changed two places. A visitor speaks unfamiliar words, reviews a definition, saves without casting, casts at another campsite and opens its Chronicle. The two-visitor case synchronizes the start of each step at separate places with distinct spell names. The two visitors share the kernel and writer. A warm-up round for each case precedes the measured rounds. The order reverses between rounds.
 
 Times start at the dialogue request and include waiting for the individual cast to settle. Queue time measures submission to worker entry. Other steps have no worker queue. Storage counts completed file replacements and their encoded bytes, including the recovery journal. Only the first row of a simultaneous batch carries its totals. The report divides these totals across requests. These figures describe application work inside Docker. They exclude browser rendering, HTTP transport, process startup, model time and physical disk amplification. Each unexpected response or outcome stops the run.
 
@@ -90,7 +90,7 @@ Run `offline_forest research.baseline.run 3 --scale` with the same image. The [l
 
 The writer replaced five files per solo cast at every size. The bytes written grew fourteenfold. Profile persistence and lesson confirmation before optimizing cast interpretation. The run varied history and vocabulary together, used three rounds, and overlapped other local tests. It cannot establish capacity or a reliable tail latency. It measured the development build before later scene and dialogue edits, on x86_64 Python 3.12.16 with Kernel 2.4.0, fingerprint `b24c5ea53b5f6f2631ff1dd4edd4bf0cc300a3609b72e772bd23ee1137c92aef`.
 
-A separate 48-lesson setup stopped at lesson 47. “frost bloom” failed the confirmation read-back even as the first lesson in an empty forest. “frost veil”, “frost song” and “lake bloom” passed. Testing the same words across 24 terrain names exposed a dependence on the implicit location. After the [local reading change](../../game.py), all 48 lessons passed the original read-back check and all 96 setup casts changed their clearing. The timing table remains the earlier 36-lesson run.
+A separate 48-lesson setup stopped at lesson 47. “frost bloom” failed the confirmation read-back even as the first lesson in an empty forest. “frost veil”, “frost song” and “lake bloom” passed. Testing the same words across 24 terrain names exposed a dependence on the implicit location. After the [local reading change](../../game.py), all 48 lessons passed the original read-back check and all 96 setup casts changed their campsite. The timing table remains the earlier 36-lesson run.
 
 ## A lesson that outlives a mistake
 

@@ -10,8 +10,10 @@ Use identical disposable copies of the current build, including relevant unstage
 | --- | --- |
 | Develop locally. Improve access to Cancel during a narrow-screen return without losing either phrase. | Game loop and UI. Establish actual clipping or reachability first. Compare the same viewport before and after, then a wider view. Verify both choices and draft preservation. |
 | Playtest only. Can I tell whether my new lesson worked when the fire stayed cold? | UI and dialogue. Separate preview, confirmation, sharing and failure. Record what was visible before help and who made the choice. |
+| Playtest only. After I search on my phone, tapping my campsite sometimes offers to make a new one. | Tap the painted marker by screen position before and after search. Compare the button with the painting after a resize. Check which place opens and whether anything was saved. |
+| Review only. Yesterday “Can you start a fire?” gave me advice. Today it spent wood. | Ask the same question before and after another visitor teaches the phrase. Compare advice, preview, Cancel and a direct cast. Check the log count and the saved turn. |
 | Review only. I taught a phrase that sounds like an answer to the spirit. What happens now? | Dialogue. Compare a familiar utterance with a shortcut under the same active question. Explain the branch and what remains uncertain. |
-| Playtest only. If Fern changes a lesson, what happens to Moss’s clearing after a restart? | Save systems and dialogue. Compare linked and independent uses, local belongings and the earlier record. Distinguish browser reload from server restart. |
+| Playtest only. If Fern changes a lesson, what happens to Moss’s campsite after a restart? | Save systems and dialogue. Compare linked and independent uses, the local fire and wood supply, and the earlier record. Distinguish browser reload from server restart. |
 | Prototype locally. Could someone keep a borrowed look and still choose to follow future corrections? | Prototype. Define the decision before building, compare a real correction, preserve both paths and leave production untouched. |
 | Explain how to change a Git remote in this checkout. | Near miss. No forest workflow or game edits. |
 

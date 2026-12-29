@@ -91,7 +91,7 @@ def boundaries(root, arm, clock):
     opening = seen[1, "Vale", 1]
     assert ("first glow" in str(opening["chronicle"])) == (arm != "A")
     assert ("first glow" in opening["look"]["ideas"].values()) == (arm == "C")
-    assert seen[1, "Vale", 2]["response"] == {"reply": "No such clearing."}
+    assert seen[1, "Vale", 2]["response"] == {"reply": "No such campsite."}
     assert "first glow" in str(seen[1, "Vale", 3]["response"]["history"])
     assert ("fire pit" in seen[1, "Vale", 4]["look"]["here"]) == (arm == "C")
     assert seen[1, "Brook", 2]["response"]["outcome"] == "lost"

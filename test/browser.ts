@@ -33,6 +33,17 @@ export interface ForestHandle {
 export type Play = (forest: ForestHandle) => Promise<void>;
 export type Shoot = (page: Page, name: string) => Promise<Buffer | void>;
 
+// A visitor the spirit has already met. Only a first-arrival check begins as a stranger.
+export async function acquainted(visitor: Pick<Page, "addInitScript">): Promise<void> {
+  await visitor.addInitScript(() => {
+    // The spirit has come out for this visitor, and their spellbook has turned up.
+    try {
+      localStorage.setItem("spark-met", "true");
+      localStorage.setItem("spark-deeds", '["lit","kept","home"]');
+    } catch { /* A visit without storage stays a stranger. */ }
+  });
+}
+
 export function ready(page: Page, mode?: Mode): Promise<void> {
   const selector = '#form[aria-busy="false"]' + (mode ? `[data-mode="${mode}"]` : "");
   return page.locator(selector).waitFor();
@@ -51,6 +62,38 @@ export async function speak(page: Page, text: string, mode: Mode="say"): Promise
     throw new Error(`Expected ${mode}. Spirit replied “${await page.innerText("#line")}”`, {cause});
   }
   return page.innerText("#line");
+}
+
+// Say words the spirit has not been taught, and come to teaching them. It may guess at them first, and Edit turns
+// its guess into a lesson to write.
+export async function unfamiliar(page: Page, words: string): Promise<void> {
+  await submit(page, words);
+  await page.locator('#form[aria-busy="false"]:is([data-mode="teach"], [data-mode="confirm"])').waitFor();
+  if (await page.locator('#form[data-mode="confirm"]').count()) await speak(page, "Edit", "teach");
+}
+
+// An arrival opens on the forest. Go down into the campsite whose path this visitor took, unless the page is already there.
+// By keyboard, since headless WebKit here misplaces mouse clicks.
+export async function goIn(page: Page, mode: Mode = "say"): Promise<void> {
+  const mine = page.locator("body.exploring #glades .glade.mine");
+  await page.locator(`#form[aria-busy="false"][data-mode="${mode}"]`).or(mine).first().waitFor();
+  if (await mine.isVisible()) {
+    await mine.focus();
+    await page.keyboard.press("Enter");
+  }
+  await ready(page, mode);
+}
+
+// Lay kindling and spark it: the fire's two built-in steps. Returns what the spirit said to the spark.
+export async function light(page: Page): Promise<string> {
+  await speak(page, "add kindling");
+  return speak(page, "spark");
+}
+
+// Take a path, then go down from the forest into its campsite.
+export async function arrive(page: Page, title: string): Promise<void> {
+  await submit(page, title);
+  await goIn(page);
 }
 
 const docker = (...args: string[]) => execFileSync("docker", args, {encoding:"utf8"}).trim();
@@ -100,7 +143,7 @@ ${serve}
     await start(new URL(url).port);
   }
   try {
-    for (const file of fs.readdirSync(root).filter(f => f.endsWith(".py")))
+    for (const file of fs.readdirSync(root).filter(f => f.endsWith(".py") || f === "colours.json"))
       fs.copyFileSync(path.join(root,file), path.join(dir,file));
     fs.cpSync(path.join(root,"web"), path.join(dir,"web"), {recursive:true});
     fs.mkdirSync(path.join(dir,"state"));

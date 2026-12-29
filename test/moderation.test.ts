@@ -8,8 +8,8 @@ import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import * as Schema from "effect/Schema";
 import { Conversation, type Heard as Reply, type Request } from "../web/src/conversation.ts";
-import { Clearing, Forest, Volume } from "../web/src/contract.ts";
-import { clearingModel } from "../web/src/clearing-model.ts";
+import { Forest, Volume } from "../web/src/contract.ts";
+import { campsiteModel } from "../web/src/campsite-model.ts";
 import { scene } from "../web/src/art.ts";
 import { contract, type Heard, type Json } from "./contracts/shapes.ts";
 
@@ -34,7 +34,6 @@ test("the browser reads every reply moderation can make of the ones it already r
 test("the projections cover each thing moderation withholds", () => {
   const bodies = every.map(reply => reply.body);
   const some = (find: (value: Record<string, Json>) => boolean) => bodies.some(body => has(body, find));
-  assert.ok(some(v => "sign" in v && v.sign === null && Array.isArray(v.things)), "a withdrawn sign");
   assert.ok(some(v => "spell" in v && v.spell === null && "status" in v), "a withdrawn receipt spell");
   assert.ok(some(v => "question" in v && (v.question as Record<string, Json> | null)?.words === null), "a withdrawn question");
   assert.ok(some(v => "reading" in v && v.words === null), "a withdrawn reading");
@@ -46,12 +45,9 @@ test("the projections cover each thing moderation withholds", () => {
 });
 
 test("what moderation never sends is still refused", () => {
-  const forest = kept.find(reply => reply.endpoint === "forest" && (reply.body as { clearings: Json[] }).clearings.length)!.body as { clearings: Record<string, Json>[] };
-  const withHome = (home: Record<string, Json>) => ({ ...forest, clearings: [{ ...forest.clearings[0]!, ...home }] });
+  const forest = kept.find(reply => reply.endpoint === "forest" && (reply.body as { campsites: Json[] }).campsites.length)!.body as { campsites: Record<string, Json>[] };
+  const withHome = (home: Record<string, Json>) => ({ ...forest, campsites: [{ ...forest.campsites[0]!, ...home }] });
   const refuses = (body: unknown, read: Schema.Top = Forest) => assert.throws(() => Schema.decodeUnknownSync(read as typeof Forest)(body));
-  refuses(withHome({ sign: "mind the embers" }));
-  refuses(withHome({ sign: {} }));
-  refuses(withHome({ sign: { text: null } }));
   refuses(withHome({ terrain: "swamp" }));
   refuses(withHome({ terrain: null }));
   refuses(withHome({ terrain: "[withdrawn] pines" }));
@@ -108,15 +104,14 @@ test("words the keeper refused are not carried into the next request", () => {
   assert.ok(!("about" in next.extra), "the refused topic is gone");
 });
 
-test("a clearing draws with its sign, ground or fire withdrawn", () => {
-  const forest = kept.find(reply => reply.endpoint === "forest" && (reply.body as { you: Json }).you)!.body as { you: string; clearings: Record<string, Json>[] };
-  const mine = forest.clearings.find(c => c.name === forest.you)!;
-  for (const home of [{ sign: null, things: ["sign"] }, { terrain: "[withdrawn]" }, { fire: "[withdrawn]", lit: true, things: ["fire pit"] }]) {
-    const data = Schema.decodeUnknownSync(Forest)({ ...forest, clearings: [{ ...mine, ...home }] });
-    const model = clearingModel(data);
+test("a campsite draws with its ground or fire withdrawn", () => {
+  const forest = kept.find(reply => reply.endpoint === "forest" && (reply.body as { you: Json }).you)!.body as { you: string; campsites: Record<string, Json>[] };
+  const mine = forest.campsites.find(c => c.name === forest.you)!;
+  for (const home of [{ terrain: "[withdrawn]" }, { fire: "[withdrawn]", lit: true, things: ["fire pit"] }]) {
+    const data = Schema.decodeUnknownSync(Forest)({ ...forest, campsites: [{ ...mine, ...home }] });
+    const model = campsiteModel(data);
     assert.ok(model);
     const drawn = scene(model);
     assert.doesNotMatch(drawn, /undefined|null|NaN/, JSON.stringify(home));
   }
-  assert.equal(Schema.decodeUnknownSync(Clearing)({ ...mine, sign: null }).sign, null);
 });
