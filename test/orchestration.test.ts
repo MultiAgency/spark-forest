@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { run } from "./run.ts";
+import { part } from "./part.ts";
 import { parse, Usage } from "./replay/options.ts";
 import os from "node:os";
 import { keep } from "./replay/baselines.ts";
@@ -61,6 +62,22 @@ function kept() {
   const files = [path.join(root, "test/contracts/corpus.json"), ...fs.readdirSync(scenarios).map(file => path.join(scenarios, file))];
   return files.map(file => [file, fs.statSync(file).mtimeMs, fs.statSync(file).size]);
 }
+
+test("the parts of a run are the whole of it, with nothing twice", () => {
+  const all = Array.from({length:41}, (_, index) => `s${index}`);
+  for (const shares of [1, 2, 3, 4, 41]) {
+    const parts = Array.from({length:shares}, (_, index) => part(all, `${index + 1}/${shares}`));
+    assert.deepEqual(parts.flat().sort(), [...all].sort());
+    assert.ok(parts.every(share => share.length), "no part is empty");
+  }
+  for (const share of ["", "0/4", "5/4", "1/0", "1/42", "1", "1/4/2", "a/b", "-1/4", "01/4"]) assert.throws(() => part(all, share), RangeError, share);
+});
+
+test("one share of the scenarios is asked for alone", () => {
+  assert.deepEqual(parse(["--part=2/3", "--heard=h.json"], known), {capture:false, corpus:false, jobs:4, names:["undo"], heard:"h.json"});
+  for (const args of [["--part=1/3", "undo"], ["--part=1/3", "--corpus"], ["--part=1/3", "--capture"], ["--part=4/3"], ["--part="], ["--heard="]])
+    assert.throws(() => parse(args, known), Usage, args.join(" "));
+});
 
 test("the replayer ends a bad request before it replays or writes anything", () => {
   const before = kept();

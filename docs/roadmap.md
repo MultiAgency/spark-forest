@@ -2,16 +2,17 @@
 
 [Product strategy](strategy.md) · [Playtest guide](../.agents/skills/spark-forest/references/playtest.md) · [Research notes](research.md)
 
-## First work cycle
+## Still to do
 
 Follow the [strategic plan](strategy.md#investment-order). Keep the current build as the comparison for each design change.
 
+- [ ] Finish the outstanding acceptance checks for [Milestone 3](#milestone-3-a-place-by-firelight) and [Milestone 4](#milestone-4-the-forest-at-a-glance).
 - [ ] Capture an [uncoached first visit and a return](../research/baseline/README.md#first-visit-and-return). Record the first attempted spell, what the visitor expected to persist and any help offered. Include visits without teaching.
-- [x] Save a [repeatable kernel benchmark and deterministic lesson replay](../research/baseline/README.md). Include the starting scene, later use, correction and actual outcome.
-- [x] Check the [opt-in private demonstration](../test/replay/scenarios/share-or-cast.json) across two browsers, including cancellation, concurrent changes, reduced motion and the difference between saving and casting.
 - [ ] Compare [verbal and visual review](../research/baseline/README.md#private-visual-review) with fresh visitors. Keep the default verbal until visitors can tell what the forest will remember and what others can see.
 - [ ] Run the gift comparison below with fresh participants. Record their own descriptions before asking about the spell.
 - [ ] Review the evidence together. Pick one change to keep or revert, document the reason and identify the next unanswered question.
+
+Two tools are ready for these: a [repeatable kernel benchmark and deterministic lesson replay](../research/baseline/README.md), and a check of the [opt-in private demonstration](../test/replay/scenarios/share-or-cast.json) across two browsers.
 
 For a comparison across communities, [record the founding history of each repository fork](research.md#independent-forests), its population and what each successor could discover. Test that teaching in one forest leaves the others unchanged unless the study explicitly introduces those words.
 
@@ -93,6 +94,8 @@ Choose a scene when the change touches it. The [playtest guide](../.agents/skill
 - Revisit after undo, a correction, renaming and regrowth. Retire misleading examples and stale markers. One new discovery merits one response.
 
 ### Trust in a shared language
+
+No visitor can correct a spell today. A check here that needs a correction has to seed one, as `Spirit.repair` in [kernel.py](../test/kernel.py) does.
 
 **Can someone predict the next cast before sharing?** The [scripted comparison](research.md#two-ways-to-keep-a-look) verified both outcomes. The woven cue is live. Keep the extra sentence for plain steps in a disposable prototype until we observe people using it.
 

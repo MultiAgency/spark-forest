@@ -370,30 +370,6 @@ class Spirit(unittest.TestCase):
         self.assertEqual(game.SPARK.known(), before)
         self.assertIn("add kindling, then spark, then add log", self.at("Bo").preview("dawn ring")["reply"])
 
-    def test_spells_of_the_old_fire_are_forgotten_when_a_save_opens(self):
-        self.by_firelight()
-        ann = self.at("Ann")
-        for words, meaning in (("warm hands", "add log"), ("glow", "turn gold"), ("long night", "warm hands, then turn silver")):
-            ann.invent(words)
-            ann.teach(meaning)
-            self.assertTrue(self.confirm("Ann")["learned"])
-        path = game.WORLD.root / "grammar.json"
-        rows = json.loads(path.read_text())
-        # "warm hands" as an older forest taught it: feeding the fire, a tool the forest no longer has.
-        for row in rows:
-            if row["provenance"]["form"] == "warm hands at {P}":
-                row["meaning"] = [["feed" if part == "add" else part for part in atom] for atom in row["meaning"]]
-        path.write_text(json.dumps(rows))
-        game.SPARK.load_grammar(path)
-        # The spell and the one built on it are gone, and stay gone. The colour survives.
-        self.assertEqual(game.SPARK.forgotten, {"warm hands at {P}", "long night at {P}"})
-        self.assertEqual([p["form"] for p in game.SPARK.known()], ["glow at {P}"])
-        self.assertEqual([r["provenance"]["form"] for r in json.loads(path.read_text())], ["glow at {P}"])
-        game.SPARK.load_grammar(path)
-        self.assertFalse(game.SPARK.forgotten)
-        self.assertIn("issue", self.at("Bo").say("glow"))
-        self.assertTrue(self.at("Bo").say("warm hands")["ask"])
-
     def test_independent_clauses_cannot_discredit_or_promote_a_lesson(self):
         self.by_firelight()
         self.at("Ann").invent("evening bells")
@@ -1871,7 +1847,7 @@ class Spirit(unittest.TestCase):
         latest = [dict(turn, at=220, spoken="mistfall"), dict(turn, at=339, spoken="nightfall")]
         for interruption in (dict(status="refused"), dict(status="undone"), dict(retired=True),
                              dict(outcome="unchanged"), dict(campsite="elsewhere"), dict(at=100),
-                             dict(steps=[dict(tool="supply", thing="timber")]), dict(performed=[None])):
+                             dict(performed=[None])):
             with self.subTest(interruption=interruption):
                 barrier = {**turn, "at":150, **interruption}
                 self.assertEqual(game.recent_sequence(mine, [turn, barrier, *latest]), "mistfall, then nightfall")

@@ -27,7 +27,7 @@ from unittest.mock import patch
 for name in ("Fern", "Moss", "Ash"):
     game.enter(name)
     place = game.WORLD.of(name)
-    place.update(things=world.current(["fire pit"]), fed=world.time.time() - world.COLD_SECONDS)
+    place.update(things=["fire pit"], fed=world.time.time() - world.COLD_SECONDS)
     assert world.fire(place) == "cold"
     assert world.logs(place) == 3
     game.WORLD.keep(place)

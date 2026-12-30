@@ -14,8 +14,8 @@ from language import (
 )
 from spark import SPARKED, Spark
 from world import (
-    AURORA_SECONDS, FIRE_TEXT, LAID, LICHEN, LIT, RETIRED, CannotTend, Change, World,
-    aurora, current, danger, fire, light, lit, location, logs, look as seen_in, map_mark, names, place_name, visitor_name,
+    AURORA_SECONDS, FIRE_TEXT, LAID, LICHEN, LIT, CannotTend, Change, World,
+    aurora, danger, fire, light, lit, location, logs, look as seen_in, map_mark, names, place_name, visitor_name,
     FIRELIGHT,
     valid_title,
 )
@@ -51,10 +51,6 @@ def start(world: World):
     WORLD = world
     with world.batch():
         SPARK = Spark(world.root / "grammar.json", lambda rows: WORLD.put(WORLD.root / "grammar.json", rows))
-        # Spells of the old fire are forgotten in the same save. Their turns stay in the Chronicle.
-        if SPARK.forgotten:
-            world.lessons = [dict(row, retired=True) if row["form"] in SPARK.forgotten else row for row in world.lessons]
-            world.put(world.root / "lessons.json", world.lessons)
     WORKER = threading.Thread(target=_drain, name="forest-actions", daemon=True)
     WORKER.start()
 
@@ -375,9 +371,7 @@ def _undo_target(here, turns):
         if turn["status"] != "merged" or "stood" in turn:
             return None
         if Change.recorded(turn):
-            # A change only to things older forests had would take back nothing anyone can see.
-            unseen = not Change.recorded(dict(turn, before=current(turn["before"]), after=current(turn["after"])))
-            return None if unseen or World.undo_expired(turn) else turn
+            return None if World.undo_expired(turn) else turn
 
 
 def calls(steps):
@@ -419,8 +413,7 @@ def retry_words(mine):
     if not live.issuperset(ended["used"]): return None
     form = SPARK.wary(ended["used"])
     if form:
-        words = concrete(form, ended["said"])
-        if "{X}" not in words: return plain(words, mine)
+        return plain(concrete(form, ended["said"]), mine)
 
 
 def place_memory(place, turns, *, enduring=False, after=None):
@@ -432,7 +425,7 @@ def place_memory(place, turns, *, enduring=False, after=None):
     def witnessed_words(issue):
         phrase = issue.get("phrase")
         if (not phrase or not phrase.get("revision") or not issue.get("title")
-                or "{X}" in phrase["form"] or not issue.get("used") or not live.issuperset(issue["used"])):
+                or not issue.get("used") or not live.issuperset(issue["used"])):
             return None
         words = plain(phrase["form"], place)
         if chronicle.exact_use(issue, words) and not SPARK.wary(issue["used"]):
@@ -565,9 +558,7 @@ def _recent_clauses(mine, turns):
         if turn.get("retired") or turn["status"] != "merged" or turn.get("outcome") != "changed":
             break
         steps = turn["steps"]
-        # Only steps the spirit can still take can be named. Older forests had others.
-        if not steps or any(s["tool"] not in ("add", "spark", "tint", "douse") for s in steps):
-            break
+        if not steps: break
         if "performed" in turn:
             if not turn["performed"] or not all(turn["performed"]): break
             yield from reversed(turn["performed"])
@@ -577,7 +568,7 @@ def _recent_clauses(mine, turns):
             for step in reversed(steps):
                 yield describe([step])
         else:
-            # Older mixed turns do not record which public clauses took effect.
+            # Nothing here records which public clauses took effect.
             break
         if at is None: break
         newer = at
@@ -666,13 +657,11 @@ def _third_time(issue):
 
 
 def public_line(turn):
-    """Old sign receipts may contain an inscription. Narrate a retired turn afresh."""
+    """The account kept with a turn, told afresh when its words were withdrawn: the old line may repeat them."""
     if "stood" in turn:
         return lost(turn)["line"]
-    if turn["status"] == "merged" and "after" in turn:
-        change = Change.recorded(turn)
-        if turn.get("retired") or any(t in RETIRED for t in (*turn.get("before", ()), *turn.get("after", ()))):
-            return chronicle.passage(turn, change) or "Nothing changed."
+    if turn.get("retired") and turn["status"] == "merged" and "after" in turn:
+        return chronicle.passage(turn) or "Nothing changed."
     return turn.get("line")
 
 
@@ -907,7 +896,7 @@ class Dialogue:
             if action == "confirm":
                 review = self.teach(str(body.get("definition", "")))
                 if not review.get("confirm"): return self.export(review, here)
-                # Older clients used source="save" to opt out of a trial.
+                # source="save" also shares without acting. The agent runner sends it.
                 try_now = body.get("try_now", body.get("source") != "save")
                 answer = self.confirm(body.get("proposal"), try_now=try_now is True)
             else:
@@ -1237,7 +1226,7 @@ class Dialogue:
             return {"failed": True, "reply": "I can’t use those words as a command."}
         if intent:
             if not command_only:
-                # Older grammars can contain names now reserved for commands.
+                # A spell can be older than the command that now shares its name.
                 form = portable(whole(heard(said), mine), mine)
                 if any(row["form"] == form for row in SPARK.known()):
                     return self.preview(said, alternative=intent)
@@ -1314,7 +1303,7 @@ class Dialogue:
         if phrase:
             self.about = plain(concrete(phrase["form"], said), mine)
         # Store only the canonical public expression from a single reading.
-        # An explicit null distinguishes a mixed use from a legacy turn.
+        # Null records a mixed use.
         spoken = None
         if phrase and len(got["parts"]) == 1 and exact_phrase(got, said, mine):
             spoken = plain(concrete(phrase["form"], said), mine)
@@ -1376,9 +1365,6 @@ class Dialogue:
                 body.extend(calls(read(part, self.ref, mine)["steps"]))
             else:
                 body.append(clause)
-        # Older forests taught object patterns such as “make a cozy {X}”. They still read, but none is learned now.
-        if any("{X}" in p["form"] and concrete(p["form"], words) == words for p in SPARK.known()):
-            return self.question.ask("Start by building the thing you named. What should go with it?")
         parents = [form for i in got["used"] if (form := SPARK.phrase(i)["form"]) != words]
         problems = SPARK.validate(words, body, self.ref)
         if problems and any(clause in parents for clause in body) and all(

@@ -4,14 +4,19 @@ inputs:
   tag:
     description: Local tag for the loaded image
     required: true
+  kernel-tests:
+    description: run, or skip when another job of the same workflow runs them
+    default: run
 runs:
   using: composite
   steps:
     - uses: docker/setup-buildx-action@v4
     # The kernel stage depends only on pinned inputs. Caching that stage alone
     # spares routine builds the outside hosts it fetches from. The later stages
-    # are never saved to the cache, so the kernel tests run on every build.
+    # are never saved to the cache, so the kernel tests run on every build that
+    # asks for them. Only those builds write the cache.
     - name: Restore or build the pinned kernel stage
+      if: inputs.kernel-tests != 'skip'
       uses: docker/build-push-action@v7
       with:
         context: .
@@ -20,11 +25,12 @@ runs:
         outputs: type=cacheonly
         cache-from: type=gha,scope=kernel
         cache-to: type=gha,scope=kernel
-    - name: Build the game on that stage and run the kernel tests
+    - name: Build the game on that stage
       uses: docker/build-push-action@v7
       with:
         context: .
         platforms: linux/amd64
         tags: ${{ inputs.tag }}
         load: true
+        build-args: KERNEL_TESTS=${{ inputs.kernel-tests }}
         cache-from: type=gha,scope=kernel

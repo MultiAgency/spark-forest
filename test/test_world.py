@@ -38,25 +38,6 @@ class Forest(unittest.TestCase):
             self.assertEqual(self.w.of("Bo"), before)
             self.assertNotEqual(issue["status"], "merged")
 
-    def test_untitled_legacy_fire_ends_once_under_its_public_name(self):
-        execute(self.w, plan("pine campsite", *LIGHT))
-        self.w.join("Pine Campsite")
-        here = self.w.of("Ana")
-        del here["title"], here["ref"]
-        here["owner"] = "private account"
-        self.w.keep(here)
-        public = self.w.named(here["name"])
-        self.assertNotEqual(public["ref"], "Pine Campsite")
-        self.w.settle(here["fed"] + COLD_SECONDS)
-        ending = self.w.over()
-        self.assertEqual(ending["place"], public["ref"])
-        self.assertEqual(ending["title"], public["title"])
-        self.assertNotIn("private account", json.dumps(ending))
-        reopened = World(self.w.root)
-        reopened.settle(here["fed"] + 2 * COLD_SECONDS)
-        self.assertEqual(reopened.over(), ending)
-        self.assertEqual(sum("stood" in i for i in reopened.issues), 1)
-
     def test_dousing_and_relighting_on_the_same_tick(self):
         with patch("time.time", return_value=self.w.of("Ana")["since"]):
             execute(self.w, plan("pine campsite", *LIGHT))
@@ -64,7 +45,7 @@ class Forest(unittest.TestCase):
             turn = plan("pine campsite", *LIGHT[:2])
             execute(self.w, turn)
             change = actions.Change.recorded(turn)
-            self.assertTrue(change.rekindled)
+            self.assertTrue(change.sparked)
             self.assertFalse(change.doused)
             here = self.w.of("Ana")
             self.assertEqual((fire(here), logs(here)), ("kindling", 2))
@@ -140,13 +121,6 @@ class Forest(unittest.TestCase):
         self.assertEqual((again["fed"], logs(again, lit + WOOD_SECONDS)), (lit + WOOD_SECONDS, 0))
         self.assertEqual(logs(here, lit + 9 * WOOD_SECONDS), 3)
 
-    def test_older_saves_are_read_without_loose_fires_or_gifts(self):
-        path = self.w.root / "campsites" / "pine-campsite.json"
-        path.write_text(json.dumps(dict(json.loads(path.read_text()), loose={"since": 1, "reached": 0},
-                                        scorched={"at": 1, "took": ["tent"]}, quenched=1, delivery={"source": "Bo"},
-                                        logs=2, sign={"to": "Bo"}, mist=True)))
-        self.assertFalse({"loose", "scorched", "quenched", "delivery", "logs", "sign", "mist"} & World(self.w.root).named("pine campsite").keys())
-
     def test_a_campsite_is_made_where_its_maker_pointed(self):
         self.assertEqual(self.w.join("Eve", [40.4, -120])["spot"], [40, -120])
         # A name already taken leads to the same place, wherever the newcomer points.
@@ -171,40 +145,6 @@ class Forest(unittest.TestCase):
         self.assertEqual((self.w.campsites(), self.w.current()), ([], []))
         self.w.join("Ana")
         self.assertEqual([c["name"] for c in self.w.campsites()], ["pine campsite"])
-
-    def test_campsites_from_older_forests_are_read_without_what_was_retired(self):
-        self.assertEqual({tuple(c["things"]) for c in self.w.campsites()}, {()})
-        issue = plan("pine campsite", *LIGHT)
-        execute(self.w, issue)
-        # An older save: the campsite and its turn still name brush, stones, a bench, a woodpile and a sign.
-        path = self.w.root / "campsites" / "pine-campsite.json"
-        older = ["brush", "stones", "bench", "log pile", "sign"]
-        path.write_text(json.dumps(dict(json.loads(path.read_text()), things=[*older, "fire pit"])))
-        issue.update(before=older, after=[*older, "fire pit"])
-        self.w.save()
-        reopened = World(self.w.root)
-        self.assertEqual(reopened.named("pine campsite")["things"], ["fire pit"])
-        self.assertTrue(reopened.undo(reopened.issues[-1]))
-        self.assertEqual(reopened.named("pine campsite")["things"], [])
-
-    def test_a_save_from_before_campsites_opens_where_it_left_off(self):
-        issue = plan("pine campsite", *LIGHT)
-        execute(self.w, issue)
-        chronicle.remember(self.w, self.w.named("pine campsite"), "ember at {P}", "ember", "make fire", {}, None, False)
-        root = self.w.root
-        # The older layout: a clearings/ folder, and turns and lessons that name their "clearing".
-        (root / "campsites").rename(root / "clearings")
-        for name in ("issues.json", "lessons.json"):
-            rows = json.loads((root / name).read_text())
-            (root / name).write_text(json.dumps([{("clearing" if k == "campsite" else k): v for k, v in r.items()} for r in rows]))
-        # A journal left by a crash names the old folder.
-        cy = json.loads((root / "clearings" / "pine-campsite.json").read_text())
-        (root / "pending.json").write_text(json.dumps({"clearings/pine-campsite.json": dict(cy, lichen="gold")}))
-        reopened = World(root)
-        self.assertFalse((root / "clearings").exists())
-        self.assertEqual(reopened.named("pine campsite")["lichen"], "gold")
-        self.assertEqual(reopened.issues[-1]["campsite"], "pine campsite")
-        self.assertEqual(reopened.lessons[-1]["campsite"], "pine campsite")
 
     def test_campsite_title_survives_build_undo_and_restart(self):
         before = self.w.of("Ana")
@@ -308,16 +248,10 @@ class Forest(unittest.TestCase):
         self.w.undo(issue)
         self.assertEqual(self.w.named(name), before)
 
-    def test_the_skys_answer_lasts_an_hour_and_an_older_aurora_is_gone(self):
+    def test_the_skys_answer_lasts_an_hour(self):
         here = {"things": [], "northern": {"color": "rust", "until": 100 + AURORA_SECONDS}}
         self.assertEqual((aurora(here, 100), aurora(here, 100 + AURORA_SECONDS), aurora({"things": []}, 100)), ("rust", None, None))
         self.assertIn("aurora ripples", look({"terrain": "pines", **here, "northern": {"color": "rust", "until": 9e18}}))
-        # A called aurora from an older forest is not carried into this one.
-        name = "pine campsite"
-        execute(self.w, plan(name, *LIGHT))
-        path = self.w.root / "campsites" / filename(name)
-        path.write_text(json.dumps(dict(json.loads(path.read_text()), aurora=True)))
-        self.assertNotIn("aurora", World(self.w.root).named(name))
 
     def test_undo(self):
         issue = plan("birch campsite", *LIGHT)
@@ -363,41 +297,16 @@ class Recovery(unittest.TestCase):
             self.assertIn("fire pit", reopened.of("Ana")["things"])
             self.assertFalse(reopened.journal.exists())
         reopened.undo(restored)
-        self.assertNotIn("aurora", World(self.root).of("Ana"))
+        self.assertEqual(World(self.root).of("Ana")["things"], [])
 
     def test_interrupted_worker_is_not_replayed(self):
         for status in ("open", "building"):
-            self.w.add_issue(dict(plan("pine campsite", ("build", "aurora")), status=status))
+            self.w.add_issue(dict(plan("pine campsite", ("add", "kindling")), status=status))
         reopened = World(self.root)
-        self.assertNotIn("aurora", reopened.of("Ana"))
+        self.assertNotIn("laid", reopened.of("Ana"))
         for i in reopened.current():
             self.assertEqual(i["status"], "refused")
             self.assertTrue(i["line"] and i["interrupted"])
-
-    def test_opening_an_old_place_requires_no_player_record(self):
-        c = self.w.of("Ana")
-        c.pop("ref")
-        c.update(owner="Past keeper", title="Quiet Bend")
-        self.w.keep(c)
-        old = World(self.root)
-        self.assertNotIn("owner", old.find("quiet bend"))
-        old.name_campsite("Quiet Bend", "Moon Bend")
-        self.assertEqual(World(self.root).find("quiet bend")["title"], "Moon Bend")
-        self.assertFalse((self.root / "keys.json").exists())
-        self.assertFalse((self.root / "players.json").exists())
-
-    def test_unnamed_place_does_not_take_an_existing_title(self):
-        c = self.w.of("Ana")
-        c.pop("ref")
-        c.pop("title")
-        self.w.keep(dict(c, owner="A former keeper"))
-        self.w.join("Birch")
-        self.w.name_campsite("Birch", "Moon Bend")
-        self.w.keep(dict(self.w.of("Birch"), aliases=["Pine Campsite"]))
-        old = World(self.root)
-        self.assertEqual(old.find("pine campsite")["name"], "birch campsite")
-        self.assertEqual(old.find("pine campsite 2")["name"], "pine campsite")
-        self.assertNotIn("owner", old.find("pine campsite 2"))
 
     def test_regrowth_replaces_same_path(self):
         self.w.join("Bo")

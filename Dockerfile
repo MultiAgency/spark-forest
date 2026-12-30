@@ -36,7 +36,10 @@ COPY actions.py agents.py chronicle.py feedback.py game.py kernel_runtime.py lan
 COPY colours.json test.py ./
 COPY test/*.py ./test/
 COPY scripts/*.py ./scripts/
-RUN python -B test.py --kernel && rm test.py
+# CI runs these tests in one job and builds the same image without them in the
+# rest. Every other build, a release among them, runs them.
+ARG KERNEL_TESTS=run
+RUN { [ "$KERNEL_TESTS" = skip ] || python -B test.py --kernel; } && rm test.py
 
 FROM kernel AS game
 COPY --from=checked /forest/*.py /forest/colours.json ./

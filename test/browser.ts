@@ -1,6 +1,6 @@
 // Shared browser actions. Interrupted-turn tests need to submit without waiting for a reply.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -114,13 +114,20 @@ const image = process.env.SPARK_TEST_IMAGE || "spark-forest:2.4.0";
 // restart(), which stops the server and starts another on the same port.
 export async function withForest({setup="", env={}, serve="server.serve()", disk=false}: ForestOptions, play: Play): Promise<void> {
   const dir = fs.mkdtempSync(path.join(tmpdir(), "spark-play-"));
-  let id: string | undefined, url!: string, now = 1700000000;
+  // Named by its directory, so it can be found and removed even if Docker never got it going.
+  const id = path.basename(dir);
+  let url!: string, now = 1700000000;
   function advance(seconds: number) {
     now += seconds;
     fs.writeFileSync(path.join(dir,"next"), String(now));
     fs.renameSync(path.join(dir,"next"), path.join(dir,"clock"));
   }
-  const running = () => !!(id && docker("ps","-q","--filter","id="+id));
+  const running = () => !!docker("ps","-q","--filter",`name=^${id}$`);
+  // The container outlives its server until here, so a server that dies can still say why.
+  function end() {
+    if (running()) docker("stop",id);
+    docker("rm","-f",id);
+  }
   async function start(port="") {
     const fixture = `
 import server, game, actions, world, time, types, pathlib
@@ -129,26 +136,28 @@ game.time = actions.time = world.time = types.SimpleNamespace(
 ${setup}
 ${serve}
 `;
-    id = docker("run","--pull=never","--rm","-d","--platform","linux/amd64",
+    docker("run","--pull=never","-d","--name",id,"--platform","linux/amd64",
       "-p",`127.0.0.1:${port}:8787`,"-v",dir+":/forest:ro",
       ...(disk ? ["-v",path.join(dir,"state")+":/forest/state"] : ["--tmpfs","/forest/state"]),"-w","/forest",
       "-e","PORT=8787", ...Object.entries(env).flatMap(([k,v]) => ["-e",k+"="+v]),
       ...(process.env.SPARK_TEST_DATA ? ["-e","MK_DATA_DIR="+process.env.SPARK_TEST_DATA] : []),
       image, "python","-Bu","-c",fixture);
+    const failed = () => Error(`Test forest failed to start\n${spawnSync("docker", ["logs","--tail","20",id], {encoding:"utf8"}).stderr}`);
+    // A container that has already ended has no port to give.
     const address = docker("port", id, "8787/tcp");
-    assert.match(address, /^127\.0\.0\.1:\d+$/);
+    if (!/^127\.0\.0\.1:\d+$/.test(address)) throw failed();
     url = "http://" + address;
     for (let tries=0; ; tries++) {
       const response = await fetch(url+"/healthz", {signal:AbortSignal.timeout(2000)}).catch(()=>null);
       await response?.body?.cancel();
       if (response?.ok) break;
-      if (tries>=90 || !running()) throw Error("Test forest failed to start");
+      if (tries>=90 || !running()) throw failed();
       await delay(1000);
     }
   }
   async function restart() {
     assert(disk, "Only a forest saved to disk can restart");
-    if (running()) docker("stop",id!);
+    end();
     await start(new URL(url).port);
   }
   try {
@@ -159,10 +168,10 @@ ${serve}
     advance(0);
     await start();
     execFileSync("python3", ["-B","scripts/check_startup.py",url,"--mode","regular"], {cwd:root});
-    await play({url, dir, advance, restart, running, inspect: code => docker("exec",id!,"python","-B","-c",code)});
+    await play({url, dir, advance, restart, running, inspect: code => docker("exec",id,"python","-B","-c",code)});
   } finally {
     try {
-      if (running()) docker("stop",id!);
+      end();
       // On Linux a save on disk belongs to the server's user, so the image removes it.
       if (disk) docker("run","--pull=never","--rm","--platform","linux/amd64","-v",dir+":/forest",image,"rm","-rf","/forest/state");
     } finally {

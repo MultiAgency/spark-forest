@@ -101,7 +101,6 @@ def new_resident():
         guesses=[],
         known=[],
         visits=0,
-        wishes=list(WISHES),
         next=0,
     )
 
@@ -121,16 +120,11 @@ def learn(mark, wish):
 
 
 def visit(r):
-    # Older rosters gave residents no name to go by.
-    r.setdefault("name", RNG.choice(NAMES))
     entry = api("/api/enter", dict(text=r["home"], agent=True, visitor=r["name"]))
     mark = entry["mark"]
     GOING_BY[mark] = r["name"]
     if r.get("mark") != mark:
         r.update(mark=mark, known=[], visits=0, guesses=[])
-    r.pop("posted", None)
-    if "wishes" not in r or set(r["wishes"]) - set(WISHES):
-        r["wishes"] = list(WISHES)
     if not r["guesses"] and r["visits"] % 96 == 0:
         r["guesses"] = [
             a + b for a in STEMS for b in ENDS if a + b != r["home"] and a + b not in r["known"]
@@ -181,7 +175,7 @@ def cast(r, mark, known):
                 move(mark, "say", text=word, reading=preview["reading"])
                 return
     if RNG.random() < 0.45:
-        learn(mark, RNG.choice(r["wishes"]))
+        learn(mark, RNG.choice(WISHES))
 
 
 def save(roster):

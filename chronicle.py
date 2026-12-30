@@ -6,9 +6,7 @@ import asyncio
 import hashlib
 import uuid
 from language import concrete, describe, plain
-from world import PAST_SKY, RETIRED, Change, fire, location, logs
-
-FURNISHINGS = RETIRED - {"brush", "branches", "hay"}  # the comforts of older forests, told in their history
+from world import Change, fire, location, logs
 
 
 def lessons(world):
@@ -70,9 +68,7 @@ def witnessed_change(issue):
 def exact_use(issue, words):
     """A longer request cannot establish which constituent caused a change."""
     if issue.get("retired"): return False
-    if "spoken" in issue:
-        return bool(words) and issue["spoken"] == words
-    return bool(words) and issue["said"].lower().strip(" .!?") == words
+    return bool(words) and issue.get("spoken") == words
 
 
 def last_telling(world, words):
@@ -101,11 +97,6 @@ def last_telling(world, words):
     return "I have no memory of those words being spoken on their own."
 
 
-def old_fire(issue):
-    """A turn from before kindling and spark, when making fire built a pit and lit it from a log."""
-    return any(s["tool"] == "feed" or (s["tool"], s.get("thing")) == ("build", "fire pit") for s in issue.get("steps") or [])
-
-
 def who(row, unnamed="Someone"):
     """Who did it: the name they gave, or nobody in particular. An agent always says so."""
     name = row.get("visitor")
@@ -118,37 +109,16 @@ def passage(issue, change=None, *, speaker=None):
         change = Change.recorded(issue)
     lines = []
     speaker = speaker or who(issue)
-    older = old_fire(issue) or not issue.get("steps")
-    if change.fed and "fire pit" in change.removed:
-        lines.append(f"{speaker} fed the fire.")
-    for item in change.removed:
-        lines.append(f"{speaker} cleared the {item}.")
-    for item in change.added:
-        if item == "fire pit":
-            # Kindling brings a pit now, and is told as kindling.
-            if older: lines.append(f"{speaker} made fire.")
-            continue
-        lines.append({# Older forests
-                      "log pile": f"{speaker} stacked firewood.", "sign": f"{speaker} put up a sign.",
-                      "flowers": f"{speaker} planted flowers.", "stones": f"{speaker} laid stones around the fire.",
-                      "bunting": f"{speaker} hung bunting."}.get(item, f"{speaker} added a {item}."))
-    if older:
-        if change.rekindled:
-            lines.append(f"{speaker} made fire.")
-    else:
-        if change.laid:
-            lines.append(f"{speaker} added kindling.")
-        if change.sparked:
-            lines.append(f"{speaker} sparked the fire.")
-    if change.fed and "fire pit" not in change.removed:
-        lines.append(f"{speaker} fed the fire." if older else f"{speaker} added a log.")
-    if change.doused and not (older and change.sparked):
+    if change.laid:
+        lines.append(f"{speaker} added kindling.")
+    if change.sparked:
+        lines.append(f"{speaker} sparked the fire.")
+    if change.fed:
+        lines.append(f"{speaker} added a log.")
+    if change.doused:
         lines.append(f"{speaker} put out the fire.")
     if change.lichen:
         lines.append(f"The lichen turned {change.lichen}.")
-    for key, active in change.sky.items():
-        line = "Mist gathered." if key == "mist" else "The aurora appeared."
-        lines.append(line if active else f"The {key} faded.")
     if sky := issue.get("aurora"):
         *first, last = sky["places"]
         lines.append(f"The sky answered “{sky['words']}”, spoken at {', '.join(first)} and {last}.")
@@ -162,8 +132,7 @@ COUNTS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "
 
 def tending(issue, change):
     """A turn that only tended the fire, as its steps in order. None for anything else worth its own line."""
-    if old_fire(issue) or not issue.get("steps") or issue.get("aurora"): return None
-    if change.removed or set(change.added) - {"fire pit"} or change.lichen or change.sky: return None
+    if issue.get("aurora") or change.lichen: return None
     before, after = issue.get("hearth_before", {}), issue.get("hearth_after", {})
     added = max(1, after.get("tended", 0) - before.get("tended", 0)) if change.fed else 0
     steps = ["kindling"] * change.laid + ["spark"] * change.sparked + ["log"] * added + ["douse"] * change.doused
@@ -211,15 +180,8 @@ def echoes(issues, home_name, mark, since):
                 yield [issue["id"], line, spoken]
                 continue
             action = "used"
-            if len(issue["steps"]) == 1 and (issue["steps"][0]["tool"] == "feed"
-                                             or (issue["steps"][0]["tool"], issue["steps"][0]["thing"]) in (("add", "log"), ("add", "logs"))):
+            if len(issue["steps"]) == 1 and (issue["steps"][0]["tool"], issue["steps"][0]["thing"]) in (("add", "log"), ("add", "logs")):
                 action = "added a log using"
-            elif len(words) == 1 and not issue["inside"] and all(s["thing"] in PAST_SKY for s in issue["steps"]):
-                changes = change.sky
-                if changes and exact_use(issue, words[0]):
-                    effects = [("brought in the mist" if k == "mist" else "called the aurora")
-                               if active else f"cleared the {k}" for k, active in changes.items()]
-                    action = " and ".join(effects) + " using"
             yield [issue["id"], f'{who(issue)} {action} {names} {location(issue)}.']
 
 
@@ -230,19 +192,15 @@ def _arrival_change(issue, effect, trace, weaving=""):
         doer += f" {weaving} and"
     if trace == "fire pit":
         if effect.fed: return f"{doer} fed the fire here."
-        if old_fire(issue) or not effect.sparked and not effect.laid: return f"{doer} made fire here."
         return f"{doer} sparked the fire here." if effect.sparked else f"{doer} laid kindling here."
-    if trace == "lichen":
-        return f"{doer} turned my lichen {effect.lichen}."
-    return f"{doer} added this {trace}."
+    return f"{doer} turned my lichen {effect.lichen}."
 
 
 def _visible_trace(place, visible, effect):
-    if "fire pit" in visible and (effect.fed or effect.sparked or effect.rekindled or effect.laid or "fire pit" in effect.added):
+    if "fire pit" in visible and (effect.fed or effect.sparked or effect.laid):
         return "fire pit"
     if "lichen" in visible and effect.lichen == place.get("lichen", "green"):
         return "lichen"
-    return next((item for item in effect.added if item in visible), None)
 
 
 def _weaving(issue, words, parents):
@@ -265,7 +223,7 @@ def place_memory(world, place, candidates, *, enduring=False, after=None):
     parents = {r["revision"]: r["words"] for r in history
                if r.get("revision") and r.get("mark") == place["mark"]
                and (after is None or r.get("after_issue", 0) <= after)
-               and "{X}" not in r["form"] and "{C}" not in r["form"]} if enduring else {}
+               and "{C}" not in r["form"]} if enduring else {}
     visible = set(place["things"]) | {"lichen"}
     if not place["lit"]:
         visible.discard("fire pit")
@@ -277,9 +235,8 @@ def place_memory(world, place, candidates, *, enduring=False, after=None):
         if enduring:
             # Walk backwards through *all* changes. Rebuilding an object or
             # relighting a cold hearth cannot revive credit for its old spell.
-            visible.difference_update(effect.added, effect.removed, effect.sky)
             if effect.lichen: visible.discard("lichen")
-            if effect.fed or effect.sparked or effect.rekindled or effect.laid or effect.doused: visible.discard("fire pit")
+            if effect.fed or effect.sparked or effect.laid or effect.doused: visible.discard("fire pit")
             if not trace: continue
         fresh = enduring and after is not None and issue["id"] > after
         weaving = _weaving(issue, words, parents) if fresh or after is None and enduring else ""
@@ -550,16 +507,10 @@ async def recall(reader, form, through, editions, art):
         lesson = editions.get(revision)
         steps = issue.get("steps", [])
         change = Change.recorded(issue)
-        # Only summarize a pure building ritual as a set of objects. Tending and
-        # weather have effects beyond the objects present at the end of a turn.
-        furnishings = steps and all(s["tool"] == "build" and s["thing"] in FURNISHINGS for s in steps)
-        already = [s["thing"] for s in steps if s["thing"] in issue.get("before", [])] if furnishings else []
         moments.append(dict(issue=source["message"], forest=source["saga"],
                             agent=bool(issue.get("agent")), who=who(issue), place=place["name"], title=issue.get("title"), words=episode["content"],
                             taught=location(lesson) if lesson else None, sprig=art.get(revision),
                             meaning=describe(steps) if steps else None,
-                            already=list(dict.fromkeys(already)),
-                            added=change.added if furnishings else [],
                             nested=issue["phrase"]["form"] != form, change=passage(issue, change)))
     # Include an example even when the first and latest uses were both direct.
     woven = list(dict.fromkeys(m["content"] for m in mentions
@@ -577,17 +528,8 @@ def _effect(issue):
     change = Change.recorded(issue)
     if not change:
         return "Nothing changed."
-    if change.sparked and not (change.fed or change.doused or change.lichen or change.sky):
+    if change.sparked and not (change.fed or change.doused or change.lichen):
         return "A fire came to life."
-    if all(s["tool"] == "build" and s["thing"] in FURNISHINGS for s in issue["steps"]):
-        names = {"stones": "a ring of stones", "flowers": "flowers", "bunting": "bunting"}
-        def objects(items):
-            return " and ".join(names.get(item, "a " + item) for item in items)
-        already = list(dict.fromkeys(s["thing"] for s in issue["steps"] if s["thing"] in issue["before"]))
-        if change.added and len(change.added) + len(already) <= 3:
-            start = f"I found {objects(already)} already there. " if already else ""
-            added = objects(change.added)
-            return start + added[0].upper() + added[1:] + " appeared."
     # Bound a long ritual to the last two observed changes.
     # The sky's answer happens once; it is no part of what the words do each time.
     lines = passage(dict(issue, agent=False, aurora=None), change).split(". ")

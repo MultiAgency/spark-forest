@@ -32,9 +32,6 @@ class Language(unittest.TestCase):
         steps = [{"tool": "add", "thing": "kindling"}, {"tool": "spark", "thing": "fire"},
                  {"tool": "add", "thing": "logs"}, {"tool": "douse", "thing": "fire"}]
         self.assertEqual(language.describe(steps), "add kindling, then spark, then add log, then put out the fire")
-        # Older forests' turns are told as they were.
-        self.assertEqual(language.describe([{"tool": "build", "thing": "fire pit"}, {"tool": "feed", "thing": "log"}]),
-                         "make fire, then add a log")
 
     def test_words_that_ask_for_a_fire_are_recognised(self):
         for words in ("light a fire", "Start the fire", "get a fire going", "make us a little fire"):
@@ -185,10 +182,6 @@ class Language(unittest.TestCase):
             with self.subTest(words=words):
                 self.assertNotIn(getattr(language.command(words), "kind", None), ("define", "spell"))
 
-    def test_patterns_from_older_forests_still_read(self):
-        form = "make a cozy {X} at {P}"
-        self.assertEqual(language.plain(form, self.meadow), "make a cozy something")
-        self.assertFalse(hasattr(language, "pattern_prefix"))
 
 class KernelVersion(unittest.TestCase):
     def test_refuse_other_versions_before_loading_a_forest(self):

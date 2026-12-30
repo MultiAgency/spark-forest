@@ -160,7 +160,7 @@ export type Entry = typeof Entry.Type;
 const Moment = Struct({
   issue: TurnId, forest: Count, agent: Flag, who: Text, place: Text, title: maybe(NullOr(Text)), words: NullOr(Text),
   taught: NullOr(Text), sprig: maybe(NullOr(Sprig)), meaning: NullOr(Text),
-  already: List(Text), added: List(Text), nested: Flag, change: Text
+  nested: Flag, change: Text
 });
 export type Moment = typeof Moment.Type;
 

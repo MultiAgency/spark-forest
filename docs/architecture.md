@@ -126,11 +126,10 @@ in chronological order. Each names its revision and starting scene. A flag in
 `step_changes` describes a change to the draft at that step. Later steps can undo it.
 A refused draft records the first blocked step when known and installs nothing.
 The attempts include unchanged casts and losses. They exclude withdrawn lessons,
-reversals and mixed requests. Older saves may have no scene and therefore no entry.
+reversals and mixed requests.
 Only the net outcome contributes to the count of successful uses.
 
 The book reads saved issues and a local `lessons.json` beside them. Back up the entire state directory.
-Lesson records start with this version. Older changes may appear without a teaching history.
 The record follows places. Seeing a phrase in two campsites tells us where it traveled.
 It cannot tell us how many people used it.
 Historical meanings describe the steps at confirmation. Later changes to nested expressions can change
@@ -260,13 +259,7 @@ must survive a reload in the world's action and undo rules. A gesture while typi
 Run one server per state directory. The default data lives under `state/local` or
 `state/pixi/save/local` for `./run.sh preview`. Back up the complete directory with the
 server stopped. Keep these files private. They contain submitted messages.
-Older saves may also contain former player records and keys. The game ignores these
-files. Existing named campsites become shared, and unnamed places take a unique
-terrain name. Older forests made fire in one step (“make fire” built a pit and lit
-it from a log, “add a log” fed it). When such a save opens, [Spark](../spark.py) forgets the
-spells that call those steps, and the spells built on them, because no step does that now.
-The aurora could once be called and cleared like a step; spells that did so are forgotten the same way.
-Their casts stay in the Chronicle; colour spells are untouched.
+The game reads only forests begun under the current epoch, described below. It has no reader for earlier layouts.
 
 **The aurora is found, not called.** Nothing offers it and no words make it. The first time a spell is
 spoken at a third different campsite in a forest, [`answer_sky`](../game.py) records the answer on that turn
@@ -274,7 +267,6 @@ and, in the same save, lights an aurora in the spell's colour (its last tint, ot
 campsites for an hour. It happens once for each spell in each forest. The receipt adds “The sky remembers it
 too.” and the Chronicle tells where the words travelled. Undoing the cast that brought it withdraws it, so the
 next cast at a third campsite can bring it again.
-Review a copy of a legacy save before opening it to visitors.
 
 On startup, the server intentionally begins a fresh forest if the save has no `epoch` file
 or its date predates the [current epoch](../world.py) of `2026-12-22`. It locks the save and moves it, along with
@@ -314,10 +306,7 @@ the last telling can recall either outcome without changing the spell’s standi
 The Chronicle only indexes spells taught here or directly responsible for a
 local change. Their histories can lead to other places. A named lookup
 can show a witnessed change there for a fixed expression whose revisions
-are still current. Older forests also taught patterns such as “make a cozy …”,
-which can match many objects; none is learned now. The book groups their casts
-under the latest local example, and the map omits them so one example cannot
-stand in for every variation.
+are still current.
 
 For `arrival_memory`, `place_memory(..., enduring=True)` follows local changes
 backward to find a surviving trace of a direct cast. Lighting a fire again
@@ -409,7 +398,15 @@ reply the real server gave in disposable forests, with its status. Three checks 
 
 [CI](../.github/workflows/tests.yml) checks the [offline studies](../research/README.md),
 saved reports, both server modes, the hearth, [visual comparison](../test/visual/check.ts),
-the replay baseline, generated tests and browser journeys. The [playtest guide](../.agents/skills/spark-forest/references/playtest.md)
+the replay baseline, generated tests and browser journeys. Its jobs run side by side. One
+builds the image as a release does, with the kernel tests inside. The rest build the same
+image without repeating them. Replays and journeys are divided between machines with
+`--part=1/4`, and [one last job](../test/replay/corpus.ts) reads what every part of the
+replay heard against the kept corpus. Experiments 10–12 replay a fixed old game, so a pass
+is remembered until their inputs change. A run each Monday repeats everything.
+
+A failed browser job keeps [a trace and a picture of each open page](../test/evidence.ts)
+for two weeks, under Artifacts on the run's page. The [playtest guide](../.agents/skills/spark-forest/references/playtest.md)
 explains how to repeat the journeys in disposable forests.
 
 ## Hosting
@@ -504,6 +501,9 @@ python -m stewardship erase state/local
   retire spells and their dependents, and rename places. Current directions
   and undo records follow the destination’s surviving or replacement title.
   Old bookmarks may expire. A protected field with a match blocks erasure.
+
+Both work on today's save layout. They refuse an archive from before campsites
+were shared. Review the files of such an archive by hand, or delete the archive.
 
 Enter wording only at the hidden prompt. Privately review the dependent
 spell names, counts and original one-based row numbers. A dependent name

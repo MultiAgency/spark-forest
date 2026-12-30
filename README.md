@@ -130,6 +130,9 @@ accessibility check also need:
 - `web/pixi.min.mjs`, from `python3 scripts/prepare_pixi.py`.
 - `npx playwright install chromium firefox webkit`.
 
+To see what the browsers did, keep a trace and pictures of any of these runs in a directory
+you have made: `SPARK_EVIDENCE=/tmp/seen NODE_OPTIONS=--import=$PWD/test/evidence.ts npm run test:a11y`.
+
 [Architecture](docs/architecture.md#verification) explains each layer and how to replay a failure.
 
 ## Planning

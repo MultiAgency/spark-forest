@@ -16,6 +16,7 @@ import { acquainted, withForest } from "../browser.ts";
 import { filed, type Heard, type Json } from "../contracts/shapes.ts";
 import { keep } from "./baselines.ts";
 import { Hearing } from "./hearing.ts";
+import { compare, complain, where } from "./corpus.ts";
 import { parse, Usage, USAGE } from "./options.ts";
 
 const VERSION = 1;
@@ -45,7 +46,6 @@ export type Step = { see?: Seen; note?: string } & (
   // The save refuses every write, or every move fails inside the keeper, until a restart.
   | { do: "jam" | "break" }
   // The first campsite's file as a save from before campsites had titles.
-  | { do: "legacy" }
   // A request no page would send, straight to the keeper.
   | { do: "send"; method?: "GET" | "POST"; path: string; body?: Json; raw?: string; type?: string; site?: string }
   | { do: "crash"; during: "save" | "build" }
@@ -207,6 +207,14 @@ async function play(browser: Browser, scenario: Scenario, capture: boolean) {
       on ? fs.writeFileSync(path.join(dir, name), "") : fs.rmSync(path.join(dir, name), { force: true });
     const server = async (route: string) => (await fetch(forest.url + route, { signal: AbortSignal.timeout(20000) })).json();
     let clock = EPOCH;
+    // Some scenarios stop the keeper on purpose, so a lost request is not itself a
+    // failure. It is told only when the screen is then not the recorded one.
+    const losses: string[] = [];
+    const lost = (what: string) => (error: Error) => {
+      losses.push(`step ${turn}: ${what}: ${error.message.split("\n")[0]}`);
+      return null;
+    };
+    let turn = 0;
 
     function actor(name: string) {
       const found = actors.get(name);
@@ -237,7 +245,7 @@ async function play(browser: Browser, scenario: Scenario, capture: boolean) {
         if (held) {
           held.route = route;
           if (held.at === "reply") {
-            const response = await route.fetch().catch(() => null);
+            const response = await route.fetch().catch(lost(`${name}'s ${endpoint}`));
             if (response) heard(endpoint, response.status(), await response.text());
             held.arrived.resolve();
             await new Promise<void>(resolve => { (held as Held & { go: () => void }).go = resolve; });
@@ -248,13 +256,13 @@ async function play(browser: Browser, scenario: Scenario, capture: boolean) {
         }
         // A poll always reads a settled forest unless a step stalled the worker.
         if (request.method() === "GET") await server("/replay/settle").catch(() => null);
-        const response = await route.fetch().catch(() => null);
+        const response = await route.fetch().catch(lost(`${name}'s ${endpoint}`));
         if (!response) return route.abort().catch(() => {});
         heard(endpoint, response.status(), await response.text());
         await route.fulfill({ response }).catch(() => null);
       });
       actors.set(name, visitor);
-      await page.goto(forest.url + "/" + query).catch(() => null);
+      await page.goto(forest.url + "/" + query);
       return visitor;
     }
 
@@ -337,7 +345,7 @@ async function play(browser: Browser, scenario: Scenario, capture: boolean) {
         }
         case "press": await actor(step.as).page.getByRole("button", { name: step.button, exact: true }).click(); return;
         case "key": await actor(step.as).page.keyboard.press(step.key); return;
-        case "reload": await actor(step.as).page.reload().catch(() => null); return;
+        case "reload": await actor(step.as).page.reload(); return;
         case "close": await actor(step.as).context.close(); actors.delete(step.as); return;
         case "hide": case "show":
           await actor(step.as).page.evaluate(hidden => {
@@ -357,7 +365,7 @@ async function play(browser: Browser, scenario: Scenario, capture: boolean) {
           else if (held.lose) await held.route!.abort();
           else {
             // The reply to a request held on its way out is heard like any other.
-            const response = await held.route!.fetch().catch(() => null);
+            const response = await held.route!.fetch().catch(lost(`${step.as}'s ${step.path}`));
             if (!response) return void await held.route!.abort();
             heard(step.path, response.status(), await response.text());
             await held.route!.fulfill({ response });
@@ -382,12 +390,6 @@ async function play(browser: Browser, scenario: Scenario, capture: boolean) {
           inspect(`import moderation; moderation.update(${JSON.stringify(step.do === "withdraw" ? "hide" : "restore")}, ${JSON.stringify(step.text)})`);
           return;
         case "jam": case "break": flag(step.do, true); return;
-        case "legacy":
-          inspect(`import json, pathlib
-p = sorted(pathlib.Path("state/local/campsites").glob("*.json"))[0]
-c = json.loads(p.read_text()); c.pop("ref", None); c.pop("title", None); c["owner"] = "A former keeper"
-p.write_text(json.dumps(c))`);
-          return;
         case "send": {
           const answer = await fetch(forest.url + step.path, {
             method: step.method ?? "POST", signal: AbortSignal.timeout(20000),
@@ -405,6 +407,7 @@ p.write_text(json.dumps(c))`);
 
     let before: Seen = {};
     for (const [index, step] of scenario.steps.entries()) {
+      turn = index + 1;
       const { see: expected, note: _, ...action } = step;
       const told = (cause: unknown) => new Error(
         `${scenario.name}: step ${index + 1} of ${scenario.steps.length} could not be played\n  action    ${JSON.stringify(action)}`, { cause });
@@ -426,7 +429,8 @@ p.write_text(json.dumps(c))`);
             `  ${key}`,
             `    expected  ${key in (expected ?? {}) ? JSON.stringify(expected![key]) : "(unchanged)"}`,
             `    actual    ${key in seen ? JSON.stringify(seen[key]) : "(unchanged)"}`
-          ])
+          ]),
+          ...(losses.length ? ["  requests the keeper never answered", ...losses.map(loss => `    ${loss}`)] : [])
         ].join("\n"));
       }
     }
@@ -451,7 +455,6 @@ const options = (() => {
 const { capture } = options;
 const wanted = options.names.length ? options.names : known;
 const whole = !options.names.length && !capture;
-const where = path.join(import.meta.dirname, "../contracts/corpus.json");
 
 const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 const ran = new Map<string, number>(), failed = new Set<string>(), captured = new Map<string, string>();
@@ -490,17 +493,14 @@ let wrong = failed.size > 0;
 // A reply the contract cannot read fails the scenario that heard it. This holds even if one slipped past.
 if (hearing.unread.size) wrong = true;
 // The kept corpus must be what the keeper says now. It is renewed only when asked.
-const kept = new Set((JSON.parse(fs.readFileSync(where, "utf8")) as Heard[]).map(filed));
-const fresh = [...hearing.kept.keys()].filter(key => !kept.has(key));
-const gone = whole && !failed.size ? [...kept].filter(key => !hearing.kept.has(key)) : [];
+const now = compare(hearing.kept.keys()), fresh = now.fresh, gone = whole && !failed.size ? now.gone : [];
+if (options.heard) fs.writeFileSync(options.heard, JSON.stringify([...hearing.kept.keys()], null, 1));
 if (options.corpus && !wrong) {
   const replies = [...hearing.kept.entries()].sort(([a], [b]) => a < b ? -1 : 1).map(([, reply]) => JSON.stringify(reply));
   fs.writeFileSync(where, `[\n${replies.join(",\n")}\n]\n`);
   console.log(`Kept ${replies.length} differently shaped replies: ${fresh.length} new, ${gone.length} no longer given. Read the diff before keeping it.`);
 } else if (!capture && (fresh.length || gone.length)) {
   wrong = true;
-  console.error(`test/contracts/corpus.json is out of date: the keeper gave ${fresh.length} kinds of reply it does not hold` +
-    ` and no longer gives ${gone.length} that it does.\n  Review the change, then renew it with: node test/replay/replay.ts --corpus`);
-  for (const key of [...fresh.map(key => "+ " + key), ...gone.map(key => "- " + key)].slice(0, 12)) console.error("  " + key.slice(0, 160));
+  complain(fresh, gone);
 }
 process.exitCode = wrong ? 1 : 0;

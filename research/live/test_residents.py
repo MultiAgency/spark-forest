@@ -72,15 +72,8 @@ class FieldStudy(unittest.TestCase):
             live.visit(r)
         self.assertEqual(move.call_args_list, [call("home", "say", text="put out the fire")])
 
-    def test_older_rosters_lose_signs_and_woodpiles(self):
-        r = dict(live.new_resident(), mark="home", visits=13, posted=True, wishes=["log pile", "bring in the mist"])
-        with resident_api("Brook"), patch.object(live, "move"):
-            live.visit(r)
-        self.assertEqual((r["wishes"], "posted" in r), (list(live.WISHES), False))
-
     def test_residents_go_by_a_name(self):
         r = dict(live.new_resident(), mark="home", visits=13)
-        r.pop("name")  # an older roster
         with resident_api("Brook") as api, patch.object(live, "move"):
             live.visit(r)
         self.assertIn(r["name"], live.NAMES)

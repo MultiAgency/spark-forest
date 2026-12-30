@@ -10,8 +10,8 @@ from fixtures import LIGHT, plan
 
 class ActionSelection(unittest.TestCase):
     def test_all_agent_changes_share_one_speaker(self):
-        story = chronicle.passage(dict(agent=True, before=["brush"], after=["bench"]))
-        self.assertEqual(story, "An agent cleared the brush. An agent added a bench.")
+        story = chronicle.passage(dict(agent=True, before=[], after=["fire pit"], hearth_after={"kindled": 20}))
+        self.assertEqual(story, "An agent added kindling. An agent sparked the fire.")
 
     def test_offer_expires_before_a_queued_turn_spends_wood(self):
         before = {"things": ["fire pit"], "gathered": 100 - 2 * world.WOOD_SECONDS, "fed": 100}
@@ -43,7 +43,7 @@ class ActionSelection(unittest.TestCase):
         # A fire made earlier in the same words is light enough.
         both = actions.resolve(dark, plan("home", *LIGHT, ("tint", "silver"))["steps"], 10)
         self.assertEqual(both["lichen"], "silver")
-        # Mist and a called aurora belong to older forests. Nobody builds or clears anything now.
+        # Nobody builds or clears anything, the sky included.
         for step in (("build", "mist"), ("build", "aurora"), ("clear", "aurora")):
             with self.assertRaisesRegex(CannotTend, "can’t do that"):
                 actions.resolve(lit, plan("home", step)["steps"], 10)
@@ -61,20 +61,10 @@ class ActionSelection(unittest.TestCase):
         self.assertTrue(check(base, dict(base, lichen="sparkle")))
         self.assertFalse(check(base, dict(base, lichen="violet")))
 
-    def test_order_only_changes_and_legacy_defaults(self):
+    def test_a_color_changed_back_is_no_change(self):
         before = {"things": ["fire pit"], "fed": 10, "live": True, "lichen": "gold"}
         steps = plan("home", ("tint", "green"), ("tint", "gold"))["steps"]
         self.assertEqual(actions.resolve(before, steps, 10), before)
-        # An older forest's turn may list the same things in another order, and wood that is no longer kept.
-        issue = dict(before=["sign", "fire pit", "log pile"], after=["fire pit", "log pile", "sign"], hearth_after={"logs": 3})
-        self.assertFalse(Change.recorded(issue))
-        self.assertEqual(chronicle.passage(issue), "")
-        # An older forest's mist is still told as it happened.
-        issue["hearth_after"]["mist"] = True
-        self.assertTrue(Change.recorded(issue))
-        self.assertEqual(chronicle.passage(issue), "Mist gathered.")
-        issue["hearth_before"] = issue.pop("hearth_after")
-        self.assertEqual(chronicle.passage(issue), "The mist faded.")
 
     def test_hearth_facts_survive_replay(self):
         kindle, spark, log = {"tool": "add", "thing": "kindling"}, {"tool": "spark", "thing": "fire"}, {"tool": "add", "thing": "log"}
@@ -85,9 +75,6 @@ class ActionSelection(unittest.TestCase):
              "Someone added kindling. Someone sparked the fire. Someone added a log."),
             ([log], {"fed": 10}, {"fed": 20, "tended": 1}, "Someone added a log."),
             ([{"tool": "douse", "thing": "fire"}], {"fed": 10, "live": True}, {"fed": 10, "out": 20}, "Someone put out the fire."),
-            # Older forests made fire from a log in one step, and fed it.
-            ([{"tool": "build", "thing": "fire pit"}], {"fed": 10}, {"fed": 20, "kindled": 20}, "Someone made fire."),
-            ([{"tool": "feed", "thing": "log"}], {"fed": 10}, {"fed": 10, "tended": 1}, "Someone fed the fire."),
         ]:
             with self.subTest(line=line):
                 issue = dict(steps=steps, before=["fire pit"], after=["fire pit"], hearth_before=old, hearth_after=new)

@@ -4,13 +4,21 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # The outside hosts the kernel comes from can change while nothing here does.
+  schedule:
+    - cron: '23 9 * * 1'
 permissions:
   contents: read
+env:
+  SPARK_TEST_IMAGE: spark-forest:2.4.0
 jobs:
   game:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -40,16 +48,13 @@ jobs:
             python -B "research/$study/analyze.py"
           done
       - run: python .agents/skills/spark-forest/scripts/check_hearth.py
-  production-image:
+  # The image exactly as a release builds it, with the kernel tests inside.
+  kernel:
     runs-on: ubuntu-24.04
-    # Measured at 18 minutes on an emulated machine with a warm kernel stage, before the browsers install.
-    timeout-minutes: 40
-    env:
-      SPARK_TEST_IMAGE: spark-forest:2.4.0
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
           persist-credentials: false
       - name: Build with the pinned kernel and run its tests
         uses: ./.github/actions/image
@@ -64,13 +69,56 @@ jobs:
           grep -Fx '### Pines · changed' "$RUNNER_TEMP/spell.md"
           grep -Fx '### Barn · changed' "$RUNNER_TEMP/spell.md"
           test "$(grep -Fxc '    An agent added kindling. An agent sparked the fire. An agent added a log.' "$RUNNER_TEMP/spell.md")" = 3
+  lessons:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build the game image
+        uses: ./.github/actions/image
+        with:
+          tag: ${{ env.SPARK_TEST_IMAGE }}
+          kernel-tests: skip
+      - name: Generate lessons with the pinned kernel
+        run: |
+          pip install --target "$RUNNER_TEMP/site" --only-binary=:all: --python-version 3.12 \
+            --platform manylinux2014_x86_64 --platform manylinux_2_28_x86_64 -r requirements-dev.txt
+          docker run --rm --network none -v "$PWD/test:/forest/test:ro" -v "$RUNNER_TEMP/site:/site:ro" \
+            -e PYTHONPATH=/site --tmpfs /tmp "$SPARK_TEST_IMAGE" python -B -W ignore test/invariants.py --kernel
+  # The studies replay a fixed old game on the pinned kernel. Once they pass, only the
+  # files named in the key can change the result, so a pass is remembered until one does.
+  # A failure is not remembered. The weekly run repeats them whatever is remembered.
+  studies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: passed
+        name: Look for an earlier pass on the same inputs
+        uses: actions/cache@v6
+        with:
+          path: .passed
+          key: studies-${{ hashFiles('Dockerfile', '.dockerignore', '.github/workflows/tests.yml', '.github/actions/image/action.yml') }}
+      - name: Build the game image
+        if: steps.passed.outputs.cache-hit != 'true' || github.event_name == 'schedule'
+        uses: ./.github/actions/image
+        with:
+          tag: ${{ env.SPARK_TEST_IMAGE }}
+          kernel-tests: skip
       # These protocols assign furniture and fire hazards to particular sites.
       # Keep their original controls reproducible without importing those rules into the game.
       - name: Export the pre-retirement game and protocols for Experiments 10–12
+        if: steps.passed.outputs.cache-hit != 'true' || github.event_name == 'schedule'
         run: |
           mkdir "$RUNNER_TEMP/studies"
           git archive accc7cebc259a9b46ed49ed4f4fa80a82e4b9aa1cd1e1d21af0397c24216387b | tar -x -C "$RUNNER_TEMP/studies"
       - name: Replay historical Experiments 11 and 12 and verify isolation offline
+        if: steps.passed.outputs.cache-hit != 'true' || github.event_name == 'schedule'
         run: |
           cd "$RUNNER_TEMP/studies"
           for check in eleven.replay twelve.check twelve.isolation; do
@@ -79,26 +127,128 @@ jobs:
           done
           python3 -B -m research.twelve.rehearse
           python3 -B research/ten/run.py
+      - name: Note that these inputs passed
+        run: mkdir -p .passed && touch .passed/studies
+  replays:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: '>=26.15.1 <27'
-      - name: Install browser checks and build the page
+      - parallel:
+          - name: Build the game image
+            uses: ./.github/actions/image
+            with:
+              tag: ${{ env.SPARK_TEST_IMAGE }}
+              kernel-tests: skip
+          - name: Install browser checks and build the page
+            run: |
+              npm ci --ignore-scripts
+              ./node_modules/.bin/playwright install --with-deps chromium
+              npm run build
+      - name: Take the drawing library from the image
         run: |
-          npm ci --ignore-scripts
-          ./node_modules/.bin/playwright install --with-deps chromium firefox webkit
-          npm run build
           docker create --name pixi "$SPARK_TEST_IMAGE"
           docker cp pixi:/forest/web/pixi.min.mjs web/pixi.min.mjs
           docker rm pixi
-      - name: Generate lessons with the pinned kernel
+      - name: Record what each browser does
         run: |
-          pip install --target "$RUNNER_TEMP/site" --only-binary=:all: --python-version 3.12 \
-            --platform manylinux2014_x86_64 --platform manylinux_2_28_x86_64 -r requirements-dev.txt
-          docker run --rm --network none -v "$PWD/test:/forest/test:ro" -v "$RUNNER_TEMP/site:/site:ro" \
-            -e PYTHONPATH=/site --tmpfs /tmp "$SPARK_TEST_IMAGE" python -B -W ignore test/invariants.py --kernel
-      - name: Replay the recorded scenarios against the baseline
-        run: npm run test:replay
-      - name: Walk every browser journey in disposable forests
-        run: npm run test:browser
+          mkdir "$RUNNER_TEMP/evidence"
+          echo "SPARK_EVIDENCE=$RUNNER_TEMP/evidence" >> "$GITHUB_ENV"
+      - name: Replay a quarter of the recorded scenarios against the baseline
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/test/evidence.ts
+        run: node test/replay/replay.ts --jobs=4 --part=${{ matrix.part }}/4 --heard="$RUNNER_TEMP/heard-${{ matrix.part }}.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: heard-${{ matrix.part }}
+          path: ${{ runner.temp }}/heard-${{ matrix.part }}.json
+          retention-days: 1
+      - name: Keep what the browsers did in a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: replays-${{ matrix.part }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: ignore
+          retention-days: 14
+  # No quarter can tell that the keeper has stopped giving a reply. Together they can.
+  replies:
+    needs: replays
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '>=26.15.1 <27'
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: heard-*
+          path: ${{ runner.temp }}/heard
+          merge-multiple: true
+      - name: Compare every reply heard with the kept corpus
+        run: node test/replay/corpus.ts "$RUNNER_TEMP"/heard/heard-{1,2,3,4}.json
+  journeys:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '>=26.15.1 <27'
+      - parallel:
+          - name: Build the game image
+            uses: ./.github/actions/image
+            with:
+              tag: ${{ env.SPARK_TEST_IMAGE }}
+              kernel-tests: skip
+          - name: Install browser checks and build the page
+            run: |
+              npm ci --ignore-scripts
+              ./node_modules/.bin/playwright install --with-deps chromium firefox webkit
+              npm run build
+      - name: Take the drawing library from the image
+        run: |
+          docker create --name pixi "$SPARK_TEST_IMAGE"
+          docker cp pixi:/forest/web/pixi.min.mjs web/pixi.min.mjs
+          docker rm pixi
+      - name: Record what each browser does
+        run: |
+          mkdir "$RUNNER_TEMP/evidence"
+          echo "SPARK_EVIDENCE=$RUNNER_TEMP/evidence" >> "$GITHUB_ENV"
+      - name: Walk a third of the browser journeys in disposable forests
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/test/evidence.ts
+        run: node test/journeys.ts --part=${{ matrix.part }}/3
+      # The third part is the shortest.
       - name: Check accessibility on phone and desktop
+        if: matrix.part == 3
+        env:
+          NODE_OPTIONS: --import=${{ github.workspace }}/test/evidence.ts
         run: npm run test:a11y
+      - name: Keep what the browsers did in a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: journeys-${{ matrix.part }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: ignore
+          retention-days: 14

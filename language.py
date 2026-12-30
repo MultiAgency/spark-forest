@@ -365,7 +365,6 @@ def plain(form, mine):
     return (
         form.removesuffix(f" at the {mine['name']}")
         .removesuffix(" at {P}")
-        .replace("{X}", "something")
         .replace("{C}", "a color")
         .replace("{P}", "my campsite")
     )
@@ -378,17 +377,8 @@ def describe(steps):
             return FEED if item.removesuffix("s") == "log" else f"add {item}"
         if tool == "spark":
             return SPARK
-        # Older forests' turns
-        if tool == "feed":
-            return "add a log"
-        if (tool, item) == ("build", "fire pit"):
-            return "make fire"
         if tool == "tint":
             return f"turn {item}"
-        if tool == "douse":
-            return DOUSE
-        if (tool, item) == ("build", "aurora"):
-            return "call the aurora"
-        return f"{tool} the {item}"
+        return DOUSE
 
     return ", then ".join(map(step_text, steps))

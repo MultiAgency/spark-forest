@@ -152,13 +152,6 @@ class Teaching(unittest.TestCase):
         self.assertEqual(game.chronicle.who(anonymous, "a visitor to Fern"), "a visitor to Fern")
         self.assertEqual(game.chronicle.who(dict(anonymous, agent=True, visitor="Brook")), "Brook (an agent)")
 
-    def test_no_undo_is_offered_for_things_older_forests_had(self):
-        here = self.world.of("Fern")
-        issue = self.world.add_issue({"campsite": here["name"], "steps": [{"tool": "clear", "thing": "tent"}], "status": "merged",
-                                      "before": ["tent"], "after": [], "hearth_before": {}, "hearth_after": {}, "at": here["since"]})
-        self.assertTrue(game.Change.recorded(issue))
-        self.assertIsNone(game.forest("Fern")["last"]["undoable"])
-
     def test_turning_down_a_name_for_recent_steps_guesses_instead(self):
         for words in ("add kindling", "spark"):
             self.move("say", text=words)

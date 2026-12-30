@@ -1,9 +1,11 @@
 // Every browser journey, in order, against the production image. Each forest is
 // a disposable container. Name journeys to run fewer: node test/journeys.ts sound
+// Or walk one share of them: node test/journeys.ts --part=1/3
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { part } from "./part.ts";
 import { run } from "./run.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -62,7 +64,8 @@ const journeys: Record<string, () => Promise<void>> = {
   "three browser engines": () => node("test/browsers.ts"),
 };
 
-const chosen = process.argv.slice(2);
+const asked = process.argv.slice(2);
+const chosen = asked.length === 1 && asked[0]!.startsWith("--part=") ? part(Object.keys(journeys), asked[0]!.slice("--part=".length)) : asked;
 for (const name of chosen) assert.ok(name in journeys, `Unknown journey “${name}”. Choose from: ${Object.keys(journeys).join(", ")}.`);
 const failed: string[] = [], walked: string[] = [];
 for (const [name, journey] of Object.entries(journeys)) {

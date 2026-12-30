@@ -43,7 +43,7 @@ leave a change where another person will find it. **Choose shared campsites and
 give players a reason to recognize a place as home.** A name, a familiar silhouette,
 a worn path, remembered words and the changes someone chose to keep can all do that.
 
-A name is also an invitation. Visitors can hear a full name or guess it.
+A light is an invitation, and so is a name. Visitors can follow a fire they see on the map, hear a full name or guess it.
 The game keeps no personal directory. Looking up a place reveals
 a trace of what happened there when one exists. Entering lets anyone act. This keeps
 solitude possible, though a name may travel through the Chronicle. A visitor
@@ -124,15 +124,15 @@ Track later retention, recovery after loss, repeated mistakes, useful adaptation
 
 ### 6. Let play shape the grammar
 
-Collect recurring examples where visitors expect a known expression to work in a new form. Start with the existing variable-object construction. Test a proposed extension on unseen examples, near misses and old spells. Replay corrections through dependent expressions.
+Collect recurring examples where visitors expect a known expression to work in a new form. Every spell is a fixed phrase today, with no blanks to fill. Test a proposed extension on unseen examples, near misses and old spells. Replay corrections through dependent expressions.
 
 **Decision.** Expand only when a recurring player intention becomes easier to express, unrelated words keep their meanings and visitors can understand and correct the result. Otherwise leave the grammar alone.
 
 ## Decisions we intend to keep
 
-- **Open, quiet woods.** Anyone with the link can create or enter a campsite. Discover places by name. Leave room for solitude without visitor characters or public rankings. Make public teaching and the places words came from legible. Plan for [reporting and recovery](roadmap.md#open-play).
+- **Open, quiet woods.** Anyone with the link can create or enter a campsite. A light shows the way there. A name shows the way back. Leave room for solitude without visitor characters or public rankings. Make public teaching and the places words came from legible. Plan for [reporting and recovery](roadmap.md#open-play).
 - **Care without obligation.** Kindling alone gives five minutes of firelight and goes out safely. Adding a log keeps the fire going. Unless someone puts it out, the forest burns an hour after the last log. Let the fire show time passing without a countdown. Keep tending voluntary, without streaks or automatic upkeep. Let deeper consequences unfold through play.
-- **A shared language with a history.** Keep drafts private. Confirm a lesson deliberately. A correction can reach every phrase woven from it. A past use keeps its own meaning in the Chronicle. Shared language survives regrowth.
+- **A shared language with a history.** Keep drafts private. Confirm a lesson deliberately. The kernel can carry a correction into every phrase woven from it, but no visitor can make one yet. A past use keeps its own meaning in the Chronicle. Shared language survives regrowth.
 - **Personal by design.** Share the actions a phrase names. Each campsite keeps its terrain, the shape of its spirit and its own supply of wood. Check [what travels](../.agents/skills/spark-forest/references/playtest.md#one-phrase-two-campsites) before adding customization controls.
 - **A place to linger.** Let the watercolor landscape, amber firelight, floating lichen spirit and worn ground carry meaning. Reserve golden threads for memory. Support touch and keyboard, silence and reduced motion, on phone and desktop. Keep the campsite playable through both PixiJS and the [SVG fallback](../web/src/art.ts).
 

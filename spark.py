@@ -18,7 +18,6 @@ from memory_kernel.runtime.store import ConstructionStore, load_store
 from memory_kernel.runtime.teach import FORM, TEACHER, TeachRequest, confirm, expand, resolver, teach
 from memory_kernel.serve.runtime import EmptyReader
 
-from world import FUEL
 
 FOREST = "spark"
 CATALOGUE = {"schema_version": "kernel-catalogue/v1", "tools": [
@@ -47,11 +46,6 @@ CATALOGUE = {"schema_version": "kernel-catalogue/v1", "tools": [
      "x-consent": "speaker_turn", "x-forms": ["put out {thing} at {place}"]}]}
 # A spark strikes the fire. It names nothing else.
 SPARKED = "fire"
-# Older forests had steps no tool takes now: "make fire" built a fire pit and lit it from a log, "add a log"
-# fed it, visitors built tents, signs and log piles, and anyone could call or clear the aurora by firelight. Spells that take such a step, or call a spell
-# that does, are forgotten when a save is opened.
-TOOLS = {tool["name"] for tool in CATALOGUE["tools"]}
-STRUCTURE = {"procedure", "seq", "invoke", "const"}
 
 
 LOCK = threading.RLock()  # the lock: one use of the engine at a time
@@ -79,22 +73,6 @@ class LocalGrammar:
         return {}
 
 
-def unworkable(rows):
-    """The forms of taught spells that take a step no tool takes now, directly or through another spell."""
-    def calls_old(row):
-        consts = {atom[1]: atom[2] for atom in row["meaning"] if atom[0] == "const"}
-        steps = [(atom[0], consts.get(atom[2])) for atom in row["meaning"] if atom[0] not in STRUCTURE]
-        return any(tool not in TOOLS or (tool == "add" and thing not in FUEL and thing != "logs") for tool, thing in steps)
-    taught = [row for row in rows if row["kind"] == "taught" and row["status"] == "live"]
-    if not any(map(calls_old, taught)): return set()
-    store = ConstructionStore(LocalGrammar(taught))
-    old = {row["id"] for row in taught if calls_old(row)}
-    for row in store.live():
-        _, uses, _ = expand(row.meaning, resolver(store, FOREST, row.provenance[TEACHER]), root=row.id)
-        if old & set(uses): old.add(row.id)
-    return {row["provenance"][FORM] for row in taught if row["id"] in old}
-
-
 class Spark:
     def __init__(self, grammar: Path, persist):
         self.persist = persist
@@ -114,19 +92,8 @@ class Spark:
     def load_grammar(self, grammar: Path):
         """Replace the complete grammar on an idle engine, including phrase standing."""
         self.grammar = grammar
-        # Each save owns one shared grammar. Its forest ID is metadata, not
-        # part of the player's words or the links between learned phrases.
         rows = json.loads(grammar.read_text()) if grammar.exists() else []
-        self.forgotten = unworkable(rows)
-        rows = [row for row in rows if row["provenance"].get(FORM) not in self.forgotten]
-        migrated = bool(self.forgotten)
-        for row in rows:
-            if row["kind"] == "taught" and row["provenance"].get("chat_id") != FOREST:
-                row["provenance"]["chat_id"] = FOREST
-                migrated = True
         self._load_rows(rows)
-        if migrated:
-            self.persist(rows)
 
     def _load_rows(self, rows):
         cat = parse_catalogue(json.dumps(CATALOGUE).encode(), f"{FOREST}-catalogue")

@@ -2,6 +2,7 @@ import { $ } from "./dom.ts";
 import { many, sprig } from "./art.ts";
 import { rand } from "./campsite-model.ts";
 import { data, post } from "./session.ts";
+import { prose } from "./telling.ts";
 import type { Moment as Told, Story, Volume } from "./contract.ts";
 
 // A moment whose words were withdrawn is left out of the book.
@@ -31,41 +32,13 @@ const root = `<svg class="root" viewBox="0 0 32 46" aria-hidden="true">
   <circle cx="11" cy="20" r="2.8" fill="#ffda94"/>
   <circle cx="24" cy="10" r="1.3" fill="currentColor"/></svg>`;
 
-// Join a single speaker's consecutive actions for reading: “Wren added kindling and sparked the fire.”
-// Older passages can hold names with sentence breaks, so leave those verbatim.
-const list = Intl.ListFormat && new Intl.ListFormat("en");
-function prose(line: string, who: string, continuing=false) {
-  if (!line?.startsWith(who+" ") || !list || !line.endsWith(".") || line.includes(" pointing to ") || line.includes(" brought ")) return line;
-  const lines=line.slice(0,-1).split(". ");
-  const actions: string[]=[];
-  while (lines[0]?.startsWith(who+" ")) actions.push(lines.shift()!.slice(who.length+1));
-  return [(continuing ? "They" : who)+" "+list.format(actions), ...lines].join(". ")+".";
-}
-
 // Forests are told in order, the way a story counts them.
 const ORDINAL = ["first","second","third","fourth","fifth","sixth","seventh","eighth","ninth","tenth"];
 const nth = (n: number) => ORDINAL[n-1] ? `the ${ORDINAL[n-1]} forest` : `forest ${n}`;
 
-function objects(items: readonly string[]) {
-  const names: Record<string, string>={stones:"a ring of stones",flowers:"flowers",bunting:"bunting"};  // stones: older forests
-  const labels=items.map(item=>names[item] || "a "+item);
-  return list ? list.format(labels) : labels.join(" and ");
-}
-
-// Join matching passages only when we can describe exactly what both places
-// already had and what each gained. Their two sources stay separate.
-function sameGifts(a: Moment,b: Moment | undefined) {
-  return a.added?.length && b?.added?.length && a.title && b.title && a.title!==b.title && a.place!==b.place &&
-    a.forest===b.forest && !a.nested && !b.nested && a.words===b.words &&
-    a.meaning===b.meaning && a.taught===b.taught && a.change===b.change && a.already.join()===b.already.join();
-}
-
-function telling(m: Moment,other: Moment | null | undefined,words: string) {
+function telling(m: Moment,words: string) {
   if (m.nested) return `These words were woven into “${m.words}”. `+prose(m.change,m.who);
-  const lead=m.words===words ? "" : `I heard “${m.words}”. `;
-  if (!m.added?.length) return lead+prose(m.change,m.who);
-  const before=m.already.length ? (other ? "Both campsites" : "This campsite")+" already had "+objects(m.already)+". " : "";
-  return lead+before+"The words brought "+objects(m.added)+(other ? " to each." : ".");
+  return (m.words===words ? "" : `I heard “${m.words}”. `)+prose(m.change,m.who);
 }
 
 export function initBook(conversation: Conversation, dialogue: BookDialogue) {
@@ -150,21 +123,14 @@ export function initBook(conversation: Conversation, dialogue: BookDialogue) {
           }
         }
       }
-      for (let i=0;i<moments.length;i++) {
-        const m=moments[i]!;
+      for (const m of moments) {
         if (forest && m.forest>forest) {
           add(trail,"p","The woods grew back. The words remained.","regrowth");
         }
         forest=m.forest;
-        const other=sameGifts(m,moments[i+1]) ? moments[i+1] : null;
-        if (other) i++;
-        const where=m.title ? "At "+m.title : "In the "+m.place;
-        const source=passage(other ? where+" and "+other.title : where,telling(m,other,row.words));
-        for (const cast of other ? [m,other] : [m]) {
-          if (cast.nested && cast.sprig) source.insertAdjacentHTML("afterbegin",sprig(cast.sprig));
-          const at=other ? " at "+cast.title : "";
-          add(source,"p",`${cast.who}${at} said “${cast.words}”. `+prose(cast.change,cast.who,true));
-        }
+        const source=passage(m.title ? "At "+m.title : "In the "+m.place,telling(m,row.words));
+        if (m.nested && m.sprig) source.insertAdjacentHTML("afterbegin",sprig(m.sprig));
+        add(source,"p",`${m.who} said “${m.words}”. `+prose(m.change,m.who,true));
         if (m.meaning) add(source,"p",`It meant “${m.meaning}” then.`);
         if (m.taught) add(source,"p","Taught "+m.taught+".");
       }

@@ -18,7 +18,7 @@ def snapshot(root):
     """Read without opening World, which would automatically recover a journal."""
     places = root / "campsites"
     if (root / "clearings").is_dir() and not places.exists():
-        raise ValueError("A save from before campsites. Start the game on it once to update it.")
+        raise ValueError("A save from before campsites. This tool cannot edit it. Review its files by hand.")
     if not places.is_dir() or places.is_symlink():
         raise ValueError("Select the save directory containing campsites.")
     if (root / "pending.json").exists() or list(root.glob("*.new")) or list(places.glob("*.new")):
@@ -138,7 +138,7 @@ def redact(data, match, counts):
     destinations = {}
     for c in places:
         if "ref" not in c or "title" not in c:
-            raise ValueError("Legacy campsite. Migrate it before erasing.")
+            raise ValueError("A save from before shared campsites. This tool cannot edit it. Review its files by hand.")
         for name in names(c):
             if match(name):
                 destinations[name.casefold()] = alias(c["title"]) if match(c["title"]) else c["title"]

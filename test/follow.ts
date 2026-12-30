@@ -212,7 +212,7 @@ now = world.time.time()
 for title, spot, fed in (("Ashford", [-30, 10], 600), ("Birch Low", [26, -12], 2100), ("Birch High", [26, -12], world.EMBERS_SECONDS - 60)):
     game.enter(title, spot)
     c = game.WORLD.of(title)
-    c.update(things=world.current(["fire pit"]), fed=now - fed, live=True)
+    c.update(things=["fire pit"], fed=now - fed, live=True)
     game.WORLD.keep(c)
 `;
 await withForest({setup:staged}, async forest => {

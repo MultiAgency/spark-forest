@@ -12,10 +12,6 @@ TERRAIN = {
     "barn": ("old barn", "Moonlight slips through the boards."),
     "ridge": ("ridge", "Bare rock. The whole forest below us."),
 }
-# Things older forests had that this one does not. Saved campsites and turns are read without them.
-RETIRED = {"brush", "branches", "hay", "stones", "tent", "rug", "hammock", "bunting", "bench", "lantern", "kettle", "flowers",
-           "log pile", "sign"}
-def current(things): return [t for t in things if t not in RETIRED]
 ORDER = list(TERRAIN)
 FURTHER = ["far", "little", "high", "low", "quiet"]  # each new stretch of forest names its campsites with the next of these
 COLUMNS = 2
@@ -106,8 +102,6 @@ def take_log(campsite, now):
 # for as long as a fire burns. Nobody can call it. It is the forest's own secret.
 AURORA_SECONDS = 3600
 AURORA = "An aurora ripples overhead."
-# Older forests had mist, and an aurora anyone could call or clear. Their turns are still told as they happened.
-PAST_SKY = ("mist", "aurora")
 # The lichen takes any colour with a name. The browser paints from the same table.
 LICHEN = json.loads(Path(__file__).with_name("colours.json").read_text())
 # Keep the existing issue snapshot keys for undo across saved games.
@@ -123,28 +117,14 @@ class Change:
     """Net effects of a turn. Object order, metadata and implicit defaults carry no credit."""
 
     def __init__(self, before, after):
-        old, new = before["things"], after["things"]
-        self.removed = [item for item in old if item not in new]
-        self.added = [item for item in new if item not in old]
-        self.sky = {key: bool(after.get(key)) for key in PAST_SKY
-                    if bool(before.get(key)) != bool(after.get(key))}
         old_color, color = before.get("lichen", "green"), after.get("lichen", "green")
         self.lichen = color if color != old_color else None
         self.fed = after.get("tended", 0) > before.get("tended", 0)
         self.sparked = "kindled" in after and (
             after["kindled"] != before.get("kindled") or ("out" in before and "out" not in after))
-        kept = "fire pit" in old and "fire pit" in new
-        prior = before.get("fed", before.get("since"))
-        # Early saves recorded a relight by advancing fed, without a kindled time.
-        self.rekindled = kept and (self.sparked or (
-            not self.fed and "fed" in after and (prior is None or after["fed"] > prior)))
         # Kindling went in during this turn, whether it waits or was sparked at once.
         self.laid = not before.get("laid") and (bool(after.get("laid")) or self.sparked)
-        if "out" in after or "out" in before:
-            self.doused = "out" in after and after["out"] != before.get("out")
-        else:
-            # Older forests put a fire out by moving its last log back in time.
-            self.doused = kept and not self.fed and "fed" in after and prior is not None and after["fed"] < prior
+        self.doused = "out" in after and after["out"] != before.get("out")
 
     @classmethod
     def recorded(cls, issue):
@@ -152,7 +132,7 @@ class Change:
                    dict(issue.get("hearth_after", {}), things=issue.get("after", [])))
 
     def __bool__(self):
-        return any((self.removed, self.added, self.sky, self.lichen, self.fed, self.laid, self.sparked, self.rekindled, self.doused))
+        return any((self.lichen, self.fed, self.laid, self.sparked, self.doused))
 
 
 class CannotTend(Exception):
@@ -337,24 +317,9 @@ def fresh_start(root, epoch=EPOCH, along=()):
     return archive
 
 
-# Saves from before campsites kept them in clearings/ and named each turn's and lesson's place "clearing".
-LEGACY = "clearings"
-
-
-def moved(name):
-    return "campsites/" + name.removeprefix(LEGACY + "/") if name.startswith(LEGACY + "/") else name
-
-
-def renamed(row):
-    if "clearing" in row: row["campsite"] = row.pop("clearing")
-    return row
-
-
 class World:
     def __init__(self, root: Path):
         self.root, self.lock = root, threading.RLock()
-        if (root / LEGACY).is_dir() and not (root / "campsites").exists():
-            os.rename(root / LEGACY, root / "campsites")
         (root / "campsites").mkdir(parents=True, exist_ok=True)
         self.journal = root / "pending.json"
         self._writes = None
@@ -363,15 +328,11 @@ class World:
             self._finish(json.loads(self.journal.read_text()))
         self._map = None
         history = root / "lessons.json"
-        self.lessons = [renamed(r) for r in json.loads(history.read_text())] if history.exists() else []
+        self.lessons = json.loads(history.read_text()) if history.exists() else []
         self.held = {c["name"]: c for c in (json.loads(p.read_text()) for p in (root / "campsites").glob("*.json"))}  # the files, in memory
-        for c in self.held.values():
-            c["things"] = current(c["things"])
-            for retired in ("delivery", "loose", "scorched", "quenched", "logs", "sign", *PAST_SKY): c.pop(retired, None)
-        self.issues = [renamed(i) for i in json.loads((root / "issues.json").read_text())] if (root / "issues.json").exists() else []
+        self.issues = json.loads((root / "issues.json").read_text()) if (root / "issues.json").exists() else []
 
-        # No worker survives a restart. Never replay actions (including legacy
-        # saves whose campsite may already have changed before a crash).
+        # No worker survives a restart. Never replay actions.
         interrupted = [i for i in self.issues if i.get("status") in ("open", "building")]
         for issue in interrupted:
             issue.update(status="refused", interrupted=True,
@@ -390,7 +351,7 @@ class World:
     def _finish(self, writes):
         """Idempotent installation of complete files. A null entry removes a regrown campsite."""
         for name, value in writes.items():
-            path = self.root / moved(name)
+            path = self.root / name
             if path.parent != self.root and path.parent != self.root / "campsites":
                 raise ValueError("Unknown save location")
             if value is None:
@@ -445,9 +406,6 @@ class World:
 
     def _lose(self, origin, at, every):
         """The forest's last entry is nobody's turn: the fire that was left."""
-        if not origin.get("title") or not origin.get("ref"):
-            # Legacy camps have a public identity only on their map copies.
-            origin = next(c for c in self._public_places() if c["name"] == origin["name"])
         hearth = snapshot(origin)
         self.add_issue({"place": origin["ref"], "mark": map_mark(origin), "source": "neglect", "agent": False,
                         "campsite": origin["name"], "title": origin.get("title"), "said": None, "spoken": None, "steps": [],
@@ -469,27 +427,7 @@ class World:
     def campsites(self):
         with self.lock:
             self.settle()
-            return self._public_places()
-
-    def _public_places(self):
-        """Build map copies under the world lock, including during settlement."""
-        places = sorted(copy.deepcopy(list(self.held.values())), key=lambda c: c["at"])
-        # Read old forests without rewriting saves or publishing former account names.
-        taken = {n.casefold() for c in places if c.get("title") for n in names(c)}
-        for c in places:
-            c.pop("owner", None)
-            c.pop("agent", None)
-            if not c.get("title"):
-                title = c["name"].title()[:BOARD_LIMIT]
-                number = 1
-                while title.casefold() in taken:
-                    number += 1
-                    suffix = f" {number}"
-                    title = c["name"].title()[:BOARD_LIMIT-len(suffix)] + suffix
-                c["title"] = title
-                taken.add(title.casefold())
-            c.setdefault("ref", c["title"])
-        return places
+            return sorted(copy.deepcopy(list(self.held.values())), key=lambda c: c["at"])
 
     def of(self, ref):
         return next((c for c in self.campsites() if c["ref"] == ref), None)
@@ -531,8 +469,7 @@ class World:
             with self.batch():
                 here["aliases"] = [n for n in names(here) if n.casefold() != title.casefold()]
                 here["title"] = title
-                # A legacy file may still have old metadata. Only add the public place fields.
-                self.keep({**self.held[here["name"]], **here})
+                self.keep(here)
             return title
 
     def current(self):
@@ -607,11 +544,11 @@ class World:
             here = self.named(issue["campsite"])
             if self.over() or self.undo_expired(issue): return False
             old, new = issue.get("hearth_before", {}), issue.get("hearth_after", {})
-            if here["things"] != current(issue["after"]) or snapshot(here) != snapshot(new):
+            if here["things"] != issue["after"] or snapshot(here) != snapshot(new):
                 return False
             if Change.recorded(issue):
                 for k in MUTABLE: here.pop(k, None)
-                here.update(snapshot(old), things=current(issue["before"]))
+                here.update(snapshot(old), things=issue["before"].copy())
                 self.keep(here)
             # A cast taken back was never spoken there, so the sky's answer to it is withdrawn too.
             if sky := issue.pop("aurora", None):
