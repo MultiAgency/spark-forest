@@ -33,12 +33,14 @@ await withForest({}, async ({url, advance}) => {
     const state = async (): Promise<Forest> =>
       (await p.request.get(url+"/api/forest?at="+await p.evaluate(() => sessionStorage.getItem("spark-here")))).json();
 
-    // Nothing can be typed or sent before the forest has answered.
-    await p.route("**/api/forest?*", async route => { await new Promise(r => setTimeout(r, 800)); await route.continue(); }, {times:1});
+    // Nothing can be typed or sent before the forest has answered. Its answer is held until that has been seen.
+    const looked = Promise.withResolvers<void>();
+    await p.route("**/api/forest?*", async route => { await looked.promise; await route.continue(); }, {times:1});
     // Imagined reviews are drawn only for a visitor who opted in.
     await p.goto(url + "/?review=visual");
     await p.waitForSelector('#form[aria-busy="true"]');
     assert(await p.isDisabled("#text") && await p.isDisabled("#send"));
+    looked.resolve();
     await ready(p, "enter");
     // The first screen keeps the magic and the danger for play to reveal.
     assert.doesNotMatch(await p.innerText("body"), /spell|magic|burn down/i);
