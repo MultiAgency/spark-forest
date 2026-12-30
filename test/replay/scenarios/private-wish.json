@@ -35,7 +35,7 @@
         "fern.line": "",
         "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
         "fern.mode": "say",
-        "fern.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees.",
+        "fern.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
         "fern.send": "",
         "fern.visitor": null,
         "forest.Mosslight.fire": null,
@@ -49,7 +49,7 @@
     { "do":"press", "as":"fern", "button":"Enter Mosslight",
       "see": {
         "fern.focus": "text",
-        "fern.job": "The pine campsite · 3 logs",
+        "fern.job": "The pine campsite",
         "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
         "fern.map": "",
         "fern.placard": "Mosslight",
@@ -84,7 +84,7 @@
         "moss.line": "",
         "moss.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
         "moss.mode": "say",
-        "moss.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees.",
+        "moss.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
         "moss.send": "",
         "moss.visitor": null,
         "moss.posts": ["enter"]
@@ -92,7 +92,7 @@
     { "do":"press", "as":"moss", "button":"Enter Mosslight",
       "see": {
         "moss.focus": "text",
-        "moss.job": "The pine campsite · 3 logs",
+        "moss.job": "The pine campsite",
         "moss.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
         "moss.map": "",
         "moss.placard": "Mosslight",

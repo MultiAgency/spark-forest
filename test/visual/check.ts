@@ -105,7 +105,7 @@ async function check(browser: Browser) {
     await fixture({logs});
     wood.add((await shot()).toString("base64"));
   }
-  assert.equal(wood.size,4,"Each amount of dry wood should look different");
+  assert.equal(wood.size,1,"Dry wood stays among the trees, however much is left");
   await fixture({tended:10});
   assert(!first.equals(await shot()),"Tending left no trace");
   // A fire left to its embers is painted differently at every step from its first warning to its escape.

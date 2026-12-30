@@ -21,7 +21,7 @@ Run the commands below from the repository root.
    reads the resulting record.
 
 The browser and agent runner keep a move whole. A request over 200 characters
-needs editing before it can run. Fire is the only thing anyone makes; it burns the dry wood lying around.
+needs editing before it can run. Fire is the only thing anyone makes; it burns the dry wood that falls among the trees.
 Changing the sky or the spirit’s color requires firelight at that step of a spell.
 
 A preview exposes ordered `steps` with just `tool` and `thing` for inspection.
@@ -195,7 +195,7 @@ stable internal place name to seed the landscape and lichen. Renaming a campsite
 The [PixiJS stage](../web/src/grove.ts) draws [procedural textures](../web/src/procedural.ts) and animates
 [the spirit and hearth](../web/src/watercolor.ts). It tracks changes in device pixel ratio
 even at a fixed CSS size, capping the drawing resolution at 2×.
-A shared lesson can grow a filament without interrupting a trip to the woodpile.
+A shared lesson can grow a filament without interrupting a trip for wood.
 The threads intertwine when the latest turn used a woven phrase and changed the campsite.
 The [SVG drawing](../web/src/art.ts) appears while PixiJS loads and takes over if WebGL fails.
 Both renderers share the same model, spirit shape, touch positions and tending path.

@@ -1,7 +1,7 @@
 import { showCampsite } from "./campsite.ts";
 import { $, motionPreference } from "./dom.ts";
 import { esc, tree, flame, coals, many, sprig } from "./art.ts";
-import { sheerInks, rand, hasFlames, logCount, freshFire } from "./campsite-model.ts";
+import { sheerInks, rand, hasFlames, freshFire } from "./campsite-model.ts";
 import { data, mine } from "./session.ts";
 import { sound } from "./sound.ts";
 import { burst } from "./effects.ts";
@@ -81,8 +81,6 @@ export function createMap({conversation, refresh, invalidate, preview, enter, fo
     river: `<path fill="none" stroke="#4b8fb5" stroke-width="15" stroke-linecap="round" d="M-72-14C-40-34-14-22 12-32S52-40 74-26"/><path fill="none" stroke="#a8d4e6" stroke-width="2" stroke-dasharray="12 16" d="M-66-15C-40-32-14-20 12-30S52-38 70-26"/>`,
     barn: `<path fill="#7c3b2e" d="M-66 4v-32l24-18 24 18v32z"/><path fill="#3a1a15" d="M-52 4v-22h20v22z"/><path stroke="#a65a45" stroke-width="3" fill="none" d="M-70-26l28-21 28 21"/>` };
   const PIT = `<path stroke="#5a3a22" stroke-width="5" stroke-linecap="round" d="M-11 11l22-6M-11 5l22 6"/>`;
-  // Dry wood lying near the fire, one log for each that has fallen.
-  const wood = (count: number) => `<g fill="#9a6b3f" stroke="#5c3c22">${[[48, 30], [58, 30], [53, 22]].slice(0, count).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5"/>`).join("")}</g>`;
 
   function glade(c: Placed, was: Campsite | undefined) {
     const fresh = hasFlames(c) && was && freshFire(c, was), ash = c.burned, dim = c.lit ? 1 : .7;
@@ -108,7 +106,7 @@ export function createMap({conversation, refresh, invalidate, preview, enter, fo
       <g opacity="${ash ? .3 : dim}">${LAND[c.terrain] ?? ""}</g>
       ${heat ? `<circle class="glow" r="${heat*65}" fill="url(#light)"/>` : ""}
       ${c.aurora && !ash ? `<path d="M-64-30Q-27-55 0-35T64-43" fill="none" stroke="${sheerInks(c.aurora).stream}" stroke-width="4" opacity=".6"/>` : ""}
-      <g opacity="${ash ? .25 : dim}">${wood(logCount(c))}${c.things.includes("fire pit") ? PIT : ""}</g>
+      <g opacity="${ash ? .25 : dim}">${c.things.includes("fire pit") ? PIT : ""}</g>
       ${hasFlames(c) ? flame(0, 9, c.fire === "kindling" ? .55 : c.fire === "burning" ? .76 : 1.35) : c.fire === "embers" ? coals(0, 9, .42, true) : c.fire === "cold" ? coals(0, 9, .42, false) : ""}
       ${c.lit ? [-34, -14, 6, 22, 38].map(x => `<circle class="spark" style="--x:${x}px" cx="0" cy="-12" r="2.5" fill="#ffd98a"/>`).join("") : ""}
       ${ash ? [-22, 10, 30].map((x, i) => `<circle class="smoke" style="animation-delay:${i * 1.1}s" cx="${x}" cy="4" r="9" fill="#8d949c"/>`).join("") : ""}

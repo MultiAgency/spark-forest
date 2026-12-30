@@ -22,13 +22,14 @@ await withForest({}, async ({url}) => {
     const before = await scene.getAttribute("aria-label");
     assert.match(before!,/The spirit glows yellow\./);
     const hearth = await p.innerText("#job");
-    assert.match(hearth,/\b3 logs$/);
+    assert.equal(await p.locator('[data-logs="3"]').count(), 1);
 
     // The third log runs out of dry wood. Neither earlier log may be added.
     await speak(p,"ashfall means add log, then add log, then add log, then add log","confirm");
     assert.equal(await speak(p,"Yes, try it"), "I learned the spell. There's no dry wood left near here. More will fall in time.");
     assert.equal(await scene.getAttribute("aria-label"),before);
     assert.equal(await p.innerText("#job"),hearth);
+    assert.equal(await p.locator('[data-logs="3"]').count(), 1);
     assert(await p.locator("#undo").isHidden());
     await button("Living Chronicle").click();
     await button("Spells").click();

@@ -78,8 +78,6 @@ export async function createGrove(fallback: (error: unknown) => void) {
   });
   const mists = Array.from({length:7},(_,i)=>
     shine(mist,0,235+i*10,240+random()*100,26+random()*46,0x9cbeff,.18));
-  // The fallen wood's shadow, thrown away from the fire.
-  const shadow = addImage(light,glow,300,420,92,17,0x050912);
   const embers=shine(light,195,414,215,54,0xff3d08);
   const pool=shine(light,195,414,470,144,0xff9e32);
   const bloom=shine(light,195,375,340,325,0xff7021);
@@ -152,8 +150,6 @@ export async function createGrove(fallback: (error: unknown) => void) {
     starsInSky.forEach((s,i)=>s.alpha=.52+.4*sin(i*19+t*(1+i%3*.4)));
     mists.forEach((s,i)=>s.x=38+i*51+sin(t*.16+i*5)*55);
 
-    shadow.alpha=.5+pulse*.48;
-    shadow.x=300+pulse*21;
     // Once the flames die down, keep the light close to the coals.
     embers.alpha=pulse*(low ? 2.6 : .83);
     pool.alpha=low ? 0 : pulse*.74;
@@ -281,7 +277,6 @@ export async function createGrove(fallback: (error: unknown) => void) {
       painting.select(c);
       const near = [spirit.x, spirit.y] as const;
       atmosphere.select(glints(c,was,opening?.spell,near),time,blooms(c,opening,near),opening?.spell);
-      shadow.visible=c.logs>0;
       burst = was && c.fed > was.fed && (c.fire === "blazing" || c.fire === "kindling") ? 1 : 0;
     },
     survey(sheet: Sheet | null) {

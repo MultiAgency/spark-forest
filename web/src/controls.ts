@@ -2,7 +2,6 @@ import { heard, renderCampsite, spiritCue } from "./campsite.ts";
 import { APPROVAL, familiar } from "./conversation.ts";
 import { $ } from "./dom.ts";
 import { spiritPosition, wakeLichen } from "./effects.ts";
-import { logCount } from "./campsite-model.ts";
 import { data, mine, visitorName } from "./session.ts";
 import type { Campsite, Proposal } from "./contract.ts";
 import type { Action, Conversation, Drawing, Mode, Prompt, Source } from "./conversation.ts";
@@ -33,8 +32,7 @@ export function fireLine(c: Campsite | undefined, prompt: Prompt | Drawing) {
     || (c?.laid && !c.lit && "Kindling waits in the pit.")
     || (c?.fire && stages[c.fire])
     || (c?.lit ? "The fire is burning." : c ? "The " + c.name : "");
-  const logs = c && logCount(c);
-  return c?.fire || logs ? status.replace(/\.$/, "") + " · " + (logs === 1 ? "1 log" : logs + " logs") : status;
+  return status;
 }
 
 export function createControls(conversation: Conversation, map: Pick<ForestMap, "near" | "findPlace">, {act, tell, namePlace, approve, dismiss}: Moves) {

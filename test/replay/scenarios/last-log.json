@@ -35,7 +35,7 @@
         "fern.line": "",
         "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
         "fern.mode": "say",
-        "fern.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees.",
+        "fern.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
         "fern.send": "",
         "fern.visitor": null,
         "forest.Mosslight.fire": null,
@@ -49,7 +49,7 @@
     { "do":"press", "as":"fern", "button":"Enter Mosslight",
       "see": {
         "fern.focus": "text",
-        "fern.job": "The pine campsite · 3 logs",
+        "fern.job": "The pine campsite",
         "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
         "fern.map": "",
         "fern.placard": "Mosslight",
@@ -57,9 +57,9 @@
       } },
     { "do":"say", "as":"fern", "text":"add kindling",
       "see": {
-        "fern.job": "Kindling waits in the pit · 3 logs",
+        "fern.job": "Kindling waits in the pit.",
         "fern.line": "I added kindling.",
-        "fern.scene": "Mosslight. The old pines are still. Kindling waits in the pit. Here: fire pit. The spirit keeps to the trees.",
+        "fern.scene": "Mosslight. The old pines are still. Kindling waits in the pit. Here: fire pit. The spirit keeps to the trees. Dry wood lies among the trees.",
         "fern.undo": true,
         "forest.Mosslight.last": {"id":1,"status":"merged","line":"I added kindling.","undoable":1},
         "forest.Mosslight.look": "The old pines are still. Kindling waits in the pit.",
@@ -68,9 +68,9 @@
       } },
     { "do":"say", "as":"fern", "text":"spark",
       "see": {
-        "fern.job": "The kindling is catching · 3 logs",
+        "fern.job": "The kindling is catching.",
         "fern.line": "I sparked the fire.",
-        "fern.scene": "Mosslight. The old pines are still. The kindling is catching. Here: fire pit.",
+        "fern.scene": "Mosslight. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
         "forest.Mosslight.fire": "kindling",
         "forest.Mosslight.last": {"id":2,"status":"merged","line":"I sparked the fire.","undoable":2},
         "forest.Mosslight.look": "The old pines are still. The kindling is catching.",
@@ -80,7 +80,6 @@
       } },
     { "do":"say", "as":"fern", "text":"add log",
       "see": {
-        "fern.job": "The kindling is catching · 2 logs",
         "fern.line": "I added a log. The new log is catching.",
         "forest.Mosslight.last": {"id":3,"status":"merged","line":"I added a log. The new log is catching.","undoable":3},
         "forest.Mosslight.logs": 2,
@@ -89,7 +88,6 @@
       } },
     { "do":"say", "as":"fern", "text":"add log",
       "see": {
-        "fern.job": "The kindling is catching · 1 log",
         "forest.Mosslight.last": {"id":4,"status":"merged","line":"I added a log. The new log is catching.","undoable":4},
         "forest.Mosslight.logs": 1,
         "forest.Mosslight.sequence": "add kindling, then spark, then add log, then add log",
@@ -124,7 +122,7 @@
         "moss.line": "",
         "moss.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
         "moss.mode": "say",
-        "moss.scene": "Mosslight. The old pines are still. The kindling is catching. Here: fire pit.",
+        "moss.scene": "Mosslight. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
         "moss.send": "",
         "moss.visitor": null,
         "moss.posts": ["enter"]
@@ -132,7 +130,7 @@
     { "do":"press", "as":"moss", "button":"Enter Mosslight",
       "see": {
         "moss.focus": "text",
-        "moss.job": "The kindling is catching · 1 log",
+        "moss.job": "The kindling is catching.",
         "moss.line": "The old pines are still.\nThe kindling is catching.\nWhat shall we do?",
         "moss.map": "",
         "moss.placard": "Mosslight",
@@ -158,13 +156,13 @@
       } },
     { "do":"release", "as":"moss", "path":"say",
       "see": {
-        "fern.job": "The kindling is catching · 0 logs",
+        "fern.scene": "Mosslight. The old pines are still. The kindling is catching. Here: fire pit. No dry wood is left nearby.",
         "forest.Mosslight.last": {"id":5,"status":"merged","line":"I added a log. The new log is catching.","undoable":5},
         "forest.Mosslight.logs": 0,
         "forest.Mosslight.sequence": "add kindling, then spark, then add log, then add log, then add log",
         "moss.busy": false,
-        "moss.job": "The kindling is catching · 0 logs",
         "moss.line": "I added a log. The new log is catching.",
+        "moss.scene": "Mosslight. The old pines are still. The kindling is catching. Here: fire pit. No dry wood is left nearby.",
         "moss.send": "Ask",
         "moss.text": "",
         "moss.undo": true

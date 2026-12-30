@@ -22,7 +22,7 @@ for the medium, light hierarchy and examples.
 | --- | --- | --- |
 | “It looks flat.” | Offset translucent washes, soften distant pines and keep a crisp foreground edge over the paper grain. | Can you pick out three depth bands in both renderers? |
 | “Make the fire feel like it's dying.” | Tie ember size, brightness and the radius of the ground light to the hearth stage. | Can you tell burning, embers and cold apart in grayscale? |
-| “Make it cozier.” | Quiet the background, keep the warm pool of light close to the hearth. Leave cool space around the spirit. | Can you still identify the fire pit and the fallen wood? |
+| “Make it cozier.” | Quiet the background, keep the warm pool of light close to the hearth. Leave cool space around the spirit. | Can you still identify the fire pit and the wood in it? |
 | “The aurora washes out the text.” | Separate ground light from the air. Check the sky layer and reply backdrop before changing text color. | Do surviving traces stay visible and replies retain at least 4.5:1 contrast with mist and aurora together? |
 | “It looks blurry on Retina.” | Check dynamic `devicePixelRatio`, cached texture resolution and the SVG viewBox crop on resize. | Inspect the thread tips, stones and text at actual play size. |
 | “It drags on my phone.” | Compare the busiest moment with the heavy effect off. Cache soft gradients, cap spores or reduce overdraw if the measurement warrants it. | Report frame pacing and which device ran the scene. |
@@ -31,7 +31,7 @@ for the medium, light hierarchy and examples.
 
 Trace the [shared model](../../../web/src/campsite-model.ts) through
 [campsite state and renderer switching](../../../web/src/campsite.ts). Keep one
-meaning for fire, fallen wood, sky and posture across both paths.
+meaning for fire, carried wood, sky and posture across both paths.
 
 - **PixiJS** uses [grove](../../../web/src/grove.ts) for light, motion and canvas
   resolution, [watercolor](../../../web/src/watercolor.ts) for layers and spirit

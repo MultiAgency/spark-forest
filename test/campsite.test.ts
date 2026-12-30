@@ -55,13 +55,14 @@ test("color changes preserve the spirit's outline", () => {
   assert(!scene(renamed).includes("<pines>"));
 });
 
-test("the last log moves from its actual slot to the fire and the spirit returns to the fire", () => {
+test("the spirit brings a log from the edge of the trees to the fire and returns", () => {
   const before = {...campsiteModel(forest),logs:1};
   const after = {...before,things:["fire pit"],fire:"blazing" as const,logs:0};
   const pose = (t: number) => carryPose(before,after,t);
   assert.deepEqual(pose(0).spirit,spiritHome(before));
-  assert.deepEqual(pose(0).log,[318,404]);
-  assert.deepEqual(pose(.29).log,pose(.29).spirit);
+  assert.equal(pose(.2).held,false);
+  assert.equal(pose(.4).held,true);
+  assert.deepEqual(pose(.4).log,pose(.4).spirit);
   assert.deepEqual(pose(1).log,[195,390]);
   assert.deepEqual(pose(1).spirit,spiritHome(after));
 });

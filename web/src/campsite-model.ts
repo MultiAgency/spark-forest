@@ -22,7 +22,6 @@ export type Model = {
 };
 
 export const hasFlames = (c: { readonly lit: boolean; readonly fire: Model["fire"] | null }) => c.lit && c.fire !== "embers";
-export const LOGS: readonly (readonly [x: number, y: number, turn: number])[] = [[318, 432, .1], [112, 456, -.2], [278, 458, .24]];  // dry wood lying where it fell, near the fire
 export const logCount = (c: Stock) => c.logs ?? 0;
 export const freshFire = (c: Fed, was: Fed) => (c.fed ?? 0) > (was.fed || 0) && was.mark === c.mark;
 
@@ -93,17 +92,17 @@ export function spiritHome(c: Hearth, attentive=false): Point {
   return attentive ? [265,297] : c.fire === "cold" ? [258,411] : c.fire === "embers" ? [252,368] : [247,304];
 }
 
-// One path and impact clock for both renderers. A log stays on the pile until pickup.
-export function carryPose(was: Hearth & Stock, c: Hearth, progress: number) {
-  const [x,y] = LOGS[logCount(was)-1] || LOGS[2]!;
+// One path and impact clock for both renderers. The spirit goes to the edge of the trees for a log, and holds it from there.
+const EDGE: Point = [334,300];  // among the trees, where dry wood falls
+export function carryPose(was: Hearth, c: Hearth, progress: number) {
   const route: readonly (readonly [at: number, x: number, y: number])[] =
-    [[0,...spiritHome(was)], [.29,x,y-28], [.56,260,333], [.79,204,352], [1,...spiritHome(c)]];
+    [[0,...spiritHome(was)], [.34,...EDGE], [.6,268,326], [.79,204,352], [1,...spiritHome(c)]];
   const i = route.findIndex(([at], i) => i && progress <= at);
   const [a, ax, ay] = route[i-1]!, [b, bx, by] = route[i]!;
   const u = (progress-a)/(b-a);
   const spirit: Point = [ax+(bx-ax)*u, ay+(by-ay)*u];
-  const log: Point = i === 1 ? [x,y-28] : i === 4 ? [ax+(195-ax)*u,ay+(390-ay)*u] : spirit;
-  return {spirit, log, tilt:i === 4 ? .21*u : 0};
+  const log: Point = i === 4 ? [ax+(195-ax)*u,ay+(390-ay)*u] : spirit;
+  return {spirit, log, held:i > 1, tilt:i === 4 ? .21*u : 0};
 }
 
 // An unfed fire's way out, from its first embers to its escape. At first everything stays within the stones: hot coals,

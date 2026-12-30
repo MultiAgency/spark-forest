@@ -55,7 +55,7 @@ regrowth, old names are available for new places and the forest remembers its wo
 
 Fire is the one thing anyone makes here, in four sentences. “Add kindling” lays
 kindling in the pit; there is always enough. “Spark” sets it alight. “Add log”
-puts a log on a burning fire, from the dry wood lying around. “Put out the fire”
+puts a log on a burning fire, which the spirit fetches from the trees. “Put out the fire”
 ends it. One log falls near each campsite every two hours, up to three. Any other
 way of asking for a fire is yours to teach.
 

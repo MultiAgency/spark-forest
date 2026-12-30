@@ -1,6 +1,6 @@
 import { $, motionPreference } from "./dom.ts";
 import { changed, lichens, campsiteModel, memoryModel, carryPose, freshFire, hasFlames, skyAfter } from "./campsite-model.ts";
-import { scene } from "./art.ts";
+import { limb, scene } from "./art.ts";
 import { sound } from "./sound.ts";
 import type { Memory, Model, Opening, Sky } from "./campsite-model.ts";
 import type { Forest, Sprig } from "./contract.ts";
@@ -150,11 +150,7 @@ function draw(c: Model | null | undefined, was?: Model | null, opening?: Opening
   } else {
     vector.innerHTML = scene(c, was, opening);
     if (cues.carry) {
-      vector.insertAdjacentHTML("beforeend", `<g id="carried">
-        <rect x="-21" y="16" width="42" height="16" rx="6" fill="#945933" stroke="#412918" stroke-width="2"/>
-        <path stroke="#643719" stroke-width="2" d="M-13 21h15m-10 6h18"/>
-        <ellipse cx="16" cy="24" rx="6" ry="8" fill="#ffc480" stroke="#623a1c" stroke-width="2"/>
-        <circle cx="16" cy="24" r="3" fill="#b76d3e"/></g>`);
+      vector.insertAdjacentHTML("beforeend", `<g id="carried">${limb("translate(0 24) scale(.56)")}</g>`);
     }
   }
   Object.assign(sheet.dataset, {place:c.name, heat:c.fire, logs:c.logs});
@@ -173,6 +169,7 @@ function moveLog(pose: Pose) {
   if (painted && grove) return; // The ticker samples the same pose.
   const at = ([x,y]: Pose["spirit"]) => `translate(${x}px,${y}px) scale(1.16)`;
   $("spirit")!.style.transform = at(pose.spirit);
+  $("carried")!.style.visibility = pose.held ? "" : "hidden";
   $("carried")!.style.transform = at(pose.log) + ` rotate(${pose.tilt}rad)`;
 }
 
@@ -208,7 +205,7 @@ export function renderCampsite(data: Forest, near: boolean, prompt?: Prompt | Dr
   // Where the vector drawing's spirit hides among its own trees, and comes out from.
   if (c) lichens(c.terrain, true).gather.forEach((at, i) => view.style.setProperty(i ? "--hide-y" : "--hide-x", at + "px"));
   view.setAttribute("aria-label", c?.mark
-    ? `${c.title || c.name}. ${c.look} Here: ${c.things.join(", ") || "nothing yet"}.${c.fire === "cold" ? " The spirit is asleep beside the ashes." : ""}${cues.shy ? " The spirit keeps to the trees." : ""}`
+    ? `${c.title || c.name}. ${c.look} Here: ${c.things.join(", ") || "nothing yet"}.${c.fire === "cold" ? " The spirit is asleep beside the ashes." : ""}${cues.shy ? " The spirit keeps to the trees." : ""}${c.logs ? " Dry wood lies among the trees." : " No dry wood is left nearby."}`
     : "A campsite in the forest.");
   if (!c) return draw(null);
   const prior = was && c.mark && was.mark === c.mark && !document.hidden && !data.over ? was : undefined;

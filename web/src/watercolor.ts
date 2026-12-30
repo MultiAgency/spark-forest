@@ -1,6 +1,6 @@
 import { Texture, Graphics, Container, Mesh, MeshGeometry, type Sprite } from "./pixi.min.mjs";
 import { campTextures, campsiteSeed, campsiteWash, lichenPatches, lichenTexture, bloomWash, nearStones, NEAR_STONES, raysWash, ribbonWash, riverSheen, soakTexture, surroundings, warmth } from "./procedural.ts";
-import { LOGS, RAYS, RIBBONS, aglow, filament, hue, lichens, sheerInks, spiritHome, surge, unfurled, unfurling } from "./campsite-model.ts";
+import { RAYS, RIBBONS, aglow, filament, hue, lichens, sheerInks, spiritHome, surge, unfurled, unfurling } from "./campsite-model.ts";
 import type { Paint } from "./procedural.ts";
 import type { Model, Sky } from "./campsite-model.ts";
 import type { Cues } from "./campsite.ts";
@@ -40,12 +40,6 @@ export function watercolor({mountains, rear, front, cargo, spirit, addImage, shi
   let emerging = false;
   const base=rear.addChild(new Container());
   const ring = layer(front,...NEAR_STONES), ringWarmed = layer(front,...NEAR_STONES), props=front.addChild(new Container());
-  // Dry wood lies where it fell, each log on its side over its own shadow.
-  const logs=LOGS.map(([x,y,turn])=>{
-    const shade=addImage(base,wood,x,y+8,50,9,0x061023), s=addImage(props,wood,x,y,48,20);
-    shade.alpha=.55; shade.rotation=s.rotation=turn;
-    return {s,shade};
-  });
   addImage(cargo,wood,0,23,43,24);
   const kindling=[-1,1].map(side=>{
     const s=addImage(base,sticks,195,416,76,20);
@@ -146,19 +140,17 @@ export function watercolor({mountains, rear, front, cargo, spirit, addImage, shi
       const {reduced,learning,familiar,carry}=cues, level=c.fire;
       const heat=Math.min(1,pulse);
       warmed.image.alpha=ringWarmed.image.alpha=Math.min(1,pulse*1.3);
-      cargo.visible=!!carry;
-      const count=c.logs;
-      logs.forEach(({s,shade},i)=>{
-        s.visible=shade.visible=i<count;
-        s.tint=0x8493b0+Math.round(heat*114)*0x10000+Math.round(heat*94)*0x100;
-      });
+      cargo.visible=!!carry?.held;
       const low=level==="embers" || level==="cold";
       ash.visible=!!level;
       // Kindling laid and waiting is fresh, pale wood in the moonlight; once lit it chars.
       for(const log of kindling) {
         log.visible=!!level || c.laid;
         // Sticks until a log is on the fire. A sparked fire is still catching for a while after its first log.
-        log.texture=!level || level==="kindling" && !c.fed ? sticks : wood;
+        const twigs=!level || level==="kindling" && !c.fed;
+        log.texture=twigs ? sticks : wood;
+        // Limbs lean across each other, one end up on the stones. Twigs lie flatter.
+        log.rotation=Math.sign(log.scale.x)*(twigs ? .19 : -.33);
         log.tint=!level?0xb7a08e:low?0x474354:0xbe8066;
       }
       coals.forEach((s,i)=>{

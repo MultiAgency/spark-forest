@@ -94,16 +94,16 @@ await withForest({}, async ({url}) => {
       if (words === question) await shoot(p, "preview");
       await p.getByRole("button", {name:"Cancel",exact:true}).click();
       await ready(p, "say");
-      assert.match(await p.innerText("#job"), /3 logs/);
+      assert.equal(await p.locator('[data-logs="3"]').count(), 1);
     }
     await speak(p, question, "preview");
     await p.tap("#send");
     await ready(p, "say");
-    assert.match(await p.innerText("#job"), /2 logs/);
+    await p.locator('[data-logs="2"]').waitFor();
     await p.tap("#undo");
     await ready(p, "say");
     // The acknowledgement unlocks the form before the next snapshot paints the restored scene.
-    await p.locator("#job", {hasText:/3 logs/}).waitFor();
+    await p.locator('[data-logs="3"]').waitFor();
     assert.deepEqual(posts, ["/api/say", "/api/say", "/api/say", "/api/say", "/api/say", "/api/undo"]);
 
     // A manually placed fire can cover the home circle with its invisible

@@ -92,10 +92,10 @@ def logs(campsite, now=None):
 
 
 def take_log(campsite, now):
-    """Making or feeding a fire burns a log from the wood lying around."""
+    """Feeding a fire burns a log from the wood that has fallen. The next keeps falling meanwhile, unless the pile was full."""
     wood = logs(campsite, now)
     if not wood: raise CannotTend("There's no dry wood left near here. More will fall in time.")
-    campsite["gathered"] = now - (wood - 1) * WOOD_SECONDS
+    campsite["gathered"] = now - (PILE - 1) * WOOD_SECONDS if wood == PILE else campsite["gathered"] + WOOD_SECONDS
 
 
 # The sky answers a spell the first time it is spoken at a third campsite: an aurora in its colour over all three,
@@ -106,7 +106,7 @@ AURORA = "An aurora ripples overhead."
 LICHEN = json.loads(Path(__file__).with_name("colours.json").read_text())
 # Keep the existing issue snapshot keys for undo across saved games.
 # "live" marks a fire with a log on it whose end nobody has yet accounted for. Kindling alone burns out harmlessly.
-# "gathered" dates the wood last taken from around the campsite.
+# "gathered" is when the wood now lying near the campsite began to fall.
 # "laid" is kindling waiting for a spark; "kindled" when it was sparked; "out" when a fire was last put out.
 MUTABLE = ("fed", "kindled", "live", "gathered", "tended", "laid", "out", "lichen")
 

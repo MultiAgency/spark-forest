@@ -262,57 +262,45 @@ function bloomWash(paint: Paint) {
 }
 
 function campTextures(paint: Paint) {
-  const r=washRandom(813), {PI}=Math;
-  // A length of dry wood on its side. It is painted in its own colours and tinted by the moon or the fire where it lies.
+  const r=washRandom(813), {PI,sin}=Math;
+  // A heavy limb that fell from a tree, on its side. It is painted in its own colours and tinted by the moon or the
+  // fire where it lies. It is drawn tall, since every place that shows it is wider than this paper.
   const log=paint(110,74,g=>{
-    g.lineCap="round";
-    // Bark, uneven along both edges, pale where the light falls on its upper side.
-    const top=(x: number)=>9+2.5*Math.sin(x*.21)+1.5*Math.sin(x*.57+1), low=(x: number)=>65+2*Math.sin(x*.17+2)+1.5*Math.sin(x*.49);
-    const bark=new Path2D();
-    bark.moveTo(16,top(16));
-    for(let x=16;x<=82;x+=3) bark.lineTo(x,top(x));
-    for(let x=82;x>=16;x-=3) bark.lineTo(x,low(x));
-    bark.quadraticCurveTo(3,56,4,37); bark.quadraticCurveTo(4,16,16,top(16));
-    const wash=g.createLinearGradient(0,7,0,67);
-    ["#cfae8c","#8a6149","#4b2f36","#231726"].forEach((c,i)=>wash.addColorStop([0,.3,.7,1][i]!,c));
-    g.fillStyle=wash; g.fill(bark);
-    g.save(); g.clip(bark);
-    // Furrows and ridges run the length of it, broken and never quite straight.
-    for(let i=0;i<46;i++){
-      const x=6+r()*58, y=10+r()*54, long=8+r()*22, bow=(r()-.5)*5;
-      g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+long/2,y+bow,x+long,y+(r()-.5)*3);
-      g.strokeStyle=y<26&&i%2?"#f3dcb85e":i%3?"#2a162670":"#b98a6240"; g.lineWidth=.8+r()*2.2; g.stroke();
-    }
-    for(const [x,y] of [[30,40],[56,24]] as const) {
-      g.fillStyle="#2a182499"; g.beginPath(); g.ellipse(x,y,3.2,5,0,0,2*PI); g.fill();
-      g.strokeStyle="#c9a27a66"; g.lineWidth=.9; g.beginPath(); g.ellipse(x,y,5.2,8,0,0,2*PI); g.stroke();
-    }
-    g.restore();
-    g.strokeStyle="#1c1220b0"; g.lineWidth=1.4; g.stroke(bark);
-    // The sawn end: sapwood, rings a little off centre, and a check or two where it dried.
-    const face=new Path2D(); face.ellipse(81,37,23,30,.14,0,2*PI);
-    g.fillStyle="#2e1c28"; g.beginPath(); g.ellipse(80,37,25.5,32,.14,0,2*PI); g.fill();
-    const grain=g.createRadialGradient(77,30,2,81,37,31);
-    ["#e9cfa4","#d2a878","#a8754e"].forEach((c,i)=>grain.addColorStop(i/2,c));
-    g.fillStyle=grain; g.fill(face);
-    g.save(); g.clip(face);
-    for(let i=1;i<6;i++){
-      g.beginPath();
-      for(let k=0;k<=24;k++){
-        const b=k/24*2*PI, wob=1+.07*Math.sin(b*3+i)+.05*Math.sin(b*5+i*2);
-        g.lineTo(79+Math.cos(b)*i*4.1*wob,35+Math.sin(b)*i*5.4*wob);
+    g.lineCap=g.lineJoin="round";
+    // Crooked and thinner toward one end, uneven along both edges, and snapped rather than cut.
+    const mid=(x: number)=>39+5*sin(x*.034+.5)+1.6*sin(x*.13), half=(x: number)=>28-.08*x+1.7*sin(x*.19)+1.1*sin(x*.47+1);
+    const limb=new Path2D(), snap=(x: number,way: number,teeth: readonly (readonly [number,number])[])=>teeth.forEach(([out,at])=>limb.lineTo(x+way*out,mid(x)+at*half(x)));
+    limb.moveTo(11,mid(11)-half(11));
+    for(let x=14;x<=98;x+=3) limb.lineTo(x,mid(x)-half(x));
+    snap(98,1,[[4,-.72],[1,-.5],[9,-.22],[3,.02],[7,.3],[2,.5],[4,.8]]);
+    for(let x=98;x>=11;x-=3) limb.lineTo(x,mid(x)+half(x));
+    snap(11,-1,[[3,.8],[1,.52],[8,.3],[3,.06],[9,-.24],[2,-.46],[5,-.76]]);
+    limb.closePath();
+    // The stub of a side branch, broken off short.
+    const stub=new Path2D("M58 24Q63 12 70 3L74 7 77 2 81 8Q76 16 76 28Z");
+    const bark=g.createLinearGradient(0,8,0,70);
+    ["#ecd2b0","#b48a68","#6d4742","#2b1c2a"].forEach((c,i)=>bark.addColorStop([0,.34,.72,1][i]!,c));
+    for(const part of [stub,limb]) {
+      g.fillStyle=bark; g.fill(part);
+      g.save(); g.clip(part);
+      // Furrows and ridges follow the bend of it, broken and never quite straight.
+      for(let i=0;i<72;i++){
+        const x=r()*100, at=(r()-.5)*1.9, long=8+r()*20, y=(u: number)=>mid(u)+at*half(u);
+        g.beginPath(); g.moveTo(x,y(x)); g.quadraticCurveTo(x+long/2,y(x+long/2)+(r()-.5)*5,x+long,y(x+long));
+        g.strokeStyle=at<-.35&&i%2?"#f3dcb85e":i%3?"#2a162670":"#b98a6240"; g.lineWidth=.8+r()*2.4; g.stroke();
       }
-      g.strokeStyle=i%2?"#8f5f3f8c":"#b4855a70"; g.lineWidth=.9+r()*1.1; g.stroke();
+      // Pale splintered wood where it broke.
+      if(part===limb) for(const [x,way] of [[11,-1],[98,1]] as const) for(let i=0;i<20;i++){
+        const y=mid(x)+(r()-.5)*1.7*half(x);
+        g.beginPath(); g.moveTo(x-way*(1+r()*6),y); g.lineTo(x+way*10,y+(r()-.5)*4);
+        g.strokeStyle=i%3?"#f6dfb6e8":"#b98457c0"; g.lineWidth=1.8+r()*2.2; g.stroke();
+      }
+      g.restore();
+      g.strokeStyle="#1c1220b0"; g.lineWidth=1.4; g.stroke(part);
     }
-    g.fillStyle="#7c4a30"; g.beginPath(); g.ellipse(79,35,2.2,3,0,0,2*PI); g.fill();
-    for(const [u,v] of [[96,20],[66,58]] as const) {
-      g.beginPath(); g.moveTo(79,35); g.quadraticCurveTo((79+u)/2+2,(35+v)/2,u,v);
-      g.strokeStyle="#5a34288c"; g.lineWidth=1; g.stroke();
-    }
-    const shade=g.createLinearGradient(0,30,0,68);
-    shade.addColorStop(0,"#2a182400"); shade.addColorStop(1,"#2a182470");
-    g.fillStyle=shade; g.fillRect(50,7,60,62);
-    g.restore();
+    // A knot, and where bark has come away.
+    g.fillStyle="#2a182499"; g.beginPath(); g.ellipse(34,43,3.4,5.4,.2,0,2*PI); g.fill();
+    g.strokeStyle="#c9a27a66"; g.lineWidth=1; g.beginPath(); g.ellipse(34,43,5.6,8.6,.2,0,2*PI); g.stroke();
   });
   // Kindling: an armful of thin dry sticks and a few stems of grass, laid loosely across one another.
   const kindling=paint(110,74,g=>{
@@ -758,10 +746,6 @@ function furnish(g: Brush,c: Model,seed: number) {
   const {shape,oval}=brushes(g);
   if(c.tended) {
     const wear=Math.min(16,c.tended), r=washRandom(seed+7);
-    g.save(); g.globalAlpha=.11+wear*.022;
-    shape("M213 433Q248 458 313 428",null,"#d9955c",6+wear);
-    g.restore();
-    for(let i=0;i<wear*2;i++) oval(235+r()*65,438+r()*12,2+r()*5,1.6,"#d9a57770");
     if(has("fire pit")) {
       oval(195,420,39+wear,13+wear*.6,"#170f19ad");
       for(let i=0;i<wear*3;i++) oval(195+Math.cos(i*2.4)*(40+r()*17),420+Math.sin(i*2.4)*(14+r()*8),1+r()*3,1.7,"#201321bd");

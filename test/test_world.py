@@ -121,6 +121,18 @@ class Forest(unittest.TestCase):
         self.assertEqual((again["fed"], logs(again, lit + WOOD_SECONDS)), (lit + WOOD_SECONDS, 0))
         self.assertEqual(logs(here, lit + 9 * WOOD_SECONDS), 3)
 
+    def test_taking_a_log_never_delays_the_next(self):
+        here = dict(self.w.named("pine campsite"), things=["fire pit"], gathered=0)
+        for taken_at in (WOOD_SECONDS * 1.9, WOOD_SECONDS * 2.9):
+            here["kindled"] = taken_at - 1
+            here = actions.resolve(here, plan("pine campsite", ("add", "log"))["steps"], taken_at)
+            self.assertEqual(logs(here, taken_at), 0)
+            self.assertEqual(logs(here, taken_at + WOOD_SECONDS * .2), 1)
+        # A full pile gathers nothing more, so the wait for the next log starts when one is taken.
+        here.update(gathered=0, kindled=WOOD_SECONDS * 9 - 1)
+        here = actions.resolve(here, plan("pine campsite", ("add", "log"))["steps"], WOOD_SECONDS * 9)
+        self.assertEqual([logs(here, WOOD_SECONDS * at) for at in (9, 9.9, 10)], [2, 2, 3])
+
     def test_a_campsite_is_made_where_its_maker_pointed(self):
         self.assertEqual(self.w.join("Eve", [40.4, -120])["spot"], [40, -120])
         # A name already taken leads to the same place, wherever the newcomer points.
