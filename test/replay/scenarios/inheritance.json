@@ -196,7 +196,7 @@
       "see": {
         "moss.draft": {"mode":"teach","value":"moonlichen, then add log","definition":"moonlichen, then add log","approved":false},
         "moss.job": "Nothing saved yet.",
-        "moss.line": "“silver dusk” means add log, then turn silver, then add log. This follows changes to “moonlichen”. Shall I remember it for the whole forest and try it here?",
+        "moss.line": "“silver dusk” means add log, then turn silver, then add log. This is woven from “moonlichen”. Shall I remember it for the whole forest and try it here?",
         "moss.mode": "confirm",
         "moss.picks": ["Yes","No thanks"],
         "moss.send": "Reply",
@@ -243,7 +243,7 @@
     { "do":"say", "as":"moss", "text":"trace silver dusk",
       "see": {
         "moss.focus": "text",
-        "moss.line": "“silver dusk” · First taught at Moss (Forest 1). I learned to add log, then turn silver, then add log. I saw it change that campsite. It follows changes to “moonlichen” from Fern (Forest 1).",
+        "moss.line": "“silver dusk” · First taught at Moss (Forest 1). I learned to add log, then turn silver, then add log. I saw it change that campsite. It is woven from “moonlichen” from Fern (Forest 1).",
         "moss.posts": ["say"]
       } }
   ]

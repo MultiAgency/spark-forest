@@ -52,7 +52,7 @@ class Language(unittest.TestCase):
         for words in ("How can I build on their spell?", "How do we weave those words?"):
             reply = language.conversation(words, about="mothlight")
             self.assertIn("silverwing means mothlight, then turn silver", reply)
-            self.assertIn("If “mothlight” changes, yours will follow", reply)
+            self.assertIn("The book will show that yours was woven from “mothlight”", reply)
             for topic in (None, "silverwing", "trace mothlight"):
                 self.assertNotIn("silverwing means", language.conversation(words, about=topic))
         self.assertIsNone(language.conversation("weave their words"))

@@ -422,7 +422,7 @@
       "see": {
         "grove.draft": {"mode":"teach","value":"hearthside gathering, then turn silver","definition":"hearthside gathering, then turn silver","approved":false},
         "grove.job": "Nothing saved yet.",
-        "grove.line": "“warm welcome” means add log, then turn gold, then turn silver. This follows changes to “hearthside gathering”. Shall I remember it for the whole forest and try it here?",
+        "grove.line": "“warm welcome” means add log, then turn gold, then turn silver. This is woven from “hearthside gathering”. Shall I remember it for the whole forest and try it here?",
         "grove.mode": "confirm",
         "grove.picks": ["Yes","No thanks"],
         "grove.send": "Reply",

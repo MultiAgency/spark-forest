@@ -39,11 +39,12 @@ from the current hearth. Direct casts and basic actions retain their usual path.
 [Dialogue.teach](../game.py) keeps the clauses to teach in `Lesson.body` and the
 actions they resolve to today in `Lesson.steps`. It gets the learned phrases from
 the reading’s `used` list, excluding the form being defined. When a definition
-uses “moonlichen”, the review adds *This follows changes to “moonlichen”.*
+uses “moonlichen”, the review adds *This is woven from “moonlichen”.*
 Writing out the same actions gives the same first effect without calling that
 spell. The current plain review goes straight to “Shall I remember?” Both
-definitions enter the shared grammar on approval. Each can receive a correction
-of its own.
+definitions enter the shared grammar on approval. The kernel can revise an
+expression that has gone wrong, and one woven from it would follow. Play records
+no such failures, so no visitor can reach this today.
 
 `Dialogue.preview`, `Dialogue.teach` and direct requests share
 `forecast()`. The spirit tries the whole request on a copy using `actions.resolve`.
@@ -208,6 +209,40 @@ positions, including visitor-selected spots. The SVG overlay must fill that
 view even when a lookup expands the details panel. Scrolling the overlay
 would separate the buttons from the painting. The [arrival journey](../test/arrival.ts)
 derives a tap from the painted home circle independently of the SVG button.
+
+`framing()` in the painting is the map's one camera. A young forest is shown up to twice as close, chosen from the
+forest's age, the fires anyone can see and where the visitor is, never from a campsite they have not found. It is
+chosen when a forest is first seen and when the visitor arrives; after that it only steps back. The painting, the
+page's woods, taps and controls all read it.
+
+### Following a light
+
+A light shows the way there. A name shows the way back. `POST /api/follow` takes a visitor to a fire that is burning
+now, or that still has fireflies over it, as its name would, whether or not they know the name. It writes nothing and
+never makes a campsite. Fireflies stay for ten minutes after a fire is put out.
+
+The forest reply carries lists in one order, an entry for each campsite:
+
+| List | Entry | For whom |
+| --- | --- | --- |
+| `glades` | Whether a fire is lit | Everyone |
+| `lights` | A token to follow while that fire burns, or fireflies stay over it, otherwise null | Everyone |
+| `stages`, `urgencies` | How that fire burns, and from 0 to 1 in twentieths how near an unfed one is to escaping | Everyone |
+| `doused` | Whether a fire was put out in the last ten minutes | Everyone |
+| `spots` | The place a visitor chose for it, or null | Everyone |
+
+A token is a one-way hash of the campsite's mark. It opens no poll, names no place and cannot be used as a mark. Two
+campsites on one spot have different tokens, and a regrown forest has new ones. The keeper checks again when the
+request arrives: if nothing shines there any more, the answer is “That light has gone out.” and the visitor stays where they
+were.
+
+**Hidden positions are disclosed, and were before this.** The number of campsites and the place chosen for each are in
+every reply, including unlit campsites the visitor has not found. The page never draws them, but anyone reading the
+reply can. No name, mark, words or history comes with them, and laid kindling is not reported. A campsite whose fire was
+just put out can be reached while its fireflies stay. Nothing else about unlit campsites has been added.
+
+An unfed fire's `urgency` starts at minute 45 at its campsite and on the map alike. The map shows sparks and
+smouldering ground past the stones first, then crowns catching in a widening broken ring.
 
 When the sky answers a spell, the spirit unfurls into it. Both drawings hang the same curtains, from the
 [shared model](../web/src/campsite-model.ts)'s shapes and colours, behind the moon, the ridge and the trees, and the

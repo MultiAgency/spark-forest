@@ -15,8 +15,8 @@ async function markers(page: Page) {
     // The fallback SVG describes the same painting even when Pixi hides it.
     const sheet = ring.ownerSVGElement!.viewBox.baseVal;
     const scale = Math.min(view.width / sheet.width, view.height / sheet.height);
-    const x = view.x + view.width / 2 + (ring.cx.baseVal.value - sheet.width / 2) * scale;
-    const y = view.y + view.height / 2 + (ring.cy.baseVal.value - sheet.height / 2) * scale;
+    const x = view.x + view.width / 2 + (ring.cx.baseVal.value - sheet.x - sheet.width / 2) * scale;
+    const y = view.y + view.height / 2 + (ring.cy.baseVal.value - sheet.y - sheet.height / 2) * scale;
     const hit = document.querySelector("#glades .mine .ground")!.getBoundingClientRect();
     const labels = Array.from(document.querySelectorAll("#glades text"), el => el.getBoundingClientRect());
     const [a,b] = labels;
@@ -108,18 +108,24 @@ await withForest({}, async ({url}) => {
 
     // A manually placed fire can cover the home circle with its invisible
     // touch area. Both centers must still work, even with the light on top.
+    // Eight units is 16 pixels at the closest framing, inside a 22-pixel reach.
     const neighbour = await visitor();
     const view = (await neighbour.locator("#view").boundingBox())!;
-    const scale = Math.min(view.width / 390, view.height / 480);
-    await neighbour.touchscreen.tap(view.x + view.width/2 + (initial.sheetX + 12 - 195) * scale,
-      view.y + view.height/2 + (initial.sheetY - 240) * scale);
+    // This visitor's forest may be framed more or less closely than the first one's was.
+    const sheet = await neighbour.locator("#rings svg").evaluate(svg => {
+      const {x, y, width, height} = (svg as SVGSVGElement).viewBox.baseVal;
+      return {x, y, width, height};
+    });
+    const scale = Math.min(view.width / sheet.width, view.height / sheet.height);
+    await neighbour.touchscreen.tap(view.x + view.width/2 + (initial.sheetX + 8 - sheet.x - sheet.width/2) * scale,
+      view.y + view.height/2 + (initial.sheetY - sheet.y - sheet.height/2) * scale);
     await neighbour.locator(".stake").waitFor();
     await arrive(neighbour, "Next door");
     await light(neighbour);
     await p.reload();
     await goIn(p);
     await p.tap("#where");
-    const beacon = p.locator("#lights .light");
+    const beacon = p.getByRole("button", {name:/^A distant fire/});
     await beacon.waitFor();
     const here = await markers(p);
     assert(await p.evaluate(({x,y}) => !!document.elementFromPoint(x,y)?.closest(".light"), here));

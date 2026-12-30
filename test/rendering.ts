@@ -54,9 +54,9 @@ await withForest({}, async ({url, advance}) => {
     // A click on open ground must obey the same draft guard as the Visit button.
     const pickSpot = async () => {
       await p.click("#where");
-      await p.waitForSelector('#forest[viewBox="0 0 390 480"]');
+      await p.waitForSelector("body.exploring #glades .spot");
       const [x, y] = await p.locator("#forest").evaluate(forest => {
-        const point = new DOMPoint(95, 200).matrixTransform((forest as SVGSVGElement).getScreenCTM()!);
+        const point = new DOMPoint(120, 200).matrixTransform((forest as SVGSVGElement).getScreenCTM()!);
         return [point.x, point.y] as const;
       });
       await p.mouse.click(x, y);

@@ -5,7 +5,7 @@
 // Where there is a graphics card it plants the trees, and the page is whole at once. Where there is none they are
 // painted a little at a time.
 import { $ } from "./dom.ts";
-import { BEYOND, contour, mist, PITH_AT, sear } from "./rings.ts";
+import { BEYOND, contour, framing, mist, PITH_AT, reframed, sear } from "./rings.ts";
 import { bleed, blooms, MOON, outlying, SPACING, stand, stature, tooth, tree, type Standing } from "./woods.ts";
 
 // The mist's own layer overhangs the page by this much, so it can drift without showing an edge.
@@ -53,8 +53,8 @@ export function surveyPage() {
     if (!frame.width || !frame.height) return;
     const mine = ++job;
     // The map is contained and centred in its frame. One of its units is this many pixels of the page.
-    const unit = Math.min(frame.width / 390, frame.height / 480);
-    const x = frame.left + frame.width / 2 + (PITH_AT[0] - 195) * unit, y = frame.top + frame.height / 2 + (PITH_AT[1] - 240) * unit;
+    const {zoom, centre} = framing(), unit = Math.min(frame.width / 390, frame.height / 480) * zoom;
+    const x = frame.left + frame.width / 2 + (PITH_AT[0] - centre[0]) * unit, y = frame.top + frame.height / 2 + (PITH_AT[1] - centre[1]) * unit;
     const across = Math.ceil(Math.max(x, w - x) / unit / SPACING) + 2, down = Math.ceil(Math.max(y, h - y) / unit / SPACING / .87) + 2;
     // One row of the stand as it falls on the page. Moonlight reaches the trees near the map best. Further off they
     // stand darker, and never go out.
@@ -170,5 +170,6 @@ export function surveyPage() {
   const watch = new ResizeObserver(redraw);
   watch.observe(view); watch.observe(words);
   addEventListener("resize", redraw);
+  reframed.addEventListener("change", redraw);
   draw();
 }

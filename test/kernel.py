@@ -445,7 +445,7 @@ class Spirit(unittest.TestCase):
         self.assertIn("Bo", chronicle.last_telling(game.WORLD, "moonlichen"))
         child = bo.respond("say", dict(text="Call that silverfall", observed=use["issue"]))
         self.assertEqual(child["definition"], "moonlichen")
-        self.assertIn("follows changes", child["reply"])
+        self.assertIn("is woven from", child["reply"])
         self.assertNotIn("reading", bo.preview("Please, moonlichen, then add kindling, then spark, then add log"))
 
     def test_grammar_and_standing_belong_to_one_save(self):
@@ -1011,6 +1011,12 @@ class Spirit(unittest.TestCase):
         game.name_campsite("Ann", "Mosslight")
         self.assertFalse(game.forest("", known=known)["campsites"])
 
+    def fade(self, name):
+        """Let the ten minutes pass that fireflies stay over a fire put out."""
+        here = game.WORLD.of(name)
+        for moment in {"kindled", "fed", "out"} & here.keys(): here[moment] -= game.FIREFLY_SECONDS
+        game.WORLD.keep(here)
+
     def test_a_light_leads_where_its_name_would_and_makes_nothing(self):
         from stewardship import snapshot
         game.name_campsite("Ann", "Mosslight")
@@ -1033,7 +1039,11 @@ class Spirit(unittest.TestCase):
         self.assertTrue(game.WORLD.of("Ann").get("fed"))
         self.assertEqual(follower.say("put out the fire")["reply"], "Watch.")
         self.assertEqual(fire(game.WORLD.of("Ann")), "cold")
-        # Its name still leads there once the light is gone.
+        # The fireflies over it lead there too, until they have gone. Its name always does.
+        self.assertEqual(game.forest("")["lights"], seen["lights"])
+        self.assertEqual(game.follow(token), arrived)
+        self.fade("Ann")
+        self.assertEqual(game.forest("")["lights"], [None] * 3)
         self.assertEqual(game.follow(token), {"reply": game.GONE})
         self.assertEqual(game.enter("Mosslight"), arrived)
         self.assertEqual(len(game.WORLD.campsites()), 3)
@@ -1076,6 +1086,38 @@ class Spirit(unittest.TestCase):
             return view
         self.assertEqual(arrival(game.follow(token)), arrival(game.enter("Mosslight")))
 
+    def test_the_forest_shows_anyone_how_each_fire_burns_and_nothing_of_the_rest(self):
+        index = [c["ref"] for c in game.WORLD.campsites()].index("Ann")
+        def shown():
+            views = [game.forest(viewer) for viewer in ("", "Ann", "Bo")]
+            seen = [[view[key] for key in ("glades", "stages", "urgencies")] for view in views]
+            self.assertEqual(seen[0], seen[1]); self.assertEqual(seen[0], seen[2])
+            glades, stages, urgencies = seen[0]
+            self.assertEqual(glades, [stage is not None for stage in stages])
+            self.assertEqual(len(urgencies), len(stages))
+            # No other campsite is given away: its place in each list says nothing.
+            for values in (stages, urgencies):
+                self.assertFalse(any(v is not None for i, v in enumerate(values) if i != index))
+            return stages[index], urgencies[index]
+        self.assertEqual(shown(), (None, None))
+        self.at("Ann").say("add kindling")
+        self.assertEqual(shown(), (None, None), "kindling waiting for a spark is no fire")
+        now = game.time.time()
+        def left(seconds):
+            ann = game.WORLD.of("Ann")
+            ann.pop("laid", None)
+            ann.update(fed=now - seconds, live=True)
+            game.WORLD.keep(ann)
+        with patch.object(game.time, "time", return_value=now):
+            for seconds, stage, near in ((60, "blazing", None), (1900, "burning", None), (2700, "embers", 0), (3150, "embers", .5),
+                                         (3172, "embers", .5), (3420, "embers", .8), (3599, "embers", 1)):
+                left(seconds)
+                self.assertEqual(shown(), (stage, near), seconds)
+            left(3150)
+            self.at("Ann").say("put out the fire")
+            self.assertEqual(shown(), (None, None), "a fire put out burns no longer")
+            self.assertTrue(game.forest("")["doused"][index])
+
     def test_a_light_that_has_gone_leads_nowhere_and_never_makes_a_campsite(self):
         game.name_campsite("Ann", "Mosslight")
         ann = self.at("Ann")
@@ -1089,9 +1131,13 @@ class Spirit(unittest.TestCase):
             nowhere(light)
         self.assertIn("mark", game.follow(token))
         self.assertNotIn("mark", game.follow(token, "the spirit"))
-        # Put out between seeing the light and choosing it.
+        # Put out between seeing the light and choosing it: fireflies stay over it a while, and then nothing does.
         ann.say("put out the fire")
-        self.assertTrue(game.forest("")["doused"][[bool(d) for d in game.forest("")["doused"]].index(True)])
+        seen = game.forest("")
+        self.assertEqual([bool(t) for t in seen["lights"]], seen["doused"])
+        self.assertFalse(any(seen["glades"]))
+        self.assertEqual(game.follow(token)["title"], "Mosslight")
+        self.fade("Ann")
         nowhere(token)
         # Kindling that burned away with no log on it.
         ann.say("add kindling, then spark")
@@ -1613,7 +1659,7 @@ class Spirit(unittest.TestCase):
         self.assertIn("silverwing means mothlight, then turn silver", help_line["reply"])
         example = say("silverwing means mothlight, then turn silver")
         self.assertTrue(example.get("confirm"), example)
-        self.assertIn("follows changes to “mothlight”", example["reply"])
+        self.assertIn("is woven from “mothlight”", example["reply"])
         self.assertEqual(self.seen("Ann"), before)
         self.assertNotIn("silverwing", say("trace mothlight")["reply"])
 
@@ -1683,7 +1729,7 @@ class Spirit(unittest.TestCase):
         self.assertTrue(ann.respond("confirm", dict(renamed, source="save"))["learned"])
         self.assertFalse(game.WORLD.issues)
         child = ann.respond("say", {"text":"Silver dawn means dawn fog, then turn silver"})
-        self.assertIn("follows changes", child["reply"])
+        self.assertIn("is woven from", child["reply"])
         self.assertTrue(ann.respond("confirm", dict(child, source="save"))["learned"])
         conflict = ann.respond("say", {"text":"Dawn fog means add log"})
         self.assertTrue(conflict["name_needed"])
@@ -2148,7 +2194,7 @@ class Spirit(unittest.TestCase):
         child_trace = visitor.say("trace silver dusk")["reply"]
         self.assertIn("First taught at Bo (Forest 1)", child_trace)
         self.assertIn("It changed Bo (Forest 1), Cy (Forest 1)", child_trace)
-        self.assertIn("follows changes to “moonlichen” from Ann (Forest 1)", child_trace)
+        self.assertIn("is woven from “moonlichen” from Ann (Forest 1)", child_trace)
         self.assertIn("Bo", visitor.say("where was silver dusk invented?")["reply"])
         self.assertIn("moonlichen", visitor.say("what other expressions does it use?")["reply"])
         self.assertIn("Cy", visitor.say("where has silver dusk been used successfully?")["reply"])
@@ -2826,6 +2872,14 @@ class Spirit(unittest.TestCase):
         for line in ("What do you see?", "I feel at home", "I wish we could stay"):
             self.assertEqual(set(ann.say(line)), {"reply"})
             self.assertIsNone(ann.question)
+        # What the spirit offers when it does not know, it can do however it is asked.
+        self.assertIn("what I see here", ann.say("What makes a forest fall?")["reply"])
+        seen = game.whisper(game.WORLD.of("Ann"))
+        for line in ("What do you see?", "What do you see here?", "What can you see from here?", "Tell me what you see here.",
+                     "what do you see around here now", "Look around", "What do you see, spirit?"):
+            self.assertEqual(ann.say(line), {"reply": seen}, line)
+            self.assertIsNone(ann.question)
+        self.assertNotEqual(ann.say("What do you see there?"), {"reply": seen}, "somewhere else is not here")
         self.assertEqual(len(game.WORLD.issues), 1)
 
     def test_a_named_thing_in_a_lesson_is_not_a_slot(self):

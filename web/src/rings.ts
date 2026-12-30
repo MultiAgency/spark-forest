@@ -3,7 +3,7 @@
 // that stood is a band of canopy, as wide as it lasted, and the bare seam closing a band is the fire that ended it:
 // charred ground, a few snags, young growth coming in along its inner side. The oldest bands, at the centre, are the
 // tallest, thickest and coolest. The outer band, the youngest and greenest, is the forest standing now. Nothing glows
-// except the fires people are keeping in it and a small ember at the centre where the first spark fell.
+// except the fires people are keeping in it, and the lichen at the centre where the first spark fell.
 // Painted once per change in the game's own medium: washes on paper, no image assets.
 import { $ } from "./dom.ts";
 import { showChart } from "./campsite.ts";
@@ -12,12 +12,49 @@ import { sheerInks } from "./campsite-model.ts";
 import { bleed, blend, blooms, drift, ink, MOON, NIGHT, OPEN, outlying, rand, SPACING, stand, stature, tooth, tree, WIND, type Spot, type Standing, type Tone } from "./woods.ts";
 
 // What a renderer needs to show the map: the sheet in parts for one that lays the trees down itself, or `plain` to
-// have it whole as a picture in #rings; its kept fires [x, y, radius] with the first spark's ember first; how far
+// have it whole as a picture in #rings; its fires and how each burns; its heart, where the first spark fell; how far
 // out each ring closes, the standing forest's last; and the campsite this visitor has come to. A forest that has fallen to fire
 // gives the way the fire went round it, from where it began, and is told when it has been shown burnt. Where the sky
 // is answering a spell spoken at three campsites, one aurora runs over all of them in the spell's colour. Nothing is
 // painted until one or the other is asked for.
-export type Sheet = { readonly parts: () => Parts; readonly plain: () => void; readonly fires: readonly (readonly [number, number, number])[];
+// A fire as the forest shows it to everyone: where it is, how it burns, and how near it is to getting loose.
+// "unknown" is a fire the server says is lit without saying how it burns: an older server, or a withdrawn word. It is
+// drawn as fires always were and is never called safe.
+export type Stage = "kindling" | "blazing" | "burning" | "embers" | "unknown";
+// `room` is how much of its light a fire keeps, from 0 to 1, where other fires in sight stand close to it.
+export type Hearth = { readonly at: Spot; readonly stage: Stage; readonly urgency: number | null; readonly room: number };
+// How closely the forest is framed: the whole sheet at 1, and nearer the heart of a young forest above it. Whatever
+// is drawn over the sheet reads this, and hears here when it changes.
+let zoom = 1, framedFor = -1, homed = false;
+export const framing = () => ({zoom, centre:[W / 2, PITH_AT[1] - (PITH_AT[1] - H / 2) / zoom] as const});
+export const reframed = new EventTarget();
+// An unfed fire is in danger from the moment its urgency is not null, here as at its campsite: sparks drift past its
+// stones and the ground round them smoulders. Later it reaches the crowns, and then it is close to getting loose.
+export const REACHING = .25, LOOSE = .7;
+// How far from a fire its danger has come, on the sheet.
+export const frontOf = (urgency: number) => urgency < REACHING ? 5 + urgency / REACHING * 5 : 10 + (urgency - REACHING) / (1 - REACHING) * 15;
+const stageOf = (forest: Forest, i: number): Stage | null => {
+  if (forest.over || !forest.glades[i]) return null;
+  const stage = forest.stages?.[i];
+  if (stage && stage !== "[withdrawn]") return stage;
+  // Only embers come near the trees, so a fire in danger is known for one even where the word for it is withheld.
+  return (forest.urgencies?.[i] ?? null) === null ? "unknown" : "embers";
+};
+// The lichen over the first spark's hollow: [x, y, radius] of each tuft in a small ring.
+const lichen = ([x, y]: Spot) => Array.from({length:9}, (_, n) => {
+  const angle = n / 9 * Math.PI * 2 + .4, far = 3.1 + rand(n * 3.7) * 1.3;
+  return [x + Math.cos(angle) * far, y + Math.sin(angle) * far * .9, 1.5 + rand(n * 1.9) * .9] as const;
+});
+// How far a fire's light reaches over the crowns round it, and how strongly.
+const LIGHT: Record<Stage, readonly [number, number]> = {kindling:[9, .34], blazing:[30, .82], burning:[19, .5], embers:[6, .08], unknown:[17, .42]};
+// Where fires in sight stand close, each keeps a smaller pool, so that two never read as one. Only what is shown counts.
+const roomFor = (at: Spot, others: readonly Spot[]) => {
+  const near = Math.min(Infinity, ...others.filter(other => other !== at).map(other => Math.hypot(other[0] - at[0], other[1] - at[1])));
+  return Math.max(.3, Math.min(1, near / 34));
+};
+export const ALARM: Tone = [255, 104, 36];
+export type Sheet = { readonly parts: () => Parts; readonly plain: () => void; readonly heart: Spot;
+  readonly hearths: readonly Hearth[];
   readonly hushed: readonly Spot[]; readonly skies: readonly (readonly [number, number, string])[];
   readonly rings: readonly number[]; readonly here?: Spot | undefined;
   readonly gone?: { readonly round: readonly Spot[]; readonly done: () => void } | undefined };
@@ -136,12 +173,14 @@ function painter(forest: Forest, {edges, living, rim, glades, pith}: ReturnType<
   // A forest that fell to fire keeps its rings. Its own band is char and standing dead wood, and no fire is kept.
   const gone = !!forest.over, inner = edges[living - 1] ?? PITH;
   const kept = (i: number) => !gone && forest.glades[i];
+  // A fire put out a little while ago has left its opening in the trees.
+  const open = (i: number) => kept(i) || !gone && !!forest.doused?.[i];
   const stumps: Spot[] = [];
 
   // The canopy. The sheet has the woods as far as the standing forest's edge and lets the page take them from
   // there, except round a fire out in them, which is its own. Only a fire opens the trees: a campsite without one
   // is not to be seen from above.
-  const alight = glades.filter((_, i) => kept(i));
+  const alight = glades.filter((_, i) => open(i));
   const reach = Math.ceil(250 / SPACING / .87), trees: Standing[] = [];
   for (let j = -reach; j <= reach; j++) for (let i = -reach; i <= reach; i++) {
     const at = tree(i, j), x = pith[0] + at.x, y = pith[1] + at.y;
@@ -171,15 +210,36 @@ function painter(forest: Forest, {edges, living, rim, glades, pith}: ReturnType<
   // From small to tall, so the tall stand over the small.
   trees.sort((a, b) => a.r - b.r);
 
-  // Firelight comes from below and from one side: it catches the crowns round a fire on the faces turned to it.
-  const glows: Glow[] = [];
-  const cast = (fx: number, fy: number, far: number, strength: number) => {
-    for (const {x, y, r} of trees) {
+  // A fire getting loose: its light leaves the hearth and is on the trees instead, in a broken ring that is wider and
+  // fuller the nearer the escape. The middle stays dark.
+  const alarm: Glow[] = [], alarmed = new Set<number>();
+  glades.forEach(([fx, fy], i) => {
+    const urgency = stageOf(forest, i) === "embers" ? forest.urgencies?.[i] ?? null : null;
+    if (urgency === null || urgency < REACHING) return;
+    const near = (urgency - REACHING) / (1 - REACHING), front = frontOf(urgency);
+    trees.forEach(({at, x, y, r}, n) => {
+      const away = Math.hypot(x - fx, y - fy), ring = 1 - Math.abs(away - front) / (4 + near * 5);
+      if (away < 6.5 || ring <= 0 || rand(at.seed + .77 + i) > .35 + near * .55) return;
+      alarm.push([x + (fx - x) / away * r * .3, y + (fy - y) / away * r * .3, r * .62, (.5 + .5 * near) * ring ** .6]);
+      alarmed.add(n);
+    });
+  });
+  // Firelight comes from below and from one side: it catches the crowns round a fire on the faces turned to it. A crown
+  // between two fires is lit by the brighter, not by both, and one a loose fire has caught is not warmed as well.
+  const visible = glades.filter((_, i) => stageOf(forest, i));
+  const brightest = new Map<number, Glow>();
+  glades.forEach((fire, i) => {
+    const stage = stageOf(forest, i);
+    if (!stage) return;
+    const [fx, fy] = fire, room = roomFor(fire, visible), far = LIGHT[stage][0] * room, strength = LIGHT[stage][1];
+    trees.forEach(({x, y, r}, n) => {
       const away = Math.hypot(x - fx, y - fy);
-      if (away <= far && away >= 1) glows.push([x + (fx - x) / away * r * .46, y + (fy - y) / away * r * .46, r * .52, strength * (1 - away / far) ** 1.5]);
-    }
-  };
-  glades.forEach(([x, y], i) => { if (kept(i)) cast(x, y, 21, .62); });
+      if (away > far || away < 1 || alarmed.has(n)) return;
+      const glow: Glow = [x + (fx - x) / away * r * .46, y + (fy - y) / away * r * .46, r * .52, strength * (1 - away / far) ** 1.5];
+      if (glow[3] > (brightest.get(n)?.[3] ?? 0)) brightest.set(n, glow);
+    });
+  });
+  const glows = [...brightest.values()];
 
   const across: Spot = [-WIND[1], WIND[0]];
   const trail = (g: Brush, x: number, y: number, puffs: number, step: number, wide: number, grow: number, tone: Tone, alpha: number, sway: number) => {
@@ -190,7 +250,7 @@ function painter(forest: Forest, {edges, living, rim, glades, pith}: ReturnType<
   };
 
   return {
-    trees, glows,
+    trees, glows, alarm,
     // Where the ground of a burnt forest is still smoking.
     smoulder:gone ? stumps.filter((_, n) => n % Math.max(1, Math.floor(stumps.length / 14)) === 0) : [],
     // The forest floor under each band, darkest where it is oldest, with a soft edge the page's own ground takes up.
@@ -221,7 +281,7 @@ function painter(forest: Forest, {edges, living, rim, glades, pith}: ReturnType<
         g.lineWidth = wide; g.strokeStyle = ink([40, 26, 20], .5); g.stroke();
       }
       glades.forEach(([x, y], i) => {
-        if (!kept(i)) return;
+        if (!open(i)) return;
         for (let n = 0; n < 7; n++) {
           const angle = rand(i * 13 + n) * Math.PI * 2, far = n ? 2 + rand(i * 5 + n + .2) * 4.4 : 0;
           pool(g, x + Math.cos(angle) * far, y + Math.sin(angle) * far, 4.6 + rand(i + n * 1.9) * 2.8, [84, 72, 56], .85);
@@ -269,9 +329,12 @@ function painter(forest: Forest, {edges, living, rim, glades, pith}: ReturnType<
         g.beginPath(); g.moveTo(x, y); g.lineTo(x - MOON[0] * 3.8, y - MOON[1] * 3.8); g.stroke();
         g.fillStyle = "rgba(150,150,148,.75)"; g.beginPath(); g.arc(x, y, .55, 0, Math.PI * 2); g.fill();
       }
-      // The first spark left a hollow, and it is still warm.
+      // The first spark left a hollow. Lichen has grown over it, pale as the spirit: no fire, and nothing to follow.
       trace(g, PITH); g.fillStyle = ink(CHAR, .85); g.fill();
-      g.save(); g.globalCompositeOperation = "lighter"; pool(g, pith[0], pith[1], 22, [255, 140, 70], .22); g.restore();
+      g.save(); g.globalCompositeOperation = "lighter";
+      pool(g, pith[0], pith[1], 15, [176, 232, 150], .16);
+      for (const [x, y, r] of lichen(pith)) pool(g, x, y, r, [206, 246, 178], .75);
+      g.restore();
     },
     firelight(g: Brush) {
       for (const [x, y, r, strength] of glows) {
@@ -290,7 +353,7 @@ function painter(forest: Forest, {edges, living, rim, glades, pith}: ReturnType<
     // Each fire has its ring of stones, each stone with its shadow.
     stones(g: Brush) {
       glades.forEach(([x, y], i) => {
-        if (!kept(i)) return;
+        if (!open(i)) return;
         for (let n = 0; n < 8; n++) {
           const angle = n / 8 * Math.PI * 2 + i, sx = x + Math.cos(angle) * 2.9, sy = y + Math.sin(angle) * 2.9, wide = .62 + rand(i * 9 + n) * .3;
           g.fillStyle = "rgba(4,6,8,.5)"; g.beginPath(); g.arc(sx - MOON[0] * .5, sy - MOON[1] * .5, wide, 0, Math.PI * 2); g.fill();
@@ -303,10 +366,13 @@ function painter(forest: Forest, {edges, living, rim, glades, pith}: ReturnType<
     // light, and a thread of pale smoke leaning away on the air.
     fires(g: Brush) {
       glades.forEach(([x, y], i) => {
-        if (!kept(i)) return;
-        trail(g, x + WIND[0] * 3, y + WIND[1] * 3, 8, 4.2, 2, .9, [216, 222, 228], .34, 3);
+        const stage = stageOf(forest, i);
+        if (!stage) return;
+        trail(g, x + WIND[0] * 3, y + WIND[1] * 3, stage === "blazing" ? 8 : 4, 4.2, 2, .9, [216, 222, 228], .34, 3);
+        // The still picture's marks say how each burns. Here only a fed fire throws its pool of light.
+        if (stage === "embers" || stage === "kindling") return;
         g.save(); g.globalCompositeOperation = "lighter";
-        pool(g, x, y, 17, [255, 168, 88], .42); pool(g, x, y, 3.4, [255, 226, 170], .95);
+        pool(g, x, y, (stage === "blazing" ? 22 : stage === "burning" ? 14 : 17) * roomFor(glades[i]!, visible), [255, 168, 88], .42);
         g.restore();
       });
     },
@@ -337,29 +403,65 @@ function parts(from: Painter) {
   from.ground(ground); bleed(ground, .4); fade(ground);
   from.details(over); from.stones(over);
   from.washes(wash); from.within(wash);
-  return {ground:ground.canvas, over:over.canvas, wash:wash.canvas, trees:from.trees, glows:from.glows, smoulder:from.smoulder};
+  return {ground:ground.canvas, over:over.canvas, wash:wash.canvas, trees:from.trees, glows:from.glows, alarm:from.alarm, smoulder:from.smoulder};
 }
 type Parts = ReturnType<typeof parts>;
 
 let painted = "", sheet: Sheet | null = null, camps: readonly Spot[] = [];
+// What the forest shows of its fires to anyone, for the marks, the words and the map's own controls. `index` is the
+// campsite's place in the forest's lists, and `here` is the one this visitor is at.
+export type Shown = { readonly index: number; readonly at: Spot; readonly kind: Stage | "out"; readonly urgency: number | null; readonly here: boolean; readonly room: number };
+let shown: readonly Shown[] = [];
+export const showing = () => shown;
+// How a fire is said to burn. One reaching the trees has not got loose, and is never said to have.
+export const conditionOf = ({kind, urgency}: Pick<Shown, "kind" | "urgency">) => kind === "out" ? "put out a short while ago"
+  : kind === "kindling" ? "catching" : kind === "blazing" ? "blazing" : kind === "burning" ? "burning steadily" : kind === "unknown" ? "burning"
+  : urgency !== null && urgency >= LOOSE ? "close to getting loose" : urgency !== null && urgency >= REACHING ? "reaching the trees"
+  : urgency !== null ? "down to embers, with sparks drifting past its stones" : "down to embers";
+// The most urgent fires first, each counted once. It says what can be seen, as the painting does, and never what may
+// come of it: that is for visitors to find out. No place is named but the one the visitor is at.
+function spoken(seen: readonly Shown[], home?: string) {
+  const many = (n: number, one: string, more: string) => n === 1 ? `One ${one}` : `${n} ${more}`;
+  const lit = seen.filter(({kind}) => kind !== "out"), danger = lit.flatMap(({urgency}) => urgency === null ? [] : [urgency]);
+  const loose = danger.filter(near => near >= LOOSE).length, reaching = danger.filter(near => near >= REACHING).length - loose, stray = danger.length - loose - reaching;
+  const out = seen.length - lit.length, here = seen.find(mark => mark.here);
+  return [
+    !lit.length ? "No fires are burning in it." : danger.length ? "" : `${many(lit.length, "fire is", "fires are")} burning in it.`,
+    loose ? `${many(loose, "fire is", "fires are")} close to getting loose.` : "",
+    reaching ? `${many(reaching, "fire's embers are", "fires' embers are")} reaching the trees.` : "",
+    stray ? `${many(stray, "fire is down to embers, with sparks drifting past its stones", "fires are down to embers, with sparks drifting past their stones")}.` : "",
+    danger.length && lit.length > danger.length ? `${many(lit.length - danger.length, "other fire is", "other fires are")} burning.` : "",
+    out ? `${many(out, "fire was", "fires were")} put out a short while ago.` : "",
+    here ? `The fire where you are${home ? `, at ${home},` : ""} ${here.kind === "out" ? "was" : "is"} ${conditionOf(here)}.` : home ? `No fire is lit where you are, at ${home}.` : "",
+    lit.some(mark => !mark.here) ? "A distant fire’s light can be followed to it." : "",
+    seen.some(mark => mark.kind === "out" && !mark.here) ? "Fireflies can be followed to where a fire was." : "",
+  ].filter(Boolean).join(" ");
+}
+// The still picture is framed as the painted one is.
+function frameStill() {
+  const view = $("rings"), canvas = view.querySelector("canvas");
+  if (!canvas) return;
+  const {width, height} = view.getBoundingClientRect(), unit = Math.min(width / W, height / H);
+  canvas.style.transformOrigin = `50% calc(50% + ${((PITH_AT[1] - H / 2) * unit).toFixed(1)}px)`;
+  canvas.style.transform = `scale(${zoom})`;
+}
+// The view can change size without the window doing so, as it does when a keyboard opens.
+new ResizeObserver(frameStill).observe($("rings"));
 // Settles once a forest that has just fallen has been shown burnt, and at once when none is burning.
 let burning = Promise.resolve();
 export const burnSheet = () => burning;
 // Where a campsite lies on the sheet, for whatever is drawn over it.
 export const campAt = (at: readonly [number, number]) => sheet ? camps[at[0] * 2 + at[1]] : undefined;
-// Where every campsite lies on the sheet, in the order the forest lists them, for a mark laid over a fire that has
-// no name here.
-export const campsOnSheet = (): readonly Spot[] => sheet ? camps : [];
 // The place on the sheet under a point of the page, in the sheet's units, while the sheet fills the view.
 export function sheetAt(clientX: number, clientY: number): Spot {
-  const {left, top, width, height} = $("view").getBoundingClientRect(), unit = Math.min(width / W, height / H);
-  return [(clientX - left - width / 2) / unit + W / 2, (clientY - top - height / 2) / unit + H / 2];
+  const {left, top, width, height} = $("view").getBoundingClientRect(), unit = Math.min(width / W, height / H) * zoom, [cx, cy] = framing().centre;
+  return [(clientX - left - width / 2) / unit + cx, (clientY - top - height / 2) / unit + cy];
 }
 // The sky answers the campsites a spell was spoken at together: one ribbon of light in the spell's colour, running
 // west to east just north of each of them. Its points, for each renderer to draw as one smooth curve.
 export function auroras(skies: Sheet["skies"]) {
   const answered = new Map<string, Spot[]>();
-  for (const [x, y, colour] of skies) answered.set(colour, [...answered.get(colour) ?? [], [x, y - 11]]);
+  for (const [x, y, colour] of skies) answered.set(colour, [...answered.get(colour) ?? [], [x, y - 15]]);
   return [...answered].map(([colour, spots]) => {
     const [first, ...rest] = spots.sort((a, b) => a[0] - b[0]), last = rest.at(-1) ?? first!;
     // A ribbon trails off a little beyond the campsites at either end.
@@ -376,8 +478,8 @@ export function curve(spots: readonly Spot[], to: (x: number, y: number) => void
 
 // The reverse: where a place on the sheet lies within the view, for marks pinned over it.
 export function viewAt([x, y]: Spot): Spot {
-  const {width, height} = $("view").getBoundingClientRect(), unit = Math.min(width / W, height / H);
-  return [(x - W / 2) * unit + width / 2, (y - H / 2) * unit + height / 2];
+  const {width, height} = $("view").getBoundingClientRect(), unit = Math.min(width / W, height / H) * zoom, [cx, cy] = framing().centre;
+  return [(x - cx) * unit + width / 2, (y - cy) * unit + height / 2];
 }
 // Whether the sheet has been drawn, so a place on it can be chosen. A new forest has no campsites yet.
 export const charted = () => !!sheet;
@@ -395,45 +497,72 @@ function draft(forest: Forest, view: HTMLElement) {
   camps = shape.glades;
   // Nobody is anywhere in a forest that has burnt.
   const here = home && !forest.over ? camps[home.at[0] * 2 + home.at[1]] : undefined;
-  // Repaint only when a ring has visibly widened, or a campsite or a fire has changed.
   // The sky answers over campsites whether or not their fires are still lit, each by its place alone, as the fires are
   // shown. A forest that has burnt has no sky left.
   const skies = forest.over ? [] : forest.skies.flatMap((colour, i) => colour && camps[i] ? [[...camps[i], sheerInks(colour).stream] as const] : []);
-  const state = JSON.stringify([forest.past, forest.glades, forest.doused, forest.spots, Math.round(width(forest.age ?? 0) * 3), here, !!forest.over, skies]);
+  const hereAt = home && !forest.over ? home.at[0] * 2 + home.at[1] : -1;
+  // Everything the forest shows of its fires, to anyone: where each is and how it burns, or that it was put out.
+  const lit = shape.glades.filter((_, i) => stageOf(forest, i));
+  const seen: Shown[] = shape.glades.flatMap((at, i): Shown[] => { const stage = stageOf(forest, i);
+    return stage ? [{index:i, at, kind:stage, urgency:stage === "embers" ? forest.urgencies?.[i] ?? null : null, here:i === hereAt, room:roomFor(at, lit)}]
+      : !forest.over && forest.doused?.[i] ? [{index:i, at, kind:"out", urgency:null, here:i === hereAt, room:1}] : []; });
+  // The frame. Close on a young forest that someone is in, by what anyone can see of it: how far it has
+  // grown, the fires that show, and where this visitor is. Chosen when a forest is first seen and when the visitor
+  // makes camp. After that it only ever steps back, so no fire changing moves it in. A forest that burns keeps its
+  // frame while it does: it is already among the past ones, so it is told from the next by those before it.
+  const places = [...seen.map(({at}) => at), ...here ? [here] : []];
+  const far = Math.max(0, ...places.map(([x, y]) => Math.max(Math.abs(x - PITH_AT[0]), Math.abs(y - PITH_AT[1]) * .82)));
+  let aim = !places.length || forest.over ? 1 : shape.rim <= 46 ? 2 : shape.rim <= 64 ? 1.5 : 1;
+  while (aim > 1 && far > W / 2 / aim - 24) aim -= .5;
+  const before = forest.past.length - (forest.over ? 1 : 0), fresh = framedFor !== before || !!home && !homed, was = zoom;
+  zoom = fresh ? aim : forest.over ? zoom : Math.min(zoom, aim); framedFor = before; homed = !!home;
+  // Repaint only when a ring has visibly widened, or something the map shows or says has changed.
+  const state = JSON.stringify([forest.past, seen, Math.round(width(forest.age ?? 0) * 3), here, home?.title, !!forest.over, skies, zoom]);
   if (state === painted) return;
   painted = state;
-  const kept = (i: number) => !forest.over && forest.glades[i];
-  const lit = forest.glades.filter((_, i) => kept(i)).length;
+  shown = seen;
   const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`, earlier = forest.over ? forest.past.slice(0, -1) : forest.past;
   view.setAttribute("aria-label", `Woodland at night from above, with rings in it like the rings of a trunk. ${earlier.length
     ? `${count(earlier.length, "inner ring")}, each an earlier forest that ended in fire. The longest stood for ${
       span(Math.max(...earlier))}.` : "No rings yet inside this one."} `
     + (forest.over ? "The outer ring is this forest, burnt to char and standing dead wood." : `The outer ring is this forest${
-      forest.age === null ? "" : `, standing for ${span(forest.age)}`}, with ${lit ? count(lit, "fire") : "no fires"} burning in it.`));
+      forest.age === null ? "" : `, standing for ${span(forest.age)}`}. ${spoken(seen, home?.title)}`));
   // Only the fires and the mark of where this visitor has come move. Everything else is the sheet.
-  const fires = [[...shape.pith, 1] as const, ...shape.glades.filter((_, i) => kept(i)).map(([x, y]) => [x, y, 1.5] as const)];
+  const hearths = seen.flatMap(({at, kind, urgency, room}): Hearth[] => kind === "out" ? [] : [{at, stage:kind, urgency, room}]);
   // A fire put out safely a little while ago goes on steaming for a few minutes.
-  const hushed = shape.glades.filter((_, i) => !forest.over && !forest.glades[i] && forest.doused?.[i]);
-  view.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${fires.map(([x, y, r], i) =>
-    `<circle class="ring-fire" style="animation-delay:${(-i * .7).toFixed(1)}s" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="#fff0c4"/>`).join("")
-    }${hushed.map(([x, y]) => `<path class="ring-steam" d="M${x.toFixed(1)} ${y.toFixed(1)}q-1.5-7 1-13t7-11" fill="none" stroke="#eef3f6" stroke-width="1.4" stroke-linecap="round"/>`).join("")
+  const hushed = seen.filter(({kind}) => kind === "out").map(({at}) => at);
+  const f = (n: number) => n.toFixed(1);
+  // The still picture, for a page that cannot paint. Each fire by its shape as well as its colour: a point
+  // for one catching, a disc for one fed, three coals for embers, a broken ring for one reaching the trees, and
+  // scattered pale points where one was put out.
+  const still = ({at:[x, y], kind, urgency}: Shown) => kind === "out"
+    ? [[-3, -2, .7], [2.5, -3.5, .55], [4, 1.5, .7], [-1.5, 3, .5], [-5, 2.5, .45]].map(([dx, dy, r]) => `<circle cx="${f(x + dx!)}" cy="${f(y + dy!)}" r="${r}" fill="#e6ffb4"/>`).join("")
+    : kind === "embers" ? [[-1.6, .6], [1.3, -.9], [.6, 1.7]].map(([dx, dy]) => `<circle cx="${f(x + dx!)}" cy="${f(y + dy!)}" r=".8" fill="#e0481c"/>`).join("")
+      + (urgency !== null ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(frontOf(urgency))}" fill="none" stroke="#ff6824" stroke-width="${f(1.6 + urgency * 1.6)}" stroke-dasharray="${f(2 + urgency * 5)} ${f(6 - urgency * 3)}"/>` : "")
+    : `<circle class="ring-fire" cx="${f(x)}" cy="${f(y)}" r="${kind === "kindling" ? .9 : kind === "blazing" ? 2.6 : 1.7}" fill="#fff0c4"/>`
+      + (kind === "blazing" || kind === "burning" ? `<circle cx="${f(x)}" cy="${f(y)}" r="${kind === "blazing" ? 9 : 6}" fill="#ffb060" opacity=".22"/>` : "");
+  const [cx, cy] = framing().centre;
+  view.innerHTML = `<svg viewBox="${f(cx - W / 2 / zoom)} ${f(cy - H / 2 / zoom)} ${f(W / zoom)} ${f(H / zoom)}" aria-hidden="true">${lichen(shape.pith).map(([x, y]) => `<circle cx="${f(x)}" cy="${f(y)}" r=".9" fill="#a9cf95"/>`).join("")
+    }${seen.map(still).join("")
     }${auroras(skies).map(({colour, spots}, i) => {
       let d = "";
       curve(spots, (x, y) => d += `M${x.toFixed(1)} ${y.toFixed(1)}`, (cx, cy, x, y) => d += `Q${cx.toFixed(1)} ${cy.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`);
       return `<path class="ring-sky" style="animation-delay:${(-i * 1.9).toFixed(1)}s" d="${d}" fill="none" stroke="${colour}" stroke-width="5" stroke-linecap="round"/>`;
     }).join("")
-    }${here ? `<circle class="ring-here" cx="${here[0].toFixed(1)}" cy="${here[1].toFixed(1)}" r="8" fill="none" stroke="#f1ffd6" stroke-width="1.2"/>` : ""}</svg>`;
+    }${here ? `<circle class="ring-here" cx="${here[0].toFixed(1)}" cy="${here[1].toFixed(1)}" r="${f(8 / zoom)}" fill="none" stroke="#f1ffd6" stroke-width="${f(1.2 / zoom)}"/>` : ""}</svg>`;
+  if (zoom !== was) queueMicrotask(() => reframed.dispatchEvent(new Event("change")));
   // A forest seen to fall is shown burning before it is shown burnt. Whoever waits on that is not kept for ever.
   let done = () => {};
   if (forest.over && sheet && !sheet.gone) burning = new Promise(resolve => { done = resolve; setTimeout(resolve, 4000); });
   // The fire began at the campsite where it was left burning, and ran both ways round the standing forest until it met
   // itself.
   const left = forest.over && forest.campsites.find(c => c.title === forest.over!.from);
-  const [ox, oy] = (left ? camps[left.at[0] * 2 + left.at[1]] : undefined) ?? sheet?.fires[1] ?? point(.5, shape.rim);
+  const [ox, oy] = (left ? camps[left.at[0] * 2 + left.at[1]] : undefined) ?? sheet?.hearths[0]?.at ?? point(.5, shape.rim);
   const bearing = Math.atan2(oy - PITH_AT[1], ox - PITH_AT[0]), middle = ((shape.edges[shape.living - 1] ?? PITH) + shape.rim) / 2;
   const gone = forest.over ? {done, round:Array.from({length:16}, (_, n) => point(bearing + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * Math.PI / 8, middle))} : undefined;
   let from: Painter | undefined, pieces: Parts | undefined;
   const brush = () => from ??= painter(forest, shape);
-  sheet = {fires, hushed, skies, rings:shape.edges, here, gone, parts:() => pieces ??= parts(brush()),
-    plain() { if (!view.querySelector("canvas")) view.prepend(whole(brush())); done(); }};
+  sheet = {heart:shape.pith, hearths, hushed, skies, rings:shape.edges, here, gone, parts:() => pieces ??= parts(brush()),
+    plain() { if (!view.querySelector("canvas")) view.prepend(whole(brush())); frameStill(); done(); }};
+  frameStill();
 }

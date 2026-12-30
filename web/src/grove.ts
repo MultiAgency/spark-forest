@@ -10,7 +10,7 @@ import type { Kit } from "./watercolor.ts";
 import type { Creep, Model, Opening, Point } from "./campsite-model.ts";
 import type { Sprig } from "./contract.ts";
 import type { Cues } from "./campsite.ts";
-import { auroras, contour, curve, HEARTH, PITH_AT, type Sheet } from "./rings.ts";
+import { ALARM, auroras, contour, curve, framing, frontOf, HEARTH, PITH_AT, REACHING, type Sheet } from "./rings.ts";
 import { hue, WIND } from "./woods.ts";
 
 type Glints = ReturnType<typeof glints>;
@@ -322,11 +322,16 @@ function forestChart(chart: Container, addImage: Kit["addImage"], shine: Kit["sh
   // How strongly each crown is lit when its fire burns steadily.
   let glowing: number[] = [];
   const unpaint = () => { for (const layer of painted) { const old = layer.texture; layer.texture = Texture.EMPTY; if (old !== Texture.EMPTY) old.destroy(true); } };
-  const warmth = chart.addChild(new Container()), fires = chart.addChild(new Container());
   const flares = chart.addChild(new Container()), glare = chart.addChild(new Container());
   const smoke = chart.addChild(new Container()), steam = chart.addChild(new Container()), quenched = chart.addChild(new Container());
+  // The fires people are keeping, each drawn as it burns, and the dark a put-out fire lets back in. What flickers is
+  // listed with how: [node, steady alpha, how fast, where in its beat, how deep].
+  const hearths = chart.addChild(new Container()), dusk = chart.addChild(new Container());
+  let flickers: (readonly [Container, number, number, number, number])[] = [];
   // One soft blur for every aurora. Each band is blurred once into its own texture, then only fades and sways.
-  const curtains = chart.addChild(new Container()), haze = new BlurFilter({strength:3});
+  const curtains = chart.addChild(new Container()), haze = new BlurFilter({strength:1.2});
+  // Sparks leaving a hearth are never under the sky's light.
+  const loose = chart.addChild(new Container());
   // The edge of the growing forest, and what is hidden beyond it.
   const edge = chart.addChild(new Graphics()), veil = chart.addChild(new Graphics());
   const round = (radius: number) => Array.from({length:96}, (_,n) => {
@@ -366,7 +371,7 @@ function forestChart(chart: Container, addImage: Kit["addImage"], shine: Kit["sh
       next?.gone?.done();
     },
     lay(next: Sheet | null) {
-      const before = sheet?.fires ?? [];
+      const before = sheet?.hearths ?? [];
       sheet = next;
       unpaint();
       grower.plant(canopy,next?.parts().trees ?? []);
@@ -382,16 +387,38 @@ function forestChart(chart: Container, addImage: Kit["addImage"], shine: Kit["sh
           firelight.addParticle(grower.lay(grower.disc,x,y,r,[hue(HEARTH),strength]));
           glowing.push(strength);
         }
+        for (const [x,y,r,strength] of next.parts().alarm) {
+          firelight.addParticle(grower.lay(grower.disc,x,y,r,[hue(ALARM),strength]));
+          glowing.push(strength);
+        }
       }
-      for (const old of [fires,warmth,flares,glare,smoke,steam,quenched,curtains].flatMap(layer => layer.removeChildren())) old.destroy();
-      // Each aurora is a wide soft band with a brighter thread along it.
+      for (const old of [flares,glare,smoke,steam,quenched,curtains,hearths,dusk,loose].flatMap(layer => layer.removeChildren())) old.destroy();
+      flickers = [];
+      // Each aurora hangs in the sky: a thin bright hem with rays standing up from it, paler than any fire and
+      // lighting nothing below. Firelight lies on the crowns; this lies over them.
       for (const {colour, spots} of auroras(next?.skies ?? [])) {
         const band = curtains.addChild(new Graphics()), ink = parseInt(colour.slice(1),16);
-        for (const [width, alpha] of [[18,.38],[7,.7],[2.5,.95]] as const) {
-          curve(spots, (x,y) => band.moveTo(x,y), (cx,cy,x,y) => band.quadraticCurveTo(cx,cy,x,y));
-          band.stroke({width, color:ink, alpha, cap:"round"});
+        const pale = (by: number) => ((ink >> 16)+(0xea-(ink >> 16))*by) << 16 | (((ink >> 8) & 255)+(0xf2-((ink >> 8) & 255))*by) << 8 | ((ink & 255)+(0xff-(ink & 255))*by);
+        const hem: (readonly [number, number])[] = [];
+        let from: readonly [number, number] = [0,0];
+        curve(spots, (x,y) => { from = [x,y]; }, (cx,cy,x,y) => {
+          for (let n = 0; n < 12; n++) { const u = n/12, v = 1-u; hem.push([v*v*from[0]+2*v*u*cx+u*u*x, v*v*from[1]+2*v*u*cy+u*u*y]); }
+          from = [x,y];
+        });
+        hem.push(from);
+        // The curtain: rays of the spell's own colour standing up from the hem, tall in the middle and thinning at the ends.
+        hem.forEach(([x,y],n) => {
+          const s = n/(hem.length-1), ends = Math.sin(Math.PI*s)**.6;
+          for (let k = 0; k < 3; k++) {
+            const tall = (7+15*chance(n*3.1+k*7))*ends, lean = (chance(n*1.7+k)-.5)*1.6, px = x+(k-1)*.8;
+            band.moveTo(px,y).lineTo(px+lean*.5,y-tall*.55).stroke({width:1.5, color:ink, alpha:(.3+.4*chance(n*5.3+k*2))*ends, cap:"round"});
+            band.moveTo(px+lean*.5,y-tall*.55).lineTo(px+lean,y-tall).stroke({width:1.2, color:ink, alpha:(.1+.2*chance(n*5.3+k*2))*ends, cap:"round"});
+          }
+        });
+        for (const [width, alpha, by] of [[4.5,.5,0],[1.6,.95,.6]] as const) {
+          hem.forEach(([x,y],n) => n ? band.lineTo(x,y) : band.moveTo(x,y));
+          band.stroke({width, color:pale(by), alpha, cap:"round", join:"round"});
         }
-        // Laid over the firelight rather than added to it, so a warm colour still reads as sky and not as more fire.
         band.filters = [haze];
         band.cacheAsTexture(true);
         band.alpha = 0;
@@ -408,19 +435,79 @@ function forestChart(chart: Container, addImage: Kit["addImage"], shine: Kit["sh
           puffs.push({from, turn:n/count});
         }
       };
-      (next?.fires ?? []).forEach(([x,y,r],i) => {
-        shine(warmth,x,y,r*34,r*34,0xff8f45,0);
-        shine(fires,x,y,r*13,r*13,0xffa858,.5);
-        addImage(fires,point,x,y,r*2.2,r*2.2,0xfff0c4);
-        // The first spark's ember has long since stopped smoking.
-        if (i) puff([x+WIND[0]*3,y+WIND[1]*3],6);
+      const lit = (node: Container, alpha: number, fast: number, deep: number) => { node.alpha = alpha; flickers.push([node,alpha,fast,flickers.length*2.3,deep]); return node; };
+      // The lichen at the forest's heart breathes slowly, as the spirit does, and throws no warmth.
+      if (next) lit(shine(dusk,...next.heart,17,17,0xb9f09a),.3,.7,.35);
+      (next?.hearths ?? []).forEach(({at:[x,y], stage, urgency, room}, i) => {
+        const from = [x+WIND[0]*3,y+WIND[1]*3] as const;
+        if (stage === "unknown") {
+          // How it burns was not said: a fire as fires were always shown, neither fed nor failing.
+          lit(shine(hearths,x,y,51*room,51*room,0xff8f45),.4,7,.2);
+          lit(shine(hearths,x,y,19,19,0xffa858),.5,9,.18);
+          lit(addImage(hearths,point,x,y,3.3,3.3,0xfff0c4),1,9,.12).blendMode = "add";
+          puff(from,4);
+        } else if (stage === "kindling") {
+          // Just caught: light gathered to one point, and one small flame standing up from it. No coals, no pool.
+          lit(shine(hearths,x,y,11,11,0xffe9b8),.6,11,.3);
+          const flame = hearths.addChild(new Graphics());
+          flame.moveTo(x-1.5,y+.9).quadraticCurveTo(x-1.9,y-1.6,x,y-5.4).quadraticCurveTo(x+1.9,y-1.6,x+1.5,y+.9).quadraticCurveTo(x,y+1.9,x-1.5,y+.9).fill(0xfff4cf);
+          flame.moveTo(x-.7,y+.6).quadraticCurveTo(x-.9,y-.8,x,y-3).quadraticCurveTo(x+.9,y-.8,x+.7,y+.6).fill(0xffffff);
+          lit(flame,1,15,.22);
+          puff(from,2);
+        } else if (stage === "blazing" || stage === "burning") {
+          const full = stage === "blazing" ? 1 : .62;
+          lit(shine(hearths,x,y,(34+34*full)*room,(34+34*full)*room,0xff8f45),.3+.2*full,7,.2);
+          lit(shine(hearths,x,y,(12+12*full)*Math.max(.6,room),(12+12*full)*Math.max(.6,room),0xffa858),.5,9,.18);
+          lit(addImage(hearths,point,x,y,2.6+2*full,2.6+2*full,0xfff0c4),1,9,.12).blendMode = "add";
+          puff(from,stage === "blazing" ? 7 : 4);
+        } else {
+          // Down to coals: nothing standing and no light on the trees. Low separate coals of uneven size, lying apart
+          // among the stones with the dark between them.
+          const coals = hearths.addChild(new Graphics());
+          for (let n = 0; n < 5; n++) {
+            const a = n*1.31+i*.9+chance(i+n)*.5, far = 1.1+chance(i*7+n)*2.5, long = .55+chance(i+n*3)*.6, turn = chance(n*5.1+i)*3;
+            const cx = x+Math.cos(a)*far, cy = y+Math.sin(a)*far*.85;
+            coals.ellipse(cx,cy,long,long*.62).fill(n%3 ? 0xc5300f : 0xf0601f);
+            coals.ellipse(cx+Math.cos(turn)*.2,cy+Math.sin(turn)*.2,long*.4,long*.3).fill(0xffb074);
+          }
+          lit(coals,.95,2.6,.3);
+          puff(from,2);
+          if (urgency !== null) {
+            // The ground smoulders in patches, just past the stones at first and then outward. It dims only as more
+            // crowns catch and show the danger instead, so the warning never looks smaller than it did.
+            const reach = frontOf(urgency), patches = 6+Math.round(urgency*14), ground = urgency < REACHING ? .8 : .8-.55*(urgency-REACHING)/(1-REACHING);
+            for (let n = 0; n < patches; n++) {
+              const a = n/patches*Math.PI*2+chance(i*3+n)*.7, far = reach*(.85+.3*chance(i*11+n)), wide = 4.5+chance(n*7+i)*3+urgency*3;
+              lit(shine(loose,x+Math.cos(a)*far,y+Math.sin(a)*far*.9,wide,wide,0xff4a12),ground,3+n%3,.35);
+            }
+            // Sparks drift past the stones from the start, then out over the trees, more of them as the escape nears.
+            for (let n = 0; n < 6+Math.round(urgency*13); n++) {
+              const a = chance(i*31+n*1.3)*Math.PI*2, far = reach*((urgency < REACHING ? .8 : .35)+.75*chance(i*17+n*2.7)), big = .9+chance(n*4.1+i)*.8;
+              lit(shine(loose,x+Math.cos(a)*far,y+Math.sin(a)*far,big*3.4,big*3.4,0xff7a2a),.5,6+n%5,.6);
+              lit(addImage(loose,point,x+Math.cos(a)*far,y+Math.sin(a)*far,big,big,0xffd08a),1,6+n%5,.6).blendMode = "add";
+            }
+          }
+        }
       });
+      // Anything else on the map can change while a fire is going out. It goes on going out from where it had got to.
+      const going = new Map(wisps.map(({from,out}) => [String(from),out]));
       wisps = []; outs = [];
       for (const [x,y] of next?.hushed ?? []) {
         // Seen burning a moment ago: the glow goes out where it was, and the steam waits for it.
-        const live = before.slice(1).some(([fx,fy]) => Math.hypot(fx-x,fy-y) < .5), out = {at: live ? NaN : -Infinity};
+        const seenOut = going.get(String([x,y])), live = seenOut || before.some(({at:[fx,fy]}) => Math.hypot(fx-x,fy-y) < .5), out = seenOut ?? {at:NaN};
         if (live) outs.push({glow:shine(quenched,x,y,20,20,0xffa858,.5), core:addImage(quenched,point,x,y,3.3,3.3,0xfff0c4), out});
-        wisps.push({from:[x,y], thread:steam.addChild(new Graphics()), out});
+        // Steam belongs to the moment a fire is seen going out. What lasts is the dark, and the fireflies in it.
+        if (live) wisps.push({from:[x,y], thread:steam.addChild(new Graphics()), out});
+        // The dark is back over the opening, and fireflies have come into it: a loose gathering, more to one side
+        // than the other, of different sizes. They are there in a still picture too.
+        dusk.addChild(new Graphics().circle(x,y,6.4).fill({color:0x04080d, alpha:.5}));
+        const lean = chance(x*1.7+y)*Math.PI*2;
+        for (let n = 0; n < 8; n++) {
+          const a = lean+(chance(x*3+n*2.1)-.5)*2.6, far = 1.6+chance(y+n*5.7)**.7*10.5, big = .8+chance(n*3.3+x)*1.1;
+          const fx = x+Math.cos(a)*far, fy = y+Math.sin(a)*far*.9;
+          lit(shine(dusk,fx,fy,big*4.6,big*4.6,0xd7ff7c),.55,1.1+n*.23,.7);
+          lit(addImage(dusk,point,fx,fy,big,big,0xf6ffd6),1,1.1+n*.23,.7).blendMode = "add";
+        }
       }
       // Burnt ground goes on smoking, and is still alight in places.
       for (const [x,y] of next?.parts().smoulder ?? []) { shine(glare,x,y,8,8,0xff5a20,0); puff([x,y],3); }
@@ -454,9 +541,11 @@ function forestChart(chart: Container, addImage: Kit["addImage"], shine: Kit["sh
       }
       if (!chart.visible) return;
       chart.alpha = lift;
-      chart.pivot.set(195,240);
+      // Framed as the sheet's own conversions say, so every mark drawn over it stays on its place.
+      const {zoom, centre} = framing();
+      chart.pivot.set(...centre);
       chart.position.set(195,middle);
-      chart.scale.set(fitted);
+      chart.scale.set(fitted*zoom);
       if (reach < Infinity) {
         const rim = sheet!.rings.at(-1)!;
         // Nothing grows for a visitor who asked for stillness, or who is already past the opening.
@@ -485,7 +574,7 @@ function forestChart(chart: Container, addImage: Kit["addImage"], shine: Kit["sh
       // A thin thread of steam: straight up at first, then bending away down the wind. Under reduced motion it is still.
       wisps.forEach(({from,thread,out},i) => {
         if (Number.isNaN(out.at)) out.at = t;
-        const ready = cues.reduced ? 1 : Math.max(0,Math.min(1,(t-out.at-.9)/1.2));
+        const ready = cues.reduced ? 0 : Math.max(0,Math.min(1,(t-out.at-.9)/1.2))*Math.max(0,Math.min(1,(out.at+9-t)/3));
         thread.clear();
         if (!ready) return;
         // Along the thread: up from the ashes, then away down the wind, a ripple climbing it and thinning out.
@@ -504,8 +593,8 @@ function forestChart(chart: Container, addImage: Kit["addImage"], shine: Kit["sh
         band.alpha = cues.reduced ? .85 : .65+.35*Math.sin(t*.6+i*2.1);
         band.y = cues.reduced ? 0 : Math.sin(t*.4+i)*1.5;
       });
-      warmth.children.forEach((pool,i) => pool.alpha = .46*(.72+.18*Math.sin(t*7+i*3.1)+.1*Math.sin(t*17+i)));
-      fires.children.forEach((fire,i) => fire.alpha = (i%2 ? 1 : .9)*(.78+.16*Math.sin(t*9+i*2.3)+.06*Math.sin(t*23+i)));
+      // Each fire at its own pace: quick when it has just caught, slow when it is down to coals. Still where asked.
+      for (const [node,alpha,fast,beat,deep] of flickers) node.alpha = cues.reduced ? alpha : alpha*(1-deep*(.5+.5*Math.sin(t*fast+beat)));
       // Smoke leans away down the wind, widening and thinning. Under reduced motion it hangs where it is.
       smoke.children.forEach((child,i) => {
         const {from,turn} = puffs[i]!, u = cues.reduced ? turn : (t*.09+turn)%1;
@@ -514,10 +603,10 @@ function forestChart(chart: Container, addImage: Kit["addImage"], shine: Kit["sh
         (child as PixiImage).setSize(wide,wide);
         child.alpha = .3*Math.min(1,u*8)*(1-u)**1.2;
       });
-      const lit = sheet!.fires;
+      const burning = sheet!.hearths;
       motes.forEach(({halo,spark},k) => {
         const turn = t/7+k*.5, trip = Math.floor(turn), u = turn-trip;
-        const from = lit[Math.floor(chance(trip*2+k)*lit.length)]!, to = lit[Math.floor(chance(trip*2+k+.5)*lit.length)]!;
+        const pick = (n: number) => burning[Math.floor(chance(n)*burning.length)]?.at ?? sheet!.heart, from = pick(trip*2+k), to = pick(trip*2+k+.5);
         // Under reduced motion nothing travels.
         const bright = cues.reduced || from === to ? 0 : Math.sin(Math.PI*u);
         const ease = u*u*(3-2*u), bow = Math.sin(Math.PI*u)*14, dx = to[0]-from[0], dy = to[1]-from[1], long = Math.hypot(dx,dy) || 1;

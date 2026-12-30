@@ -207,6 +207,11 @@ def fire_advice(question, mine):
     return "We could add kindling. You’ll find those words in Ideas."
 
 
+# Every plain way to ask for what the spirit offers when it does not know: "I can tell you what I see here."
+LOOKING = re.compile(r"(?:(?:please )?(?:look|tell me what you (?:can )?(?:see|hear))|(?:so )?what (?:do|can) you (?:see|hear)|what(?:'s| is) here)"
+                     r"(?: around)?(?: (?:from )?here)?(?: (?:right )?now)?(?:,? (?:please|(?:little |forest |lichen )?spirit))?")
+
+
 def conversation(text, *, mine=None, observation=None, about=None):
     """Only for unresolved whole utterances. Explicit invention stays available."""
     line = place_name(text).casefold().strip(" .!?").replace("’", "'")
@@ -230,9 +235,9 @@ def conversation(text, *, mine=None, observation=None, about=None):
         # Give a whole lesson as the example. Quoting just the steps could invite a cast.
         if about and phrase_name(about) not in (None, "silverwing"):
             return (f"Give your spell a new name. You could say “silverwing means {about}, then turn silver”. "
-                    f"If “{about}” changes, yours will follow.")
+                    f"The book will show that yours was woven from “{about}”.")
         return ("Give your spell a new name. Use their words as one step, then add your own. "
-                "If their spell changes, yours will follow.")
+                "The book will show the words yours was woven from.")
     if re.fullmatch(r"(?:any |show me (?:some )?|give me (?:some )?)?ideas|"
                     r"what (?:can|shall|could|should) (?:we|i) do(?: here| next)?", line):
         return f"Shall we {next_step(mine)}? Open Ideas to see what else we could do."
@@ -251,8 +256,7 @@ def conversation(text, *, mine=None, observation=None, about=None):
             return "Yes. I can see the fire pit from here." if question[1] in mine["things"] else "I can’t see that here."
         if line in {"where am i", "where are we"}:
             return TERRAIN[mine["terrain"]][1]
-    if observation and line in {"look", "look around", "what do you see", "what can you see",
-                                 "what do you hear", "what's here", "what is here"}:
+    if observation and LOOKING.fullmatch(line):
         return observation
     # An unresolved account of a visit is not a list of spell names.
     if re.match(r"^(?:last time|i remember|we remember|earlier today|yesterday)\b", line):

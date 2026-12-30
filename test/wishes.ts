@@ -1,7 +1,7 @@
 // Disposable loopback forest only. Block external requests and inspect each delivery.
 import assert from "node:assert/strict";
 import { chromium, type Browser, type Page, type Request } from "playwright";
-import { acquainted, arrive, goIn, ready, shots, speak, unfamiliar } from "./browser.ts";
+import { acquainted, arrive, goIn, ready, shots, speak, unfamiliar, until } from "./browser.ts";
 
 const [url, out] = process.argv.slice(2);
 assert(/^http:\/\/127\.0\.0\.1:\d+$/.test(url!));
@@ -90,7 +90,7 @@ async function check(browser: Browser) {
     const response = await route.fetch();
     await route.fulfill({response,json:{...await response.json(),echoes:[[1,"An echo from Rowan"]]}});
   });
-  await p.waitForFunction(async () => (await import("/session.mjs")).data!.echoes?.[0]?.[1] === "An echo from Rowan");
+  await until(p, async echo => (await import("/session.mjs")).data!.echoes?.[0]?.[1] === echo, "An echo from Rowan", "the echo from Rowan");
   assert.equal(await p.innerText("#news"),"");
   await p.keyboard.press("Escape");
   await p.getByText("An echo from Rowan").waitFor();

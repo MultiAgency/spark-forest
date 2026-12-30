@@ -29,6 +29,13 @@ FIREFLY_SECONDS = 600
 def fireflies(c, now):
     """A fire put out in the last few minutes. One left to burn out ends the forest instead."""
     return fire(c, now) == "cold" and "out" in c and 0 <= now - c["out"] < FIREFLY_SECONDS
+
+
+def shines(c, now):
+    """Whether anything can be seen here from above: a fire, or the fireflies over one just put out."""
+    return lit(c, now) or fireflies(c, now)
+
+
 # Colours Ideas offers. Any other named colour works too.
 SUGGESTED = ("gold", "silver", "copper")
 
@@ -736,8 +743,13 @@ def _forest(ref, since, known, find, focus, issue, campsites, turns, after):
         "standing": lasted(age) if age is not None else None,
         # The forest as tree rings: how long each one stood, this one's age, and its campsites by whether a fire is lit.
         "past": past, "age": age, "glades": [lit(c, now) for c in campsites],
-        # A light shows the way there. Each fire burning now can be followed by this, and by nothing once it is out.
-        "lights": [light(c["mark"]) if not over and lit(c, now) else None for c in campsites],
+        # A light shows the way there. A fire can be followed by this while it burns, and by its fireflies for as long
+        # as they stay. After that nothing leads there but its name.
+        "lights": [light(c["mark"]) if not over and shines(c, now) else None for c in campsites],
+        # How each of those fires burns, and how near an unfed one is to the trees, in twentieths. Anyone can see as much
+        # from above. Kindling laid and never sparked is no fire, and shows nothing.
+        "stages": [None if over else fire(c, now) if lit(c, now) else None for c in campsites],
+        "urgencies": [None if over or (near := danger(c, now)) is None else round(near * 20) / 20 for c in campsites],
         "doused": [not over and fireflies(c, now) for c in campsites],
         # The sky's answer over each campsite, in its spell's colour, so the map can join the places it travelled.
         "skies": [None if over else aurora(c, now) for c in campsites],
@@ -790,8 +802,8 @@ GONE = "That light has gone out."
 
 
 def follow(token, visitor=None):
-    """A light shows the way there: arrive at the campsite whose fire is burning now, as its name would lead.
-    Nothing is made and nothing is written. A fire that has gone out, or a forest that has, leads nowhere."""
+    """A light shows the way there: arrive at the campsite whose fire or fireflies can be seen now, as its name
+    would lead. Nothing is made and nothing is written. A light that has gone, or a forest that has, leads nowhere."""
     try:
         if visitor: visitor_name(str(visitor))
     except ValueError as error:
@@ -802,7 +814,7 @@ def follow(token, visitor=None):
         if over := WORLD.over():
             return {"reply": lost(over)["line"]}
         now = time.time()
-        here = next((c for c in campsites if lit(c, now) and light(c["mark"]) == token), None)
+        here = next((c for c in campsites if shines(c, now) and light(c["mark"]) == token), None)
         if not here:
             return {"reply": GONE}
         return {"title": here["title"], "mark": here["mark"], "campsite": here["name"], "created": False}
@@ -1107,7 +1119,7 @@ class Dialogue:
                 story.append(answers["places"])
             story.extend(changes[1:] if rows else changes)
             if parts:
-                story.append("It follows changes to " + ", ".join(parts) + ".")
+                story.append("It is woven from " + ", ".join(parts) + ".")
             if names := descendants():
                 story.append("I hear those words in " + ", ".join(names[:3]) + ".")
             line = " ".join(story)
@@ -1399,7 +1411,7 @@ class Dialogue:
         if steps and len(context) > 1:
             prompt += f" For the whole request I'll {describe(steps)}."
         if parents:
-            prompt += " This follows changes to " + ", ".join(f"“{plain(p, mine)}”" for p in parents) + "."
+            prompt += " This is woven from " + ", ".join(f"“{plain(p, mine)}”" for p in parents) + "."
         if not pending.interrupted_by:
             # The question says what yes does.
             prompt += (" Shall I remember it for the whole forest?" if pending.memory else

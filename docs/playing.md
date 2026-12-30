@@ -8,13 +8,21 @@ On the opening screen, **Visitor name** is optional. **Campsite name** tells
 the forest which place to open. Entering a new name creates a shared campsite
 right away. To pick its location, tap open ground first. An existing name
 always leads to its campsite. Tap your circle or choose **Enter** to go in.
-You can also follow a distant fire to a campsite whose name you don’t know.
+You can also follow a distant fire to a campsite whose name you don’t know: tap its light. When someone puts a
+fire out, tapping the fireflies over it takes you there too, for the ten minutes they stay. If the light has gone before
+you get there, you stay where you are.
 
 Open **Map** to look around without acting. Search for a full name, or say
 “How’s the fire at Mosslight?” from another campsite. Each search replaces the
 previous result. The browser remembers your current campsite across reloads
 when storage is available. It keeps no list of places you’ve found.
-To find a place again, enter its name.
+A light shows you the way there, and its name shows you the way back. The name is over the trees and in the page’s
+address, so note it if you’d like to return: following another light replaces the campsite the browser remembers.
+
+The map shows how each fire burns: a small upright flame when it has just caught, a wide warm pool when it is fed, and
+separate coals when it is down to embers. Orange spreading outward from a fire means it is getting loose. Fireflies in a
+dark opening mean someone put a fire out a little while ago. The pale ring of lichen at the centre marks where the first
+spark fell. It isn’t a fire.
 Place names can appear in the Chronicle and in the spirit’s answers. Choose
 a name you’re comfortable sharing.
 
@@ -65,8 +73,9 @@ Then it goes out safely. It can never spread.
 
 Add a log to keep the fire going. Once the kindling catches, the fire blazes
 until 30 minutes after the last log, burns steadily until 45 minutes, then
-fades to embers. An hour after the last log, the fire spreads and burns
-the whole forest down without warning. Each new log restarts that hour.
+fades to embers. For the last quarter of an hour, sparks drift past the fire
+pit. An hour after the last log, the fire spreads and burns the whole forest down.
+Each new log restarts that hour.
 
 To leave a log fire safely, say “put out the fire”. Fireflies rise from the ashes.
 
@@ -121,8 +130,8 @@ Someone who learns the words from another player can speak them anywhere.
 
 Want to build on someone’s spell? There are two ways to teach the same thing.
 
-- **Follow the original.** Say “Silver dusk means moonlichen, then add log”. Later corrections to “moonlichen” will also change what “silver dusk” does.
-- **Keep your version.** Say “Silver dusk means add kindling, then spark, then turn silver, then add log”. Changes to “moonlichen” leave this definition alone.
+- **Follow the original.** Say “Silver dusk means moonlichen, then add log”. The book shows that it was woven from “moonlichen”, and its flower keeps the same stem.
+- **Keep your version.** Say “Silver dusk means add kindling, then spark, then turn silver, then add log”. It does the same thing, with no link to “moonlichen”.
 
 Both choices keep the original available. The new phrase is shared too.
 The same pattern works with useful routines such as “add kindling, then spark, then add log”.

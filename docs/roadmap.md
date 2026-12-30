@@ -126,6 +126,7 @@ The painted campsite follows one direction: moonlit watercolour, lit by meaning.
 - **Milestone 1, firelight and danger.** Closed 26 December 2026.
 - **Milestone 2, the spirit unfurls into the sky.** Closed 28 December 2026. The SVG fallback shows a still aurora and is simpler by decision.
 - **Milestone 3, a place by firelight.** Approved 29 December 2026, with one acceptance item outstanding.
+- **Milestone 4, the forest at a glance.** Approved 29 December 2026, with one acceptance item outstanding.
 
 ### Milestone 3: a place by firelight
 
@@ -150,6 +151,24 @@ The painted campsite follows one direction: moonlit watercolour, lit by meaning.
 - The full run shared the machine with other containers. It has not been repeated on a quiet machine.
 - Late danger in the real game was captured at an urgency of 0.73, where the study sheets use 0.9.
 - One log and three logs look alike in the pit. They differ by the dry wood left beside it, as before this milestone.
+
+### Milestone 4: the forest at a glance
+
+**Scope completed.** The map shows how every fire burns, to anyone, and a lit fire can be followed to its campsite without knowing its name. A light shows the way there; a name shows the way back. The mechanism and what the reply discloses are in [the architecture](architecture.md#following-a-light).
+
+- A fire just caught, a fed fire, embers and a fire put out differ by shape, not only colour. Danger begins at minute 45 on the map as it does at the campsite: sparks and smouldering ground past the stones, then crowns catching in a widening broken ring.
+- Lichen marks the forest's heart, where an ember used to be taken for a fire. Names move off a neighbouring fire's danger. Fires that stand close keep smaller pools of light, so fourteen read as fourteen.
+- A young forest is framed up to twice as close, by its age, the fires that show and where the visitor is.
+- Each distant fire is a 44-pixel control that says how it burns. Fires on one spot are offered one by one, and so is one on the very spot where the visitor is. The spoken description says what can be seen, most urgent first, and never what may come of it.
+
+**Left alone by decision.** Fire rules and timing, the ten minutes of fireflies, the spirit's dialogue and memory, and how a campsite with a fire lately put out is entered.
+
+**Known limits.**
+
+- **Not verified on a physical phone.** The opening map was seen in mobile Safari in Apple's iPhone Simulator. Every other phone result is a desktop browser at a phone's size.
+- The painted ground is softer at the closest framing on a dense screen, and a new campsite can only be placed inside the frame.
+- Following a light replaces the one campsite the browser remembers. The way back is its name; the browser's Back button does not return there.
+- The place chosen for every campsite, found or not, is still in the public reply, as it was before.
 
 ## Open play
 

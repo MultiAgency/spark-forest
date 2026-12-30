@@ -84,6 +84,15 @@ export async function goIn(page: Page, mode: Mode = "say"): Promise<void> {
   await ready(page, mode);
 }
 
+// Wait for something the page's own modules know. waitForFunction takes an async function's promise for a yes and
+// waits for nothing, so anything that must import is asked again from here.
+export async function until<A>(page: Page, holds: (arg: A) => Promise<boolean>, arg: A, what: string): Promise<void> {
+  for (const end = Date.now() + 15000; Date.now() < end; await delay(50)) {
+    if (await (page.evaluate as (ask: typeof holds, arg: A) => Promise<boolean>).call(page, holds, arg)) return;
+  }
+  assert.fail(`Never came about: ${what}`);
+}
+
 // Lay kindling and spark it: the fire's two built-in steps. Returns what the spirit said to the spark.
 export async function light(page: Page): Promise<string> {
   await speak(page, "add kindling");

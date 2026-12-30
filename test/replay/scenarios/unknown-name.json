@@ -58,7 +58,7 @@
     { "do":"send", "method":"GET", "path":"/api/forest?find=Fir",
       "see": {
         "sent.status": 200,
-        "sent.reply": {"you":null,"mark":null,"last":null,"sequence":null,"receipt":null,"campsites":[],"match":null,"memory":null,"arrival_memory":null,"echoes":[],"free":[{"name":"birch campsite","terrain":"birch","at":[0,1],"things":[]}],"fires":0,"rings":0,"over":null,"record":null,"standing":"less than a second","past":[],"age":0,"glades":[false],"lights":[null],"doused":[false],"skies":[null],"spots":[null],"remembers":false,"phrases":[],"ideas":[],"asks":[]}
+        "sent.reply": {"you":null,"mark":null,"last":null,"sequence":null,"receipt":null,"campsites":[],"match":null,"memory":null,"arrival_memory":null,"echoes":[],"free":[{"name":"birch campsite","terrain":"birch","at":[0,1],"things":[]}],"fires":0,"rings":0,"over":null,"record":null,"standing":"less than a second","past":[],"age":0,"glades":[false],"lights":[null],"stages":[null],"urgencies":[null],"doused":[false],"skies":[null],"spots":[null],"remembers":false,"phrases":[],"ideas":[],"asks":[]}
       } },
     { "do":"open", "as":"moss",
       "see": {

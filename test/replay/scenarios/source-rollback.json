@@ -182,7 +182,7 @@
       "see": {
         "moss.draft": {"mode":"teach","value":"dusk bell, then add log","definition":"dusk bell, then add log","approved":false},
         "moss.job": "Nothing saved yet.",
-        "moss.line": "“silver hour” means turn copper, then add log. This follows changes to “dusk bell”. Shall I remember it for the whole forest and try it here?",
+        "moss.line": "“silver hour” means turn copper, then add log. This is woven from “dusk bell”. Shall I remember it for the whole forest and try it here?",
         "moss.mode": "confirm",
         "moss.picks": ["Yes","No thanks"],
         "moss.send": "Reply",

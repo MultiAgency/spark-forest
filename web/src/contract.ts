@@ -104,7 +104,9 @@ export const Forest = Struct({
   echoes: List(Echo), free: List(Plot), fires: Count, rings: Count, over: NullOr(Ending),
   past: List(Count), age: NullOr(Count), glades: List(Flag), doused: maybe(List(Flag)), skies: List(NullOr(Text)),
   spots: List(NullOr(Spot)),
-  // A light for each campsite whose fire is burning now, in the order of glades. An older keeper sends none.
+  // How each fire in glades burns, and how near an unfed one is to the trees, from 0 to 1. An older keeper sends neither.
+  stages: maybe(List(NullOr(Schema.Union([Schema.Literals(["kindling", "blazing", "burning", "embers"]), Withdrawn])))), urgencies: maybe(List(NullOr(Schema.Number))),
+  // A light for each campsite whose fire is burning now or has fireflies over it, in the order of glades. An older keeper sends none.
   lights: maybe(List(NullOr(Light))),
   record: NullOr(Text), standing: NullOr(Text), remembers: Flag,
   phrases: List(Text), ideas: List(Text), asks: List(Text)

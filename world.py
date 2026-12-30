@@ -264,7 +264,7 @@ def map_mark(c):
 
 
 def light(mark):
-    """What a lit fire shows to someone who does not know its name: a way there, and nothing else.
+    """What a fire, or the fireflies over one, shows to someone who does not know its name: a way there, and nothing else.
     It is made from the campsite's mark and cannot be turned back into one, so it opens no poll and names no place."""
     return hashlib.sha256(("light:" + mark).encode()).hexdigest()[:24]
 

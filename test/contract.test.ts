@@ -41,8 +41,10 @@ test("the forest keeps its record across regrowth and one map position per glade
     assert.equal(f.standing !== null, f.age !== null);
     assert.equal(f.spots.length, f.glades.length);
     if (f.doused) assert.equal(f.doused.length, f.glades.length);
-    assert.deepEqual(f.lights?.map(Boolean), f.glades.map(lit => !f.over && lit),
-      "only fires in a living forest can be followed, in map order");
+    assert.deepEqual(f.lights?.map(Boolean), f.glades.map((lit, i) => !f.over && (lit || !!f.doused?.[i])),
+      "only fires and fireflies in a living forest can be followed, in map order");
+    assert.deepEqual(f.stages?.map(Boolean), f.glades.map(lit => !f.over && lit), "every burning fire says how it burns");
+    f.urgencies?.forEach((near, i) => near === null || assert.equal(f.stages![i], "embers", "only embers near the trees"));
   }
 });
 
@@ -76,9 +78,11 @@ test("the corpus covers each kind of answer", () => {
 
 test("a reply of another shape is refused", () => {
   const forest = corpus.find(reply => reply.endpoint === "forest")!.body as Record<string, unknown>;
-  const {lights, ...older} = forest;
-  assert.doesNotThrow(() => read("forest")(older), "older keepers sent no lights");
+  const {lights, stages, urgencies, ...older} = forest;
+  assert.doesNotThrow(() => read("forest")(older), "older keepers sent no lights and never said how a fire burns");
   assert.throws(() => read("forest")({ ...forest, lights: [true] }));
+  assert.throws(() => read("forest")({ ...forest, stages: ["cold"] }));
+  assert.throws(() => read("forest")({ ...forest, urgencies: ["near"] }));
   assert.throws(() => read("forest")({ ...forest, campsites: null }));
   assert.throws(() => read("forest")({ ...forest, last: { id: "7" } }));
   assert.throws(() => read("say")({ reply: 3 }));
