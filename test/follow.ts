@@ -5,7 +5,7 @@
 // along the way, and a light that has gone leads nowhere.
 import assert from "node:assert/strict";
 import { chromium, type Browser, type Page } from "playwright";
-import { acquainted, arrive, light, ready, shots, speak, submit, unfamiliar, until, withForest, type ForestHandle } from "./browser.ts";
+import { acquainted, arrive, light, ready, shots, speak, submit, unfamiliar, until, withForest, type ForestHandle, WORDS } from "./browser.ts";
 import type { Forest } from "../web/src/contract.ts";
 
 const shoot = shots(process.argv[2]);
@@ -34,21 +34,20 @@ const lightsOn = (page: Page) => page.locator("#lights .light");
 const everything = async (page: Page, told: readonly Forest[]) =>
   JSON.stringify(told) + await page.content() + JSON.stringify(await page.evaluate(() => ({...localStorage})));
 
-await withForest({}, async forest => {
+await withForest({words:WORDS}, async forest => {
   const browser = await chromium.launch();
   try {
     // A visitor takes a path, lights a fire and leaves something there: a colour, and a word of their own.
     const fern = await visitor(browser, forest.url);
     await arrive(fern.page, "Mosslight");
     assert.equal(await lightsOn(fern.page).count(), 0, "The fire where a visitor is has no light to follow");
-    await speak(fern.page, "add kindling");
-    // Kindling laid and not yet sparked shows nothing to anyone.
+    // A campsite with no fire shows nothing to anyone.
     const early = await visitor(browser, forest.url);
     assert.equal(await lightsOn(early.page).count(), 0);
     assert.deepEqual(early.told.at(-1)!.lights, [null]);
     await early.context.close();
     await speak(fern.page, "spark");
-    await speak(fern.page, "turn silver");
+    await speak(fern.page, "frost");
     await unfamiliar(fern.page, "evening lace");
     await speak(fern.page, "turn teal", "confirm");
     await speak(fern.page, "Yes");
@@ -59,7 +58,7 @@ await withForest({}, async forest => {
     const beacon = lightsOn(ash.page);
     await beacon.waitFor();
     assert.equal(await beacon.count(), 1);
-    assert.equal(await beacon.getAttribute("aria-label"), "A distant fire, catching. Follow its light.");
+    assert.equal(await beacon.getAttribute("aria-label"), "A distant fire, burning steadily. Follow its light.");
     const box = (await beacon.boundingBox())!;
     assert.ok(box.width >= 44 && box.height >= 44, `A light is ${box.width} by ${box.height} pixels to touch`);
     const before = await everything(ash.page, ash.told);
@@ -90,21 +89,19 @@ await withForest({}, async forest => {
     await arrive(reed.page, "Mosslight");
     const named = reed.told.at(-1)!;
     assert.deepEqual(found.phrases, named.phrases);
-    assert.deepEqual(found.ideas, named.ideas);
-    assert.deepEqual(found.asks, named.asks);
     assert.deepEqual(found.arrival_memory, named.arrival_memory);
     await reed.context.close();
 
-    // The one who followed can tend the fire, and put it out. The one who lit it sees both.
-    assert.match(await speak(ash.page, "add log"), /log/i);
-    await fern.page.waitForFunction(() => /log/i.test(document.querySelector("#news")?.textContent ?? "") ||
-      /log/i.test(document.querySelector("#line")?.textContent ?? ""), null, {timeout:15000});
-    await speak(ash.page, "put out the fire");
+    // The one who followed can change the campsite, and put the fire out. The one who lit it sees both.
+    assert.match(await speak(ash.page, "acorn"), /copper/i);
+    await fern.page.waitForFunction(() => /copper/i.test(document.querySelector("#news")?.textContent ?? "") ||
+      /copper/i.test(document.querySelector("#line")?.textContent ?? ""), null, {timeout:15000});
+    await speak(ash.page, "hush");
     assert.equal(JSON.parse(forest.inspect(`
 import json, world
 from pathlib import Path
 c = json.loads(next(Path("state/local/campsites").glob("*.json")).read_text())
-print(json.dumps("out" in c and c["out"] >= c["fed"]))`)), true);
+print(json.dumps("out" in c and c["out"] >= c["kindled"]))`)), true);
 
     // Fireflies rise over a fire put out, and lead there too. Touching them never offers a new campsite.
     const moth = await visitor(browser, forest.url), glow = lightsOn(moth.page);
@@ -158,7 +155,7 @@ print(json.dumps("out" in c and c["out"] >= c["fed"]))`)), true);
     let followed = false;
     soon.page.on("request", request => { followed ||= new URL(request.url()).pathname === "/api/follow"; });
     await soon.page.route("**/api/forest*", route => followed ? route.continue() : route.abort());
-    await speak(moss.page, "put out the fire");
+    await speak(moss.page, "hush");
     await soon.page.mouse.click(flame.x + flame.width / 2, flame.y + flame.height / 2);
     await ready(soon.page, "say");
     assert.equal(await soon.page.locator("#placard span").innerText(), "Fernhollow");
@@ -199,20 +196,20 @@ print(json.dumps("out" in c and c["out"] >= c["fed"]))`)), true);
     assert.equal((await health.json()).ready, true);
 
     for (const {faults} of [fern, ash, moth, wren, moss, soon, late, camp, guest]) assert.deepEqual(faults, []);
-    console.log("ok    following a light: seen without a name, followed by touch and by keyboard, tended, put out, found by its fireflies and by name; a light that has gone makes nothing");
+    console.log("ok    following a light: seen without a name, followed by touch and by keyboard, changed, put out, found by its fireflies and by name; a light that has gone makes nothing");
   } finally {
     await browser.close();
   }
 });
 
-// What the forest shows of its fires from above, in a real browser: danger from its first minute, two fires on one
+// What the forest shows of its fires from above, in a real browser: danger from its first sparks, two fires on one
 // spot told apart, and every mark in its place however closely a young forest is framed.
 const staged = `
 now = world.time.time()
-for title, spot, fed in (("Ashford", [-30, 10], 600), ("Birch Low", [26, -12], 2100), ("Birch High", [26, -12], world.EMBERS_SECONDS - 60)):
+for title, spot, lit in (("Ashford", [-30, 10], 600), ("Birch Low", [26, -12], 2100), ("Birch High", [26, -12], world.WILD_SECONDS - 60)):
     game.enter(title, spot)
     c = game.WORLD.of(title)
-    c.update(things=["fire pit"], fed=now - fed, live=True)
+    c.update(things=["fire pit"], kindled=now - lit, live=True)
     game.WORLD.keep(c)
 `;
 await withForest({setup:staged}, async forest => {
@@ -221,12 +218,12 @@ await withForest({setup:staged}, async forest => {
     const {page, faults} = await visitor(browser, forest.url);
     const near = page.locator("#lights .light"), labels = () => near.evaluateAll(all => all.map(one => one.getAttribute("aria-label")).sort());
     await page.waitForFunction(() => document.querySelectorAll("#lights .light").length === 3);
-    assert.deepEqual(await labels(), ["A distant fire, blazing. Follow its light.", "A distant fire, burning steadily. Follow its light.",
+    assert.deepEqual(await labels(), ["A distant fire, burning steadily. Follow its light.", "A distant fire, burning steadily. Follow its light.",
       "A distant fire, burning steadily. Follow its light."]);
-    assert.doesNotMatch(await page.locator("#rings").getAttribute("aria-label") ?? "", /sparks|embers/);
+    assert.doesNotMatch(await page.locator("#rings").getAttribute("aria-label") ?? "", /sparks/);
     // One minute on, the third fire's sparks have only begun to drift. The map says so at once.
     forest.advance(61);
-    await page.waitForFunction(() => /One fire is down to embers, with sparks drifting past its stones\./
+    await page.waitForFunction(() => /One fire is burning high, with sparks drifting past its stones\./
       .test(document.querySelector("#rings")!.getAttribute("aria-label")!));
     // It says what can be seen, and leaves what may come of it to be found out.
     assert.doesNotMatch(await page.locator("#rings").getAttribute("aria-label") ?? "", /threat|danger/);
@@ -243,7 +240,7 @@ await withForest({setup:staged}, async forest => {
     assert.equal(zoom, 2);
     assert.ok(off < 1, `A light lies ${off} pixels from its fire`);
     // Two fires on one spot: a touch asks which, and Escape takes the question back.
-    const pair = (await near.evaluateAll(all => all.filter(one => !/blazing/.test(one.getAttribute("aria-label")!))
+    const pair = (await near.evaluateAll(all => all.filter(one => /sparks/.test(one.getAttribute("aria-label")!))
       .map(one => { const box = one.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; })))[0]!;
     await page.mouse.click(pair[0]!, pair[1]!);
     const choice = page.locator("#lights .light-choice button");
@@ -269,7 +266,7 @@ await withForest({setup:staged}, async forest => {
     await page.mouse.click(pair[0]!, pair[1]!);
     await choice.nth(1).focus();
     const held = await choice.nth(1).getAttribute("data-choice");
-    forest.advance(300);
+    forest.advance(4 * 3600);
     await choice.filter({hasText:"Reaching the trees"}).waitFor();
     assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.choice), held);
     await choice.filter({hasText:"Reaching the trees"}).click();
@@ -385,7 +382,7 @@ print(json.dumps(next(c["spot"] for c in map(json.loads, (p.read_text() for p in
     } finally {
       await plain.close();
     }
-    console.log("ok    the map's fires: danger from its first minute, two on one spot told apart, and every mark in place when framed closely");
+    console.log("ok    the map's fires: danger from its first sparks, two on one spot told apart, and every mark in place when framed closely");
   } finally {
     await browser.close();
   }

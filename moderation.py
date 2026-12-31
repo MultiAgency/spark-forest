@@ -44,7 +44,7 @@ def refused(pattern, body):
     question = body.get("question")
     return any(blocked(pattern, data.get(key))
                for data in (body, question) if isinstance(data, dict)
-               for key in ("text", "sequence", "definition", "words", "request", "about", "visitor"))
+               for key in ("text", "definition", "words", "request", "about", "visitor"))
 
 
 def public(pattern, value, field=None):
@@ -58,12 +58,12 @@ def public(pattern, value, field=None):
     if isinstance(value, (list, tuple)):
         if field == "echoes":
             value = [row[:2] if len(row) > 2 and blocked(pattern, row[2]) else row for row in value]
-        if field in ("words", "phrases", "familiar", "aliases", "woven", "ideas", "asks", "parts"):
+        if field in ("words", "phrases", "familiar", "woven"):
             value = [v for v in value if not blocked(pattern, v.get("words") if isinstance(v, dict) else v)]
         return [public(pattern, v) for v in value]
-    if not isinstance(value, str) or field in ("mark", "proposal", "reading", "undo", "status", "outcome"):
+    if not isinstance(value, str) or field in ("mark", "proposal", "reading", "status", "outcome"):
         return value
-    if field in ("sequence", "spell", "words", "spoken", "origin") and blocked(pattern, value):
+    if field in ("spell", "words", "spoken", "origin") and blocked(pattern, value):
         return None
     return pattern.sub("[withdrawn]", unicodedata.normalize("NFC", value))
 

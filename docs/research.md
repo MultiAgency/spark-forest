@@ -46,7 +46,7 @@ See the [study index](../research/README.md) for protocols, records and replay c
   to its parent. Each study defines how it counts these events.
 
 The public record identifies a campsite for each turn. Two people can visit one place. One person
-can carry words to five places. A name can survive a rename as an alias, or
+can carry words to five places. A name can
 refer to a different place after regrowth. Cross-campsite use establishes travel.
 To study transmission between people, observe the speakers separately with
 their agreement. Use temporary labels in the playtest notes.
@@ -88,7 +88,7 @@ Try a first challenge like “Can you welcome someone home in three different pl
 
 Keep public solutions away from comparison groups until their last observation. If someone sees the issue early, record that exposure. A citation documents the reported lineage. An empty source field leaves the origin unknown.
 
-For example, “first glow” means “add kindling, then spark, then add log”. At each fresh site, the kindling and the spark are free and the log takes one of the three lying around. A variation that calls the aurora must light the fire before it calls the aurora.
+For example, “first glow” means “light a fire, then turn gold”. A variation that turns the lichen another color must light the fire before it does.
 
 ## Discovery study
 
@@ -120,7 +120,7 @@ cannot establish whether someone would think to look there or prefer either mode
 
 **Can two players get the same result today and choose different futures for it?**
 
-The table below records an earlier build with lanterns, a Share button and fire warnings. In the [current playtest](../.agents/skills/spark-forest/references/playtest.md#two-ways-to-keep-a-look), both spells light a fire, turn the lichen silver and add a log. Only the spell that borrows “moonlichen” follows its later correction to copper.
+The table below records an earlier build with lanterns, a Share button and fire warnings. In the [current playtest](../.agents/skills/spark-forest/references/playtest.md#two-ways-to-keep-a-look), both spells light a fire, turn the lichen silver and put the fire out. Only the spell that borrows “moonlichen” follows its later correction to copper.
 
 **Observed.** In the original scripted kernel comparison, only the phrase names differed in the reviews. The [current game](../game.py) shows the same immediate steps for both spells. The woven review for Silver dusk already names the borrowed spell and tells the player that later corrections travel with it.
 
@@ -149,14 +149,14 @@ At 375 × 812 and 1440 × 900, the extra sentence took one more line. Both revie
 
 ## When a correction travels
 
-Undo restores the campsite and removes a lasting use from the Chronicle. It gives no feedback on the phrase’s meaning. The revision comparisons here seed a failed phrase in a disposable grammar so the spirit asks for a repair. Players can always propose a variation under a new name.
+Reversing a change with other words gives no feedback on a phrase’s meaning. The revision comparisons here seed a failed phrase in a disposable grammar so the spirit asks for a repair. Players can always propose a variation under a new name.
 
-In [`Spirit.test_correction_travels`](../test/kernel.py), Ann teaches **bank the glow**. Moss, a scripted agent, defines **close the day** as “bank the glow, then turn gold”. Cy wants a blazing fire and gold lichen. Both attempts start from the same saved campsite with two logs left, 45 minutes and 10 seconds after the last log.
+In [`Spirit.test_correction_travels`](../test/kernel.py), Ann teaches **bank the glow**. Moss, a scripted agent, defines **close the day** as “bank the glow, then turn gold”. Cy wants a fire and gold lichen. The first attempt starts by a lit fire, the second where it has been put out.
 
 | Meaning of “bank the glow” | Result of “close the day” | Did Cy get both effects? |
 | --- | --- | --- |
-| Turn teal | Embers, two logs left, gold lichen | No |
-| Turn teal, then add log | Blazing fire, one log left, gold lichen | Yes |
+| Turn teal | Gold lichen, and only by a fire someone else lit | No |
+| Light a fire, then turn teal | A lit fire and gold lichen | Yes |
 
 Both turns changed the campsite. The outer expression kept its revision. Bo corrected the inner expression, and the book recorded the difference. A fresh speaker used the routine after regrowth. These are scripted results. They establish mechanical propagation and explain why counting changed turns alone misses the outcome.
 
@@ -164,10 +164,10 @@ A useful follow-up is to compare the same goal using the revised phrase and plai
 
 ## Reading the record
 
-- **Teaching and use.** [Spark](../spark.py) manages the active grammar. For a new definition, “Yes” and “yes, try it” both request a first use that [the game](../game.py) marks with `confirmation`. “Just remember it” saves the lesson without a cast. Naming a demonstration never repeats it. Distinguish a refusal for missing wood, a completed change later undone and a separate forest loss from neglect.
+- **Teaching and use.** [Spark](../spark.py) manages the active grammar. For a new definition, “Yes” and “yes, try it” both request a first use that [the game](../game.py) marks with `confirmation`. “Just remember it” saves the lesson without a cast. Naming a demonstration never repeats it. Distinguish a refusal for missing wood, a completed change later reversed and a separate forest loss from neglect.
 - **Exposure and choice.** Current routes include `input`, `book`, `echo`, `map` and `api`. Older records can include `suggestion` or `spirit`. The client reports the route. Editing a preview can produce `input`. A hidden button can still be clicked by a script. Record the first screen, any assistance and the player's actual choice separately. See the [return comparison](roadmap.md#the-next-decision).
-- **Place and possibility.** On the [map](../web/src/map.ts), `memory` selects one eligible use at the same campsite, including uses before a rename. It can favor a visible trace over a newer turn. A preview checks the current reading at home. A match or a missing entry tells only part of the place’s history.
-- **Meaning and credit.** The lesson record holds an expression identifier, revision, predecessor, chapter and place of teaching. Turns retain the outer and nested revisions known at the time. The [world](../world.py) keeps a stable reference through renames. Agent labels are self-reported. The game has no persistent player identity. Leave historical gaps and unobserved feedback unknown.
+- **Place and possibility.** On the [map](../web/src/map.ts), `memory` selects one eligible use at the same campsite. It can favor a visible trace over a newer turn. A preview checks the current reading at home. A match or a missing entry tells only part of the place’s history.
+- **Meaning and credit.** The lesson record holds an expression identifier, revision, predecessor, chapter and place of teaching. Turns retain the outer and nested revisions known at the time. The [world](../world.py) keeps a stable reference to each campsite. Agent labels are self-reported. The game has no persistent player identity. Leave historical gaps and unobserved feedback unknown.
 - **History and memory.** [The Chronicle](../chronicle.py) supplies eligible changed turns to Memory Kernel’s `StoreMemory`. The book traces up to six dated uses to their places and source turns. Its count of distinct campsites covers all eligible uses. Use the full record to study frequency. A nested use establishes participation. It cannot by itself assign the whole result to one phrase. Respect chapter boundaries and compare against [recorded changes](../world.py) before describing a revision's effect.
 
 Use disposable saves for replay. Record the relevant revision, dependencies, starting conditions, time, observed outcome and explicit corrections. Keep private drafts and identifying details out of shared notes.

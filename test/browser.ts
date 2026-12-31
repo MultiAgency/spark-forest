@@ -14,6 +14,8 @@ export interface ForestOptions {
   readonly setup?: string;
   // Environment for the server, beside PORT.
   readonly env?: Readonly<Record<string, string>>;
+  // Words the forest already knows, and what each means, as if someone had taught them long ago.
+  readonly words?: Readonly<Record<string, string>>;
   // The Python statement that starts serving.
   readonly serve?: string;
   // Keep the save on disk, so restart() finds it again.
@@ -55,10 +57,12 @@ export async function comeIn(page: Page, name = ""): Promise<void> {
 
 export function ready(page: Page, mode?: Mode): Promise<void> {
   const selector = '#form[aria-busy="false"]' + (mode ? `[data-mode="${mode}"]` : "");
-  return page.locator(selector).waitFor();
+  return page.locator(selector).waitFor({state:"attached"});
 }
 
 export async function submit(page: Page, text: string): Promise<void> {
+  // Before a campsite's first fire there is nowhere to write: its dead campfire is the spark.
+  if (text === "spark" && await page.locator("#form").isHidden()) return page.locator("#pit").click();
   await page.fill("#text", text);
   await page.press("#text", "Enter");
 }
@@ -73,8 +77,8 @@ export async function speak(page: Page, text: string, mode: Mode="say"): Promise
   return page.innerText("#line");
 }
 
-// Say words the spirit has not been taught, and come to teaching them. It may guess at them first, and Edit turns
-// its guess into a lesson to write.
+// Say words the spirit has not been taught, and come to teaching them. By a fire it offers putting that out as the
+// meaning first, and Edit turns that into a lesson to write.
 export async function unfamiliar(page: Page, words: string): Promise<void> {
   await submit(page, words);
   await page.locator('#form[aria-busy="false"]:is([data-mode="teach"], [data-mode="confirm"])').waitFor();
@@ -90,9 +94,11 @@ export async function until<A>(page: Page, holds: (arg: A) => Promise<boolean>, 
   assert.fail(`Never came about: ${what}`);
 }
 
-// Lay kindling and spark it: the fire's two built-in steps. Returns what the spirit said to the spark.
-export async function light(page: Page): Promise<string> {
-  await speak(page, "add kindling");
+// Only words act. A journey about something else starts where these have already been made.
+export const WORDS = {hush:"put out the fire", frost:"turn silver", acorn:"turn copper"};
+
+// One word lights a fire. Returns what the spirit said to it.
+export function light(page: Page): Promise<string> {
   return speak(page, "spark");
 }
 
@@ -109,7 +115,7 @@ const image = process.env.SPARK_TEST_IMAGE || "spark-forest:2.4.0";
 // Copy only the game. The host controls its clock, and the save lives in RAM.
 // With disk, the save lives in the temporary directory instead and survives
 // restart(), which stops the server and starts another on the same port.
-export async function withForest({setup="", env={}, serve="server.serve()", disk=false}: ForestOptions, play: Play): Promise<void> {
+export async function withForest({setup="", env={}, words={}, serve="server.serve()", disk=false}: ForestOptions, play: Play): Promise<void> {
   const dir = fs.mkdtempSync(path.join(tmpdir(), "spark-play-"));
   // Named by its directory, so it can be found and removed even if Docker never got it going.
   const id = path.basename(dir);
@@ -127,9 +133,14 @@ export async function withForest({setup="", env={}, serve="server.serve()", disk
   }
   async function start(port="") {
     const fixture = `
-import server, game, actions, world, time, types, pathlib
+import server, game, actions, world, json, time, types, pathlib
 game.time = actions.time = world.time = types.SimpleNamespace(
     time=lambda: float(pathlib.Path("clock").read_text()), sleep=time.sleep)
+import chronicle
+for word, meaning in json.loads(${JSON.stringify(JSON.stringify(words))}).items():
+    if any(row["form"] == word + " at {P}" for row in game.SPARK.known()): continue
+    assert game.SPARK.confirm(word + " at {P}", [step + " at {P}" for step in meaning.split(", then ")], "long ago")
+    chronicle.remember(game.WORLD, dict(ref="long ago", name="long ago"), word + " at {P}", word, meaning, {}, None, False)
 ${setup}
 ${serve}
 `;

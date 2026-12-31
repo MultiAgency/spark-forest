@@ -25,8 +25,6 @@ export function saveLesson(mark: Mark | null | undefined, draft: Lesson | null) 
 }
 
 // The spirit introduces itself once to each browser.
-export const met = () => recall("spark-met") === true;
-export const meet = () => { remember("spark-met", true); };
 
 export let here: Mark | "" = mark(inTab()) || mark(recall("spark-here")) || "";
 export let seen: TurnId | 0 = turn(recall("spark-seen-"+here)) || 0;
@@ -123,6 +121,6 @@ export async function post(action: Action | "book", text = "", extra: Extra = {}
   if ("arrival" in result && result.arrival && result.arrival !== data?.arrival_memory?.trace) {
     return {reply:"The campsite has changed. Ask me again."};
   }
-  if (arriving || (action === "name" && !("title" in result && result.title))) return {...result, failed:true};
+  if (arriving) return {...result, failed:true};
   return result;
 }

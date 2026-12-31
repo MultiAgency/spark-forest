@@ -9,8 +9,8 @@ import type { Campsite, Fire, Forest, Terrain } from "../../web/src/contract.ts"
 
 const tell = (line: string) => { $("line").textContent = line; };
 
-const c: {name: string; mark: string; title: string; terrain: Terrain; look: string; things: string[]; logs: number; fire: Fire; lit: boolean}={name:"pine campsite",mark:"study",title:"Rowan",terrain:"pines",look:"The old pines are still.",
-  things:["fire pit"],logs:3,fire:"burning",lit:true};
+const c: {name: string; mark: string; title: string; terrain: Terrain; look: string; things: string[]; fire: Fire | null; lit: boolean}={name:"pine campsite",mark:"study",title:"Rowan",terrain:"pines",look:"The old trees are still.",
+  things:["fire pit"],fire:"burning",lit:true};
 // The study draws one hand-made place: only the fields the drawing reads.
 const place = () => ({...c}) as unknown as Campsite;
 initSound(() => ({over:undefined, hearth:c}));
@@ -36,17 +36,16 @@ $("text").setAttribute("aria-label","Try a familiar spell");
 $("text").placeholder="Try “tend the fire”";
 $("send").disabled=false;
 $("send").textContent="Recall";
-function show(level: Fire) {
+function show(level: Fire | null) {
   c.fire=level;
-  c.lit=level!=="cold";
+  c.lit=!!level;
   $("job").textContent=fireLine(place(), {mode:"say", value:""});
   renderCampsite({you:c.name, campsites:[place()]} as unknown as Forest, true);
-  tell({kindling:"The kindling is catching. Give it a moment.",blazing:"Listen to the logs crackle.",burning:"The fire burns steadily. We have time to stay a while.",
-    embers:"A few coals still glow. I remember “tend the fire”.",cold:"Your spirit curls up beside the ashes."}[level]);
+  tell({burning:"The fire burns steadily. We have time to stay a while.", wild:"Sparks are drifting out past the fire pit."}[level!] ?? "The fire has gone out.");
 }
 for(const [label,action] of [
-  ["Kindling",()=>show("kindling")],["Blazing",()=>show("blazing")],["Burning",()=>show("burning")],["Embers",()=>show("embers")],
-  ["Cold",()=>show("cold")],["Learn",()=>{celebrate(undefined);tell("I’ll remember “tend the fire”.");}],
+  ["Burning",()=>show("burning")],["Wild",()=>show("wild")],
+  ["Out",()=>show(null)],["Learn",()=>{celebrate(undefined);tell("I’ll remember “tend the fire”.");}],
   ["Echo",()=>{
     echoLight();
     tell("Someone used words from Rowan in the birch campsite.");

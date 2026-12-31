@@ -1,7 +1,12 @@
 {
   "version": 1,
   "name": "delayed-receipt",
-  "about": "A receipt that arrives after someone else's change never offers Undo for that change.",
+  "about": "A receipt that arrives after someone else's change still tells the visitor's own turn.",
+  "words": {
+    "frost": "turn silver",
+    "honey": "turn gold",
+    "hush": "put out the fire"
+  },
   "steps": [
     { "do":"open", "as":"fern",
       "see": {
@@ -22,7 +27,6 @@
         "fern.sky": [],
         "fern.text": "",
         "fern.threads": "",
-        "fern.undo": false,
         "fern.visitor": null,
         "forest.fires": 0,
         "forest.over": null,
@@ -30,41 +34,29 @@
       } },
     { "do":"say", "as":"fern", "text":"Mosslight",
       "see": {
-        "fern.focus": "text",
-        "fern.job": "The pine campsite",
-        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "fern.focus": "pit",
+        "fern.line": "",
         "fern.mode": "say",
         "fern.placard": "Mosslight",
-        "fern.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.send": "Ask",
+        "fern.scene": "Mosslight. The old trees are still. Here: nothing yet. The spirit keeps to the trees.",
+        "fern.send": "",
         "forest.Mosslight.fire": null,
         "forest.Mosslight.last": null,
-        "forest.Mosslight.logs": 3,
-        "forest.Mosslight.look": "The old pines are still.",
-        "forest.Mosslight.sequence": null,
+        "forest.Mosslight.look": "The old trees are still.",
         "forest.Mosslight.things": [],
         "fern.posts": ["enter"]
       } },
-    { "do":"say", "as":"fern", "text":"add kindling",
-      "see": {
-        "fern.job": "Kindling waits in the pit.",
-        "fern.line": "I added kindling.",
-        "fern.scene": "Mosslight. The old pines are still. Kindling waits in the pit. Here: fire pit. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.undo": true,
-        "forest.Mosslight.last": {"id":1,"status":"merged","line":"I added kindling.","undoable":1},
-        "forest.Mosslight.look": "The old pines are still. Kindling waits in the pit.",
-        "forest.Mosslight.things": ["fire pit"],
-        "fern.posts": ["say"]
-      } },
     { "do":"say", "as":"fern", "text":"spark",
       "see": {
-        "fern.job": "The kindling is catching.",
-        "fern.line": "I sparked the fire.",
-        "fern.scene": "Mosslight. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
-        "forest.Mosslight.fire": "kindling",
-        "forest.Mosslight.last": {"id":2,"status":"merged","line":"I sparked the fire.","undoable":2},
-        "forest.Mosslight.look": "The old pines are still. The kindling is catching.",
-        "forest.Mosslight.sequence": "add kindling, then spark",
+        "fern.focus": "text",
+        "fern.job": "The fire is burning.",
+        "fern.line": "“spark”\nlight a fire\nWhat word should put it out? The forest knows “hush”.",
+        "fern.scene": "Mosslight. The old trees are still. The fire burns steadily. Here: fire pit.",
+        "fern.send": "Ask",
+        "forest.Mosslight.fire": "burning",
+        "forest.Mosslight.last": {"id":1,"status":"merged","line":"What word should put it out? The forest knows “hush”."},
+        "forest.Mosslight.look": "The old trees are still. The fire burns steadily.",
+        "forest.Mosslight.things": ["fire pit"],
         "forest.fires": 1,
         "fern.posts": ["say"]
       } },
@@ -87,56 +79,55 @@
         "moss.sky": [],
         "moss.text": "",
         "moss.threads": "",
-        "moss.undo": false,
         "moss.visitor": null
       } },
     { "do":"say", "as":"moss", "text":"Mosslight",
       "see": {
         "moss.focus": "text",
-        "moss.job": "The kindling is catching.",
-        "moss.line": "The old pines are still.\nThe kindling is catching.\nWhat shall we do?",
+        "moss.job": "The fire is burning.",
+        "moss.line": "The old trees are still.\nThe fire burns steadily.\nWhat shall we do?",
         "moss.mode": "say",
         "moss.placard": "Mosslight",
-        "moss.scene": "Mosslight. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "moss.scene": "Mosslight. The old trees are still. The fire burns steadily. Here: fire pit.",
         "moss.send": "Ask",
         "moss.posts": ["enter"]
       } },
     { "do":"hold", "as":"fern", "path":"say", "at":"reply",
       "see": {} },
-    { "do":"type", "as":"fern", "text":"add log",
+    { "do":"type", "as":"fern", "text":"frost",
       "see": {
-        "fern.text": "add log"
+        "fern.text": "frost"
       } },
     { "do":"key", "as":"fern", "key":"Enter",
       "see": {
         "fern.busy": true,
-        "fern.send": "Ask (disabled)",
-        "forest.Mosslight.last": {"id":3,"status":"merged","line":"I added a log. The new log is catching.","undoable":3},
-        "forest.Mosslight.logs": 2,
-        "forest.Mosslight.sequence": "add kindling, then spark, then add log",
-        "moss.line": "Someone added a log.",
+        "fern.scene": "Mosslight. The old trees are still. The spirit glows silver. The fire burns steadily. Here: fire pit.",
+        "fern.send": "Cast (disabled)",
+        "fern.threads": "silver",
+        "forest.Mosslight.last": {"id":2,"status":"merged","line":"The lichen turned silver."},
+        "forest.Mosslight.look": "The old trees are still. The spirit glows silver. The fire burns steadily.",
+        "moss.line": "The lichen turned silver.",
+        "moss.scene": "Mosslight. The old trees are still. The spirit glows silver. The fire burns steadily. Here: fire pit.",
+        "moss.threads": "silver",
         "fern.posts": ["say"]
       } },
-    { "do":"say", "as":"moss", "text":"turn gold",
+    { "do":"say", "as":"moss", "text":"honey",
       "see": {
-        "fern.scene": "Mosslight. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "fern.scene": "Mosslight. The old trees are still. The spirit glows gold. The fire burns steadily. Here: fire pit.",
         "fern.threads": "gold",
-        "forest.Mosslight.last": {"id":4,"status":"merged","line":"The lichen turned gold.","undoable":4},
-        "forest.Mosslight.look": "The old pines are still. The spirit glows gold. The kindling is catching.",
-        "forest.Mosslight.sequence": "add kindling, then spark, then add log, then turn gold",
-        "moss.line": "The lichen turned gold.",
-        "moss.scene": "Mosslight. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "forest.Mosslight.last": {"id":3,"status":"merged","line":"The lichen turned gold."},
+        "forest.Mosslight.look": "The old trees are still. The spirit glows gold. The fire burns steadily.",
+        "moss.line": "“honey”\nturn gold\nThe lichen turned gold.",
+        "moss.scene": "Mosslight. The old trees are still. The spirit glows gold. The fire burns steadily. Here: fire pit.",
         "moss.threads": "gold",
-        "moss.undo": true,
         "moss.posts": ["say"]
       } },
     { "do":"release", "as":"fern", "path":"say",
       "see": {
         "fern.busy": false,
-        "fern.line": "I added a log. The new log is catching.",
+        "fern.line": "“frost”\nturn silver\nThe lichen turned silver.",
         "fern.send": "Ask",
-        "fern.text": "",
-        "fern.undo": false
+        "fern.text": ""
       } }
   ]
 }

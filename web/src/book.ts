@@ -1,7 +1,7 @@
 import { $ } from "./dom.ts";
 import { many, sprig } from "./art.ts";
 import { rand } from "./campsite-model.ts";
-import { data, post } from "./session.ts";
+import { data, mine, post } from "./session.ts";
 import { prose } from "./telling.ts";
 import type { Moment as Told, NewMeaning, Story, Volume } from "./contract.ts";
 
@@ -72,7 +72,8 @@ export function initBook(conversation: Conversation, dialogue: BookDialogue) {
       el.textContent=text; el.className=style; parent.append(el); return el;
     };
     function preview(b: HTMLButtonElement,words: string) {
-      b.disabled=!conversation.canSpeak || !!data!.over;
+      // Words wait for a campsite's first fire, like the spirit who hears them.
+      b.disabled=!conversation.canSpeak || !!data!.over || !mine()?.fire;
       b.onclick=()=>{
         if (!conversation.canSpeak || data!.over) return;
         book.close();
@@ -98,7 +99,7 @@ export function initBook(conversation: Conversation, dialogue: BookDialogue) {
       const {origin,memory}=row;
       const moments=recalled(memory);
       const page=add(parent,"div","","life");
-      if (!data!.over && conversation.canSpeak) {
+      if (!data!.over && conversation.canSpeak && mine()?.fire) {
         preview(add(page,"button","Preview here","tryHere"),row.words);
       }
       const title=add(page,"h3",`“${row.words}”`);
@@ -220,9 +221,7 @@ export function initBook(conversation: Conversation, dialogue: BookDialogue) {
         add(paper,"p","Fire takes the trees. It has never taken a word.","ink");
         volume.words.forEach(entry);
       }
-      if (conversation.idle && !data!.over && data!.sequence) {
-        add(paper,"p",`I remember “${data!.sequence}”. If you have a name for it, say “Let’s call that…”`,"ink");
-      } else if (!volume.words.length) {
+      if (!volume.words.length) {
         add(paper,"p","No spells here yet. What would you like the forest to remember?");
       }
     } else {

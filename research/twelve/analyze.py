@@ -99,6 +99,11 @@ def validate_outcomes(visits):
             raise ValueError(f'Outcome disagrees with events for {v["branch"]} {v["stage"]}')
 
 
+# What a fire and its wood could be while these studies ran. The game has since changed.
+STAGES = ("kindling", "blazing", "burning", "embers", "cold")
+PILE = 3
+
+
 def validate_attempts(data, budget):
     """Every decision has one request and at most one retry after a failure."""
     attempts = data["attempts"]

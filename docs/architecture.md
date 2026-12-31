@@ -6,12 +6,16 @@ Run the commands below from the repository root.
 
 ## How a turn works
 
-1. [The server](../server.py) receives a request. [The world](../world.py) resolves names and
-   aliases to shared campsites. A map mark identifies one place in one forest for everyone.
-2. [Language](../language.py) handles English phrasing, such as recognizing “add a log to the fire” as “add log”
+1. [The server](../server.py) receives a request. [The world](../world.py) resolves names
+   to shared campsites. A map mark identifies one place in one forest for everyone.
+2. [Language](../language.py) handles English phrasing, such as recognizing “Please put the fire out.” as “put out the fire”
    and supplying the current location. [Spark](../spark.py) reads and teaches expressions
    through Memory Kernel. The grammar gets the whole request before the game tries
    individual clauses.
+   Every form in it leads to an effect. `CATALOGUE` in `spark.py` lists the three effects, each with one plain
+   meaning: “light a fire”, “put out the fire” and “turn” with a color. A word is a taught form that
+   stands for meanings or other words. `Spark.load_grammar` plants the first, “spark”, which nobody can change.
+   Only words act: when any part of a request is a bare meaning, `Dialogue.say` names its word or asks for one.
 3. [The game](../game.py) checks each lesson against its review, including any phrases
    it depends on. A changed meaning requires another review. One worker processes
    accepted actions in issue order.
@@ -21,8 +25,8 @@ Run the commands below from the repository root.
    reads the resulting record.
 
 The browser and agent runner keep a move whole. A request over 200 characters
-needs editing before it can run. Fire is the only thing anyone makes; it burns the dry wood that falls among the trees.
-Changing the sky or the spirit’s color requires firelight at that step of a spell.
+needs editing before it can run. Fire is the only thing anyone makes.
+Changing the spirit’s color requires firelight at that step of a spell.
 
 A preview exposes ordered `steps` with just `tool` and `thing` for inspection.
 The caller submits the words and the reviewed `reading`. The server reinterprets
@@ -57,14 +61,14 @@ an exception and leaves the pattern alone.
 A blocked step cancels the whole request, even a fire lit earlier in it. A
 preview publishes its reading, and the next cast must match that reading.
 
-There is no separate fire warning or confirmation. Kindling and a spark are
-free. The kindling stage lasts five minutes from the spark. Without a log
-the fire then goes out safely. Each “add log” takes one log from the campsite
-and resets the clock for the later stages. After kindling, the fire blazes
-until 30 minutes after the last log, burns steadily until 45 minutes and
-leaves embers until 60 minutes. The first fire to reach that hour ends the
-forest. The Chronicle records this as neglect. Dousing cancels the deadline
-and leaves the pit and remaining logs.
+There is no separate fire warning or confirmation. A fire is lit or it is out, and it burns until words put
+it out. `world.looked_after` says when someone last lit or touched it. Eighteen hours after that it goes wild:
+sparks drift, and `world.danger` climbs from 0 to 1. At twenty-four hours the first such fire ends the forest,
+and the Chronicle records this as neglect. Dousing cancels the deadline and leaves the pit.
+
+Touching a lit fire looks after it. `World.touch` moves the clock and saves the campsite. It takes no turn, so the
+Chronicle, a pending review and everyone's credit stay as they were. Saying “spark” to a fire that is
+already lit does nothing.
 
 `Question.review` puts any notice before the lesson prompt.
 The server rebuilds the review on approval. The proposal covers the prompt,
@@ -75,7 +79,7 @@ An unrelated correction leaves the plain proposal valid.
 ## Who makes decisions?
 
 - [Live residents](../residents.py) use the public HTTP API. They check the steps of a preview
-  against the colour they want, so prose changes cannot change their decision. Each goes by a forest name, shown as an agent's. They add kindling and spark
+  against the colour they want, so prose changes cannot change their decision. Each goes by a forest name, shown as an agent's. They spark
   a fire for their magic and always put it out before leaving. The
   [field study](../research/live/README.md) describes their schedule and save directory.
 - [Model residents](../agents.py) are optional clients. They choose moves through a
@@ -93,24 +97,6 @@ The kernel must still return the matching construction and validate every tool a
 location. The game binds those steps to the current campsite. An explicit destination
 elsewhere cannot take this path. Confirmation still checks the complete reading.
 
-## When a routine feels familiar
-
-On the third occasion in this forest, the spirit can notice an unnamed routine.
-`_routine()` compares effective ordinary actions spoken together or in two
-nearby turns at the same campsite. Different campsites count separately.
-At one campsite, repetitions must be at least two minutes apart to count.
-The observation replaces the usual hint on the receipt. It creates no draft
-and supplies no name.
-
-Players can name a demonstration on the first occasion. `recent_sequence()`
-can span many uninterrupted turns here, each less than two minutes after
-the previous one. It works backward from the latest change, keeping as many
-whole, effective clauses as fit in 200 characters, then restores their order.
-“Call that” can name a single change. An unfamiliar word alone needs a
-sequence. Approval shares the reviewed steps without repeating them.
-Learning words in a campsite closes the run before them, so named steps
-are never offered again. Repetition detection still reads the whole history.
-
 ## What the Living Chronicle remembers
 
 [World](../world.py) records the outcome. `Change.recorded` reconstructs the difference
@@ -122,14 +108,14 @@ outer expression accounts for the whole request before crediting the change to i
 
 “Do you remember …?” builds a separate view of direct casts for the kernel’s
 `mentions` operation. A loss, refusal or unchanged campsite may be recalled here.
-Undo, retirement and mixed requests are excluded. The spirit favors the current
+Retired words and mixed requests are excluded. The spirit favors the current
 expanded meaning and similar starting scenes, then looks for a contrasting effect
 under the same meaning, preferring a different forest when possible. It can also
 recall an earlier meaning. “What happened last time?” stays chronological.
 
 For recent direct casts, `trace` also returns up to twelve `provenance.attempts`
 in chronological order. Each names its revision and starting scene. A flag in
-`step_changes` describes a change to the draft at that step. Later steps can undo it.
+`step_changes` describes a change to the draft at that step. Later steps can reverse it.
 A refused draft records the first blocked step when known and installs nothing.
 The attempts include unchanged casts and losses. They exclude withdrawn lessons,
 reversals and mixed requests.
@@ -152,7 +138,7 @@ that the construction participated, without assigning the whole outcome to that 
 
 The reader in `chronicle.py` gives Memory Kernel's `StoreMemory` a local, read-only view of eligible issues.
 It implements the mentions, role and source queries used by the book. The kernel orders episodes
-and counts distinct places. Reopening the book reflects undo and regrowth.
+and counts distinct places. Reopening the book reflects retirement and regrowth.
 The dialogue runtime remains separate. No external graph service or additional save is required.
 
 ## Following a conversation
@@ -167,17 +153,15 @@ The [HTML](../web/index.html) holds the page structure and [game.css](../web/gam
 
 - [Conversation](../web/src/conversation.ts) owns the current prompt, typed text, suspended draft and outstanding turn.
   A preview carries a reading. A review carries a proposal. “Yes” shares a new lesson
-  and tries it here. “Just remember it” skips the trial. Naming recent steps saves
-  them without repeating them. A blocked trial leaves the lesson available.
+  and tries it here. “Just remember it” skips the trial. A blocked trial leaves the lesson available.
 - [Dialogue](../web/src/dialogue.ts) connects the model to [controls](../web/src/controls.ts) and the
   [session](../web/src/session.ts). The session asks through [the keeper](../web/src/keeper.ts),
   which gives every request a time limit, sends it once and checks the answer against
   [the contract](../web/src/contract.ts) before the page uses it. The [map](../web/src/map.ts), [book](../web/src/book.ts) and [news](../web/src/news.ts)
   all use the same preview path. A late reply from a superseded request is ignored.
   With `?review=visual`, `Question.demonstration` supplies a private preview
-  only for a standalone lesson made entirely of lichen, sky and building actions.
-  The browser pictures it only if it can draw every built thing, as the spirit's
-  daydream: imagined things and sky half there, the new color on its threads alone.
+  only for a standalone lesson made entirely of lichen colors.
+  The browser pictures it as the spirit's daydream: the new color on its threads alone.
 - [The campsite](../web/src/campsite.ts) coordinates the drawing, [effects](../web/src/effects.ts)
   and [sound](../web/src/sound.ts). Rendering never submits a turn.
 
@@ -185,23 +169,19 @@ Editing a lesson saves its words in this tab. Redrawing the controls leaves the 
 alone. Reloading can restore the words, but approval requires a fresh review.
 [The server](../game.py) reconstructs the question from the
 submitted words, rechecks the definition with [Spark](../spark.py) and compares the result with
-the review. When another turn interrupts a demonstration, the original turn stays
-attached to the draft. The server includes the intervening turn in the new proposal
-and checks it again before saving. An issue number lets the browser find
-its own reply even if another turn has already landed. Only the submitting tab receives the
-one-use Undo proof. It stays in memory. The server checks the proof, the latest
-turn and the campsite’s current state before restoring a change. See [the move reference](../web/play.md).
+the review. An issue number lets the browser find
+its own reply even if another turn has already landed. Nothing takes a turn back: a change is reversed
+by another change, asked for in words. See [the move reference](../web/play.md).
 
 ## Drawing a campsite
 
 The [campsite model](../web/src/campsite-model.ts) describes the visible place. The server decides
-which fires are lit, which campsite matches a name and how much wood remains. The client uses the
-stable internal place name to seed the landscape and lichen. Renaming a campsite preserves both.
+which fires are lit and which campsite matches a name. The client uses the
+stable internal place name to seed the landscape and lichen.
 
 The [PixiJS stage](../web/src/grove.ts) draws [procedural textures](../web/src/procedural.ts) and animates
 [the spirit and hearth](../web/src/watercolor.ts). It tracks changes in device pixel ratio
 even at a fixed CSS size, capping the drawing resolution at 2×.
-A shared lesson can grow a filament without interrupting a trip for wood.
 The threads intertwine when the latest turn used a woven phrase and changed the campsite.
 The [opening](../web/src/opening.ts) is a dialog over the page. It decides who has not been asked for a name from what
 [the browser keeps](../web/src/visitor.ts), and holds the name until the forest accepts it on the way in. It is its own
@@ -209,7 +189,7 @@ script and imports nothing heavy, so the cover is up and **Play** works while th
 pictures are listed in [web_assets.py](../web_assets.py). The [opening journey](../test/opening.ts) walks each way in.
 
 The [SVG drawing](../web/src/art.ts) appears while PixiJS loads and takes over if WebGL fails.
-Both renderers share the same model, spirit shape, touch positions and tending path.
+Both renderers share the same model, spirit shape and touch positions.
 The SVG drawing is the simpler of the two on purpose: it shows every state of the game and makes no promise of the
 painted stage's motion or finish. The Chronicle illustrations are vector art.
 
@@ -237,7 +217,7 @@ The forest reply carries lists in one order, an entry for each campsite:
 | --- | --- | --- |
 | `glades` | Whether a fire is lit | Everyone |
 | `lights` | A token to follow while that fire burns, or fireflies stay over it, otherwise null | Everyone |
-| `stages`, `urgencies` | How that fire burns, and from 0 to 1 in twentieths how near an unfed one is to escaping | Everyone |
+| `stages`, `urgencies` | How that fire burns, and from 0 to 1 in twentieths how near a neglected one is to escaping | Everyone |
 | `doused` | Whether a fire was put out in the last ten minutes | Everyone |
 | `spots` | The place a visitor chose for it, or null | Everyone |
 
@@ -248,22 +228,22 @@ were.
 
 **Hidden positions are disclosed, and were before this.** The number of campsites and the place chosen for each are in
 every reply, including unlit campsites the visitor has not found. The page never draws them, but anyone reading the
-reply can. No name, mark, words or history comes with them, and laid kindling is not reported. A campsite whose fire was
+reply can. No name, mark, words or history comes with them, A campsite whose fire was
 just put out can be reached while its fireflies stay. Nothing else about unlit campsites has been added.
 
-An unfed fire's `urgency` starts at minute 45 at its campsite and on the map alike. The map shows sparks and
+A neglected fire's `urgency` starts eighteen hours after anyone last looked after it, at its campsite and on the map alike. The map shows sparks and
 smouldering ground past the stones first, then crowns catching in a widening broken ring.
 
 When the sky answers a spell, the spirit unfurls into it. Both drawings hang the same curtains, from the
 [shared model](../web/src/campsite-model.ts)'s shapes and colours, behind the moon, the ridge and the trees, and the
 spirit streams light and spores in the spell's colour. The painted stage unfolds them for whoever is at the campsite
-when the sky answers, sways them, and folds them away on undo. The SVG drawing hangs them open and still. The map
+when the sky answers, sways them, and folds them away when its hour ends. The SVG drawing hangs them open and still. The map
 runs one ribbon of the same light over the three campsites.
 
 To add a customization, first decide what another speaker should inherit. When someone learns
-“moonlichen” as “add kindling, then spark, then turn silver”, the fire and the color travel.
-The recipient keeps their own spirit's outline, terrain and supply of logs. Keep effects that
-must survive a reload in the world's action and undo rules. A gesture while typing stays local.
+“moonlichen” as “spark, then turn silver”, the fire and the color travel.
+The recipient keeps their own spirit's outline and terrain. Keep effects that
+must survive a reload in the world's action rules. A gesture while typing stays local.
 
 ## Local saves and recovery
 
@@ -276,11 +256,11 @@ The game reads only forests begun under the current epoch, described below. It h
 spoken at a third different campsite in a forest, [`answer_sky`](../game.py) records the answer on that turn
 and, in the same save, lights an aurora in the spell's colour (its last tint, otherwise green) over all three
 campsites for an hour. It happens once for each spell in each forest. The receipt adds “The sky remembers it
-too.” and the Chronicle tells where the words travelled. Undoing the cast that brought it withdraws it, so the
-next cast at a third campsite can bring it again.
+too.” and the Chronicle tells where the words travelled. Only casts that took effect
+count toward the three.
 
 On startup, the server intentionally begins a fresh forest if the save has no `epoch` file
-or its date predates the [current epoch](../world.py) of `2026-12-22`. It locks the save and moves it, along with
+or its date predates the [current epoch](../world.py) of `2026-12-31`. It locks the save and moves it, along with
 the field study's resident roster when applicable, into `backups/before-<epoch>-<time>/` beside it.
 The new forest starts without campsites, Chronicle entries or taught words. The server refuses to
 start while another server holds the save lock. Later restarts preserve saves marked with the same
@@ -395,7 +375,7 @@ reply the real server gave in disposable forests, with its status. Three checks 
   A drawing failure needs `SEED` and `SHRINK` alone, with the failing test's name as the
   pattern. `RUNS=20000 npm run test:property` searches longer.
 - **Generated forests.** [The state machine](../test/invariants.py) has Hypothesis join,
-  rename, build, tend, race two visitors, undo, interrupt a save at three points and reopen.
+  light, touch, color, douse, race two visitors, interrupt a save at three points and reopen.
   It needs `pip install -r requirements-dev.txt`. Hypothesis keeps failing examples in
   `.hypothesis/`, outside Git, and prints the steps to repeat one.
   [Lessons](../test/invariants_kernel.py) run with `--kernel` in the game image.
@@ -510,7 +490,7 @@ python -m stewardship erase state/local
   folding as campsite discovery.
   Use specific wording. It can remove whole messages and lesson editions,
   retire spells and their dependents, and rename places. Current directions
-  and undo records follow the destination’s surviving or replacement title.
+  and the before and after of each turn follow the destination’s surviving or replacement title.
   Old bookmarks may expire. A protected field with a match blocks erasure.
 
 Both work on today's save layout. They refuse an archive from before campsites

@@ -11,16 +11,14 @@ from fixtures import LIGHT, plan
 class ActionSelection(unittest.TestCase):
     def test_all_agent_changes_share_one_speaker(self):
         story = chronicle.passage(dict(agent=True, before=[], after=["fire pit"], hearth_after={"kindled": 20}))
-        self.assertEqual(story, "An agent added kindling. An agent sparked the fire.")
+        self.assertEqual(story, "An agent sparked the fire.")
 
-    def test_offer_expires_before_a_queued_turn_spends_wood(self):
-        before = {"things": ["fire pit"], "gathered": 100 - 2 * world.WOOD_SECONDS, "fed": 100}
-        issue = plan("home", ("add", "log"))
-        issue["hearth"] = actions.hearth(before, 600)
+    def test_a_queued_color_needs_the_fire_it_was_asked_by(self):
+        lit = {"things": ["fire pit"], "kindled": 100}
+        issue = plan("home", ("tint", "gold"))
         with patch("time.time", return_value=601):
-            for changed in (dict(before, gathered=100 - world.WOOD_SECONDS), dict(before, fed=600)):
-                with self.assertRaises(CannotTend):
-                    actions.apply(issue, changed)
+            self.assertEqual(actions.apply(issue, lit)["lichen"], "gold")
+            with self.assertRaises(CannotTend): actions.apply(plan("home", ("tint", "gold")), dict(lit, out=600))
 
     def test_sprig_lineage_uses_confirmed_editions(self):
         rows = [dict(revision="a", expression="aaaaaaaa"),
@@ -36,7 +34,7 @@ class ActionSelection(unittest.TestCase):
         self.assertNotEqual(updated["d"][0], first["b"][0])
 
     def test_the_spirits_own_magic_needs_firelight(self):
-        dark, lit = {"things": []}, {"things": ["fire pit"], "fed": 10}
+        dark, lit = {"things": []}, {"things": ["fire pit"], "kindled": 10}
         with self.assertRaisesRegex(CannotTend, "too dark here for colors"):
             actions.resolve(dark, plan("home", ("tint", "silver"))["steps"], 10)
         self.assertEqual(actions.resolve(lit, plan("home", ("tint", "silver"))["steps"], 10)["lichen"], "silver")
@@ -49,32 +47,28 @@ class ActionSelection(unittest.TestCase):
                 actions.resolve(lit, plan("home", step)["steps"], 10)
 
     def test_lichen_is_a_reversible_effect(self):
-        base = {"things": ["fire pit"], "fed": 10, "gathered": 10}
+        base = {"things": ["fire pit"], "kindled": 10}
         steps = plan("home", ("tint", "silver"))["steps"]
         silver = actions.resolve(base, steps, 10)
         self.assertEqual(Change(base, silver).lichen, "silver")
         self.assertFalse(Change(silver, actions.resolve(silver, steps, 11)))
         self.assertEqual(actions.resolve(silver, plan("home", ("tint", "green"))["steps"], 12), base)
         with self.assertRaises(CannotTend):
-            actions.resolve(base, [*steps, {"tool": "add", "thing": "log"}], 13)
-        self.assertEqual(base, {"things": ["fire pit"], "fed": 10, "gathered": 10})
+            actions.resolve(base, plan("home", ("tint", "silver"), ("douse", "fire"), ("tint", "gold"))["steps"], 13)
+        self.assertEqual(base, {"things": ["fire pit"], "kindled": 10})
         self.assertTrue(check(base, dict(base, lichen="sparkle")))
         self.assertFalse(check(base, dict(base, lichen="violet")))
 
     def test_a_color_changed_back_is_no_change(self):
-        before = {"things": ["fire pit"], "fed": 10, "live": True, "lichen": "gold"}
+        before = {"things": ["fire pit"], "kindled": 10, "lichen": "gold"}
         steps = plan("home", ("tint", "green"), ("tint", "gold"))["steps"]
         self.assertEqual(actions.resolve(before, steps, 10), before)
 
     def test_hearth_facts_survive_replay(self):
-        kindle, spark, log = {"tool": "add", "thing": "kindling"}, {"tool": "spark", "thing": "fire"}, {"tool": "add", "thing": "log"}
+        spark = {"tool": "spark", "thing": "fire"}
         for steps, old, new, line in [
-            ([kindle], {}, {"laid": True}, "Someone added kindling."),
-            ([spark], {"laid": True}, {"kindled": 20}, "Someone sparked the fire."),
-            ([kindle, spark, log], {}, {"kindled": 20, "fed": 20, "live": True, "tended": 1},
-             "Someone added kindling. Someone sparked the fire. Someone added a log."),
-            ([log], {"fed": 10}, {"fed": 20, "tended": 1}, "Someone added a log."),
-            ([{"tool": "douse", "thing": "fire"}], {"fed": 10, "live": True}, {"fed": 10, "out": 20}, "Someone put out the fire."),
+            ([spark], {}, {"kindled": 20}, "Someone sparked the fire."),
+            ([{"tool": "douse", "thing": "fire"}], {"kindled": 10, "tended": 15}, {"kindled": 10, "tended": 15, "out": 20}, "Someone put out the fire."),
         ]:
             with self.subTest(line=line):
                 issue = dict(steps=steps, before=["fire pit"], after=["fire pit"], hearth_before=old, hearth_after=new)
@@ -82,28 +76,29 @@ class ActionSelection(unittest.TestCase):
                 self.assertEqual(chronicle.passage(issue), line)
 
     def test_only_the_sky_is_built_or_cleared(self):
-        lit = {"things": ["fire pit"], "fed": 100, "live": True}
+        lit = {"things": ["fire pit"], "kindled": 100}
         for step in (("clear", "fire pit"), ("build", "fire pit"), ("build", "tent")):
             with self.assertRaisesRegex(CannotTend, "can’t"):
                 actions.resolve(lit, plan("home", step)["steps"], 600)
-        with self.assertRaisesRegex(CannotTend, "can’t do that"):
-            actions.resolve(lit, plan("home", ("feed", "log"))["steps"], 600)
+        for step in (("feed", "log"), ("add", "log")):
+            with self.assertRaisesRegex(CannotTend, "can’t do that"):
+                actions.resolve(lit, plan("home", step)["steps"], 600)
 
     def test_preview_and_draft_agree(self):
-        before = {"things": ["fire pit"], "fed": 100}
-        issue = plan("pine campsite", ("add", "log"), ("tint", "rust"))
+        before = {"things": ["fire pit"], "kindled": 100, "out": 200}
+        issue = plan("pine campsite", *LIGHT, ("tint", "rust"))
         preview = actions.resolve(before, issue["steps"], 600)
         with patch("time.time", return_value=600):
             self.assertEqual(preview, actions.apply(issue, before))
-        self.assertEqual(before, {"things": ["fire pit"], "fed": 100})
-        self.assertEqual((preview["lichen"], world.logs(preview, 600)), ("rust", 2))
+        self.assertEqual(before, {"things": ["fire pit"], "kindled": 100, "out": 200})
+        self.assertEqual((preview["lichen"], world.fire(preview, 600)), ("rust", "burning"))
 
     def test_douse_puts_out_only_a_live_fire_and_keeps_the_hearth(self):
         douse = plan("home", ("douse", "fire"))["steps"]
-        before = {"things": ["fire pit"], "fed": 100, "live": True, "gathered": 0, "tended": 1}
+        before = {"things": ["fire pit"], "kindled": 100, "tended": 300}
         out = actions.resolve(before, douse, 600)
-        self.assertEqual(world.fire(out, 600), "cold")
-        self.assertEqual((out["things"], out["gathered"], out["tended"], "live" in out), (before["things"], 0, 1, False))
+        self.assertEqual(world.fire(out, 600), None)
+        self.assertEqual(out, dict(before, out=600))
         self.assertFalse(check(before, out))
         change = Change(before, out)
         self.assertTrue(change.doused)
@@ -112,33 +107,26 @@ class ActionSelection(unittest.TestCase):
                      hearth_before=world.snapshot(before), hearth_after=world.snapshot(out))
         self.assertEqual(chronicle.passage(issue), "Someone put out the fire.")
         # A cold or missing fire is already out, so a ritual can still go on.
-        for already in (out, {"things": []}, dict(before, fed=600 - world.COLD_SECONDS)):
+        for already in (out, {"things": []}, dict(before, kindled=600 - world.LOOSE_SECONDS, tended=600 - world.LOOSE_SECONDS)):
             self.assertEqual(actions.resolve(already, douse, 600), already)
-        self.assertEqual(world.fire(actions.resolve(out, douse, 5000), 5000), "cold")
+        self.assertEqual(world.fire(actions.resolve(out, douse, 5000), 5000), None)
         with self.assertRaises(CannotTend):
-            actions.resolve(before, [*douse, {"tool": "add", "thing": "log"}], 600)
+            actions.resolve(before, [*douse, {"tool": "tint", "thing": "gold"}], 600)
         with self.assertRaises(CannotTend):
             actions.resolve(before, plan("home", ("douse", "aurora"))["steps"], 600)
 
-    def test_a_fire_put_out_needs_new_kindling(self):
-        before = {"things": ["fire pit"], "fed": 100, "gathered": 100}
+    def test_a_fire_put_out_takes_one_spark_to_light_again(self):
+        before = {"things": ["fire pit"], "kindled": 100, "tended": 200}
         steps = plan("home", ("douse", "fire"), *LIGHT)["steps"]
-        # Kindling and a spark are free. The log is not.
-        with self.assertRaisesRegex(CannotTend, "no dry wood"):
-            actions.resolve(before, steps, 600)
-        self.assertEqual(actions.resolve(dict(before, gathered=600 - world.WOOD_SECONDS), steps, 600)["fed"], 600)
-        before.pop("gathered")
         cold = actions.resolve(before, steps[:1], 600)
-        with self.assertRaisesRegex(CannotTend, "Nothing here to catch"):
-            actions.resolve(cold, plan("home", ("spark", "fire"))["steps"], 650)
         relit = actions.resolve(cold, steps[1:], 700)
-        self.assertEqual((relit["kindled"], relit["fed"], relit["live"]), (700, 700, True))
+        self.assertEqual(relit, {"things": ["fire pit"], "kindled": 700})
         self.assertTrue(Change(cold, relit).sparked)
         self.assertFalse(Change(cold, relit).doused)
 
     def test_a_fire_put_out_and_relit_in_one_breath_is_lit(self):
-        lit = {"things": ["fire pit"], "kindled": 100, "fed": 100, "live": True}
-        relit = actions.resolve(lit, plan("home", ("douse", "fire"), ("add", "kindling"), ("spark", "fire"))["steps"], 600)
-        self.assertEqual(world.fire(relit, 600), "kindling")
+        lit = {"things": ["fire pit"], "kindled": 100}
+        relit = actions.resolve(lit, plan("home", ("douse", "fire"), ("spark", "fire"))["steps"], 600)
+        self.assertEqual(world.fire(relit, 600), "burning")
         self.assertTrue(Change(lit, relit).sparked)
         self.assertFalse(Change(lit, relit).doused)

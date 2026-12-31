@@ -11,7 +11,7 @@ from copy import deepcopy
 from getpass import GetPassWarning, getpass
 from pathlib import Path
 
-from world import LICHEN, World, claim_save, map_mark, names, place_name, valid_title
+from world import LICHEN, World, claim_save, map_mark, place_name, valid_title
 
 
 def snapshot(root):
@@ -136,34 +136,13 @@ def redact(data, match, counts):
         return replacements[key]
 
     places = [v for k, v in data.items() if k.startswith("campsites/")]
-    destinations = {}
     for c in places:
         if "ref" not in c or "title" not in c:
             raise ValueError("A save from before shared campsites. This tool cannot edit it. Review its files by hand.")
-        for name in names(c):
-            if match(name):
-                destinations[name.casefold()] = alias(c["title"]) if match(c["title"]) else c["title"]
         old = map_mark(c)
         if match(c["ref"]):
             c["ref"] = alias(c["ref"])
             marks[old] = map_mark(c)
-        if "aliases" in c:
-            c["aliases"] = [a for a in c["aliases"] if not match(a)]
-
-    # Resolve directions against the original names, including snapshots that undo can restore.
-    # Earlier forests may have unrelated settlements with the same names.
-    def redirect(record):
-        sign = record.get("sign") or {}
-        if "to" in sign and (target := destinations.get(place_name(sign["to"]).casefold())):
-            sign["to"] = target
-
-    for c in places:
-        redirect(c)
-    for turn in reversed(data.get("issues.json", [])):
-        if turn.get("regrown"):
-            break
-        for record in (turn.get("hearth_before", {}), turn.get("hearth_after", {}), *turn.get("steps", [])):
-            redirect(record)
 
     def clean(value, key="", parent=None):
         if isinstance(value, list):
@@ -182,23 +161,18 @@ def redact(data, match, counts):
             return value
         if key in ("title", "origin", "to", "teacher", "confirmed_by", "by", "place", "ref", "source"):
             return alias(value)
-        if key in ("text", "said", "line", "performed", "spoken", "words", "owner"):
+        if key in ("text", "said", "line", "spoken", "words", "owner"):
             return "[removed]"
         return value
 
     for key in data:
         data[key] = clean(data[key])
     for turn in data.get("issues.json", []):
-        if contains(turn.get("segments"), match):
-            turn.pop("segments")
         if turn.get("spoken") == "[removed]":
             turn["spoken"] = None
-        if "[removed]" in (turn.get("performed") or []):
-            turn["performed"] = []
-            turn["retired"] = True
     counts["replacement place names"] = len(replacements)
     places = [v for k, v in data.items() if k.startswith("campsites/")]
-    labels = [valid_title(n).casefold() for c in places for n in names(c)]
+    labels = [valid_title(c["title"]).casefold() for c in places]
     if len(labels) != len(set(labels)) or len({c["ref"].casefold() for c in places}) != len(places):
         raise ValueError("Conflicting campsite names. No changes made.")
     remaining = [k for k, v in data.items() if contains(v, match)]

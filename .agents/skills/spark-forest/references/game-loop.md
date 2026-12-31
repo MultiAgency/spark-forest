@@ -4,7 +4,7 @@ Use this for a change with an established purpose. If the purpose is still in do
 
 ## Capture the comparison
 
-Record the build, relevant local edits and a reproducible starting scene before changing anything. Preserve a copy of files you will touch, including uncommitted work. Use a disposable forest. Fix the clock, supplies, phrase revisions, browser state and viewport where they affect the choice.
+Record the build, relevant local edits and a reproducible starting scene before changing anything. Preserve a copy of files you will touch, including uncommitted work. Use a disposable forest. Fix the clock, phrase revisions, browser state and viewport where they affect the choice.
 
 Try the existing interaction. Capture the first mismatch between what was offered, approved, applied and recorded. Use “Choose the nearest check” in the [playtest guide](playtest.md) to trace it to its owner. A passing unit test leaves any unobserved screen behavior open.
 
@@ -12,7 +12,7 @@ Try the existing interaction. Capture the first mismatch between what was offere
 
 1. Define the visible improvement and the alternative that must remain possible. Change only the responsible path.
 2. Recreate the starting scene in the new build. Repeat the same input, including any wait, reload or cancellation. Compare the first view, cost, resulting campsite and next available choice.
-3. Change one condition on both builds. A player returning to cold ash might want warmth alone. Repeat with the lichen already that colour. Check whether either route claims credit for changing it again.
+3. Change one condition on both builds. A player returning to a dead campfire might want warmth alone. Repeat with the lichen already that colour. Check whether either route claims credit for changing it again.
 4. Keep a regression check at the first failing boundary. For the return scene, run the scripted transfer journey in the playtest guide. Use [save systems](save-systems.md) to check the recorded change separately.
 
 **Gotcha — a different starting scene.** A reload can retain a changed campsite and a seen notice. Restore the disposable fixture and browser state before comparing versions. A reload is useful when persistence itself is the question.

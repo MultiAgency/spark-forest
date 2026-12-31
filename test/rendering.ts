@@ -4,15 +4,14 @@
 // A disposable forest only.
 import assert from "node:assert/strict";
 import { chromium, type Page } from "playwright";
-import { acquainted, arrive, light, ready, speak, submit, unfamiliar, withForest } from "./browser.ts";
+import { acquainted, arrive, light, ready, speak, submit, unfamiliar, withForest, WORDS } from "./browser.ts";
 import type { Forest } from "../web/src/contract.ts";
 
 declare global { interface Window { shown: [threads: string | undefined][]; sampleFrame: number } }
 
-const WOOD = 3 * 7200;
 const button = (p: Page, name: string) => p.getByRole("button", {name, exact:true});
-// The keeper's latest change, as it would report a turn nobody can take back.
-const latest = (turn: {id: number; status: string; line: string | null}) => ({...turn, undoable:null, composed:false, change:""});
+// The keeper's latest change, as it would report it.
+const latest = (turn: {id: number; status: string; line: string | null}) => ({...turn, composed:false, change:""});
 
 // Every control is on screen, inside whatever clips it, and is the thing found at its own centre.
 const unclipped = (p: Page, selectors: readonly string[]) => p.evaluate(selectors => selectors.filter(selector => {
@@ -23,7 +22,7 @@ const unclipped = (p: Page, selectors: readonly string[]) => p.evaluate(selector
     box.right <= innerWidth + 1 && el.contains(document.elementFromPoint(box.left + box.width/2, box.top + box.height/2)));
 }), selectors);
 
-await withForest({}, async ({url, advance}) => {
+await withForest({words:{acorn:WORDS.acorn}}, async ({url}) => {
   const browser = await chromium.launch({args:["--enable-unsafe-swiftshader"]});
   try {
     const p = await browser.newPage({viewport:{width:390, height:844}});
@@ -54,6 +53,8 @@ await withForest({}, async ({url, advance}) => {
     await p.setViewportSize({width:390, height:844});
     await button(p, "Enter Hollow Ash").click();
     await ready(p, "say");
+    await light(p);
+    await p.waitForSelector('#scene[data-fire="burning"]');
     // A click on open ground must obey the same draft guard as the Visit button.
     const pickSpot = async () => {
       await p.click("#where");
@@ -77,9 +78,6 @@ await withForest({}, async ({url, advance}) => {
     await ready(p, "say");
     // The browser keeps no campsite names: not the path taken, nor any found on the map.
     assert.deepEqual(await p.evaluate(() => Object.values(localStorage).filter(v => /hollow ash/i.test(v))), []);
-    advance(WOOD);
-    await light(p);
-    await p.waitForSelector('#scene[data-fire="kindling"]');
 
     // A hidden tab stops asking the forest for news, and asks again as soon as it is shown.
     let polls = 0;
@@ -112,7 +110,7 @@ await withForest({}, async ({url, advance}) => {
 
     // A long question and a long draft leave the draft and Review in view on every screen.
     await unfamiliar(p, "call a private storm ".repeat(8).trim());
-    const longDraft = "add log, then ".repeat(10) + "put out the fire";
+    const longDraft = "turn silver, then ".repeat(9) + "put out the fire";
     await p.fill("#text", longDraft);
     for (const [width, height] of [[320,568],[560,320],[840,501],[1440,740]] as const) {
       await p.setViewportSize({width, height});
@@ -142,7 +140,7 @@ await withForest({}, async ({url, advance}) => {
       assert.match(await p.innerText("#job"), /Private preview/);
       // Someone else changes the campsite meanwhile. The real lichen follows; the daydream holds.
       const at = await p.evaluate(() => sessionStorage.getItem("spark-here"));
-      await p.request.post(url+"/api/say", {data:{at, text:"turn copper"}});
+      await p.request.post(url+"/api/say", {data:{at, text:"acorn"}});
       await p.waitForSelector("#scene[data-lichen=copper]");
       assert.deepEqual(await look(), ["silver", "copper", false], "a change elsewhere broke the daydream");
       const shared = await state();
@@ -221,6 +219,7 @@ await withForest({}, async ({url, advance}) => {
     await r.goto(url);
     await ready(r, "enter");
     await arrive(r, "Ember Rest");
+    await light(r);
     await r.locator("#where").click();
     await r.fill("#query", "Hollow Ash");
     await r.press("#query", "Enter");

@@ -1,4 +1,4 @@
-// Join a single speaker's consecutive actions for reading: “Wren added kindling and sparked the fire.”
+// Join a single speaker's consecutive actions for reading: “Wren sparked the fire and put out the fire.”
 // The rest of the passage, such as a color or the sky's answer, follows as it was told.
 const list = Intl.ListFormat && new Intl.ListFormat("en");
 export function prose(line: string, who: string, continuing=false) {

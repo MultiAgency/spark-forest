@@ -11,8 +11,7 @@ def execute(world, issue, apply=actions.apply):
     return "stood" in issue
 
 
-# A fire with a log on it: what "make fire" did before kindling and spark.
-LIGHT = (("add", "kindling"), ("spark", "fire"), ("add", "log"))
+LIGHT = (("spark", "fire"),)
 
 
 def plan(name, *steps):

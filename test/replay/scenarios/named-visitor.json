@@ -2,6 +2,9 @@
   "version": 1,
   "name": "named-visitor",
   "about": "A visitor goes by a name. A name that poses as the spirit is refused. The Chronicle, the arrival lines and the spirit's credit use the name, an unnamed visitor stays Someone, and the name is kept across a reload.",
+  "words": {
+    "frost": "turn silver"
+  },
   "steps": [
     { "do":"open", "as":"wren", "stranger":true,
       "see": {
@@ -25,7 +28,6 @@
         "wren.sky": [],
         "wren.text": "",
         "wren.threads": "",
-        "wren.undo": false,
         "wren.visitor": null
       } },
     { "do":"press", "as":"wren", "button":"Play",
@@ -65,42 +67,30 @@
       "see": {
         "forest.Hazel Hollow.fire": null,
         "forest.Hazel Hollow.last": null,
-        "forest.Hazel Hollow.logs": 3,
-        "forest.Hazel Hollow.look": "The old pines are still.",
-        "forest.Hazel Hollow.sequence": null,
+        "forest.Hazel Hollow.look": "The old trees are still.",
         "forest.Hazel Hollow.things": [],
-        "wren.focus": "text",
-        "wren.job": "The pine campsite",
-        "wren.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "wren.focus": "pit",
+        "wren.line": "",
         "wren.mode": "say",
         "wren.placard": "Hazel Hollow",
-        "wren.scene": "Hazel Hollow. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "wren.send": "Ask",
+        "wren.scene": "Hazel Hollow. The old trees are still. Here: nothing yet. The spirit keeps to the trees.",
+        "wren.send": "",
         "wren.text": "",
         "wren.visitor": null,
         "wren.posts": ["enter"]
       } },
-    { "do":"say", "as":"wren", "text":"add kindling",
-      "see": {
-        "forest.Hazel Hollow.last": {"id":1,"status":"merged","line":"I added kindling.","undoable":1},
-        "forest.Hazel Hollow.look": "The old pines are still. Kindling waits in the pit.",
-        "forest.Hazel Hollow.things": ["fire pit"],
-        "wren.job": "Kindling waits in the pit.",
-        "wren.line": "I added kindling.",
-        "wren.scene": "Hazel Hollow. The old pines are still. Kindling waits in the pit. Here: fire pit. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "wren.undo": true,
-        "wren.posts": ["say"]
-      } },
     { "do":"say", "as":"wren", "text":"spark",
       "see": {
-        "forest.Hazel Hollow.fire": "kindling",
-        "forest.Hazel Hollow.last": {"id":2,"status":"merged","line":"I sparked the fire.","undoable":2},
-        "forest.Hazel Hollow.look": "The old pines are still. The kindling is catching.",
-        "forest.Hazel Hollow.sequence": "add kindling, then spark",
+        "forest.Hazel Hollow.fire": "burning",
+        "forest.Hazel Hollow.last": {"id":1,"status":"merged","line":"What word should put it out?"},
+        "forest.Hazel Hollow.look": "The old trees are still. The fire burns steadily.",
+        "forest.Hazel Hollow.things": ["fire pit"],
         "forest.fires": 1,
-        "wren.job": "The kindling is catching.",
-        "wren.line": "I sparked the fire.\nI can come out by firelight.\nI’m a lichen spirit. Wherever I grow, I remember the same words.",
-        "wren.scene": "Hazel Hollow. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "wren.focus": "text",
+        "wren.job": "The fire is burning.",
+        "wren.line": "“spark”\nlight a fire\nWhat word should put it out?",
+        "wren.scene": "Hazel Hollow. The old trees are still. The fire burns steadily. Here: fire pit.",
+        "wren.send": "Ask",
         "wren.posts": ["say"]
       } },
     { "do":"say", "as":"wren", "text":"dewbell means turn gold",
@@ -111,24 +101,21 @@
         "wren.mode": "confirm",
         "wren.picks": ["Yes","No thanks"],
         "wren.send": "Reply",
-        "wren.undo": false,
         "wren.posts": ["say"]
       } },
     { "do":"press", "as":"wren", "button":"Yes",
       "see": {
-        "forest.Hazel Hollow.last": {"id":3,"status":"merged","line":"The lichen turned gold.","undoable":3},
-        "forest.Hazel Hollow.look": "The old pines are still. The spirit glows gold. The kindling is catching.",
-        "forest.Hazel Hollow.sequence": null,
+        "forest.Hazel Hollow.last": {"id":2,"status":"merged","line":"The lichen turned gold."},
+        "forest.Hazel Hollow.look": "The old trees are still. The spirit glows gold. The fire burns steadily.",
         "wren.draft": null,
         "wren.focus": "body",
-        "wren.job": "The kindling is catching.",
+        "wren.job": "The fire is burning.",
         "wren.line": "I learned “dewbell”\nturn gold\nThe lichen turned gold.",
         "wren.mode": "say",
         "wren.picks": [],
-        "wren.scene": "Hazel Hollow. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "wren.scene": "Hazel Hollow. The old trees are still. The spirit glows gold. The fire burns steadily. Here: fire pit.",
         "wren.send": "Ask",
         "wren.threads": "gold",
-        "wren.undo": true,
         "wren.posts": ["confirm"]
       } },
     { "do":"open", "as":"moss",
@@ -150,17 +137,16 @@
         "moss.sky": [],
         "moss.text": "",
         "moss.threads": "",
-        "moss.undo": false,
         "moss.visitor": null
       } },
     { "do":"say", "as":"moss", "text":"Hazel Hollow",
       "see": {
         "moss.focus": "text",
-        "moss.job": "The kindling is catching.",
-        "moss.line": "Wren turned my lichen gold. I remember the words they used. The kindling is catching.",
+        "moss.job": "The fire is burning.",
+        "moss.line": "Wren turned my lichen gold. I remember the words they used. The fire burns steadily.",
         "moss.mode": "say",
         "moss.placard": "Hazel Hollow",
-        "moss.scene": "Hazel Hollow. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "moss.scene": "Hazel Hollow. The old trees are still. The spirit glows gold. The fire burns steadily. Here: fire pit.",
         "moss.send": "Ask",
         "moss.threads": "gold",
         "moss.posts": ["enter"]
@@ -174,26 +160,27 @@
       "see": {
         "moss.posts": ["say"]
       } },
-    { "do":"say", "as":"moss", "text":"add log",
+    { "do":"say", "as":"moss", "text":"frost",
       "see": {
-        "forest.Hazel Hollow.last": {"id":4,"status":"merged","line":"I added a log. The new log is catching.","undoable":4},
-        "forest.Hazel Hollow.logs": 2,
-        "forest.Hazel Hollow.sequence": "dewbell, then add log",
-        "moss.line": "I added a log. The new log is catching.",
-        "moss.undo": true,
-        "wren.line": "Someone added a log.",
-        "wren.undo": false,
+        "forest.Hazel Hollow.last": {"id":3,"status":"merged","line":"The lichen turned silver."},
+        "forest.Hazel Hollow.look": "The old trees are still. The spirit glows silver. The fire burns steadily.",
+        "moss.line": "“frost”\nturn silver\nThe lichen turned silver.",
+        "moss.scene": "Hazel Hollow. The old trees are still. The spirit glows silver. The fire burns steadily. Here: fire pit.",
+        "moss.threads": "silver",
+        "wren.line": "The lichen turned silver.",
+        "wren.scene": "Hazel Hollow. The old trees are still. The spirit glows silver. The fire burns steadily. Here: fire pit.",
+        "wren.threads": "silver",
         "moss.posts": ["say"]
       } },
     { "do":"press", "as":"moss", "button":"Living Chronicle",
       "see": {
-        "moss.dialog": {"id":"book","text":"Hazel Hollow\n\nWhat was done here, and the words that did it.\n\nSomeone added a log.\n\n“dewbell”\n\nThe lichen turned gold.\n\nWren lit the fire."},
+        "moss.dialog": {"id":"book","text":"Hazel Hollow\n\nWhat was done here, and the words that did it.\n\n“frost”\nTaught in the long ago\n\nThe lichen turned silver.\n\n“dewbell”\n\nThe lichen turned gold.\n\n“spark”\n\nWren sparked the fire."},
         "moss.focus": "shut",
         "moss.posts": ["book"]
       } },
     { "do":"press", "as":"moss", "button":"Spells",
       "see": {
-        "moss.dialog": {"id":"book","text":"Spells taught or cast here\n\nFire takes the trees. It has never taken a word.\n\n“dewbell”\n\nturn gold\n\nHazel Hollow\n\nWren spoke “dewbell”. The lichen turned gold.\n\nFollow these words\n\nI remember “dewbell, then add log”. If you have a name for it, say “Let’s call that…”"},
+        "moss.dialog": {"id":"book","text":"Spells taught or cast here\n\nFire takes the trees. It has never taken a word.\n\n“spark”\n\nlight a fire\n\nHazel Hollow\n\nWren spoke “spark”. They sparked the fire.\n\nFollow these words\n“dewbell”\n\nturn gold\n\nHazel Hollow\n\nWren spoke “dewbell”. The lichen turned gold.\n\nFollow these words\n“frost”\n\nturn silver\n\nHazel Hollow\n\nSomeone spoke “frost”. The lichen turned silver.\n\nFollow these words"},
         "moss.focus": "button"
       } },
     { "do":"press", "as":"moss", "button":"Follow these words: dewbell",
@@ -208,23 +195,18 @@
       } },
     { "do":"reload", "as":"wren",
       "see": {
-        "wren.line": "Welcome back to Hazel Hollow. The fire’s warm. Come sit with me. You turned my lichen gold. I remember the words you used."
+        "wren.line": "Welcome back to Hazel Hollow. The fire’s warm. Come sit with me. Someone turned my lichen silver. I remember the words they used."
       } },
-    { "do":"say", "as":"wren", "text":"add log",
+    { "do":"say", "as":"wren", "text":"frost",
       "see": {
-        "forest.Hazel Hollow.last": {"id":5,"status":"merged","line":"I added a log. The new log is catching.","undoable":5},
-        "forest.Hazel Hollow.logs": 1,
-        "forest.Hazel Hollow.sequence": "dewbell, then add log, then add log",
-        "moss.line": "Wren added a log.",
-        "moss.undo": false,
+        "forest.Hazel Hollow.last": {"id":4,"status":"merged","line":"It's like that already."},
         "wren.focus": "text",
-        "wren.line": "I added a log. The new log is catching.",
-        "wren.undo": true,
+        "wren.line": "It's like that already.",
         "wren.posts": ["say"]
       } },
     { "do":"press", "as":"moss", "button":"Living Chronicle",
       "see": {
-        "moss.dialog": {"id":"book","text":"Hazel Hollow\n\nWhat was done here, and the words that did it.\n\nWren added a log.\n\nSomeone added a log.\n\n“dewbell”\n\nThe lichen turned gold.\n\nWren lit the fire."},
+        "moss.dialog": {"id":"book","text":"Hazel Hollow\n\nWhat was done here, and the words that did it.\n\n“frost”\nTaught in the long ago\n\nThe lichen turned silver.\n\n“dewbell”\n\nThe lichen turned gold.\n\n“spark”\n\nWren sparked the fire."},
         "moss.focus": "shut",
         "moss.posts": ["book"]
       } }

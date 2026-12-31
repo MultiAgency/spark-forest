@@ -7,7 +7,7 @@ language. These rules know the vocabulary but never look up or teach a phrase.
 import re
 from typing import NamedTuple
 
-from world import FIRE_TEXT, FUEL, FURTHER, LICHEN, LIT, TERRAIN, fire, place_name
+from world import FIRE_TEXT, FURTHER, LICHEN, TERRAIN, fire, place_name
 
 
 class Command(NamedTuple):
@@ -18,8 +18,6 @@ class Command(NamedTuple):
     @property
     def label(self):
         """The alternative to a learned meaning in an older save."""
-        if self.kind == "rename":
-            return "Rename campsite"
         if self.kind == "all":
             return "Trace expression"
         return "Ask the spirit"
@@ -37,16 +35,14 @@ QUESTIONS = (
     ("history", r"how has (.+?)(?:['’]s meaning)? changed"),
     ("all", r"trace (.+)"),
     ("meaning", r"what (?:does|do) (.+?) (?:mean|do)"),
-    ("teacher", r"who taught you (.+?)"),
+    ("teacher", r"who (?:taught you|(?:made|invented|created|came up with|taught)(?: the (?:words?|spell))?(?! (?:you|me|this|that|it|here)$)) (.+?)"),
 )
 
 
-# Who did it here: the fire's four steps and the lichen's colour. The memory kernel finds the latest.
+# Who did it here: lighting the fire, putting it out and the lichen's colour. The memory kernel finds the latest.
 DEEDS = (
     ("spark", r"who (?:lit|sparked|started|made) (?:the|this|that|a|our) fire"),
     ("douse", r"who put (?:out (?:the|this|that|our) fire|(?:the|this|that|our) fire out)"),
-    ("log", r"who (?:added|put on|brought) (?:a |the |that |more )?logs?(?: on the fire)?|who fed (?:the|this|our) fire"),
-    ("kindling", r"who (?:added|laid|brought|put in) (?:the )?kindling"),
     ("lichen", r"who (?:turned|made|coloured|colored|painted) (?:you|the lichen|the spirit|your lichen|my lichen)"
                r"(?: (?P<colour>[a-z]+))?"),
 )
@@ -55,15 +51,11 @@ DEEDS = (
 def command(text):
     """Recognize a whole command before applying aliases or splitting clauses.
 
-    Naming and speaking use the same rules. Preserve campsite names,
-    including punctuation that can be part of them.
+    Naming and speaking use the same rules.
     """
     text = place_name(text)
     text = text.strip(" .!?")
-    naming = re.fullmatch(r"(?:call|name|rename) (?:this|my|our) (?:place|(?:campsite|clearing|camp))(?: (.+))?", text, re.I)
-    if naming:
-        return Command("rename", (naming[1] or "").strip(' “”.!?"'))
-    # “Call this place …” renames a campsite. “Call it a day” ends the evening.
+    # “Call it a day” ends the evening.
     calling = (r"(?:(?:(?:let['’]s|i['’]ll|we['’]ll) )?(?:call|name) (?:that|it|this)|remember (?:that|it|this) as)"
                r"(?! (?:place|(?:campsite|clearing|camp))\b)(?! a (?:day|night)$) (.+)")
     spell = re.fullmatch(calling, text, re.I)
@@ -107,43 +99,26 @@ def command(text):
     return None
 
 
-DETERMINER = re.compile(r"^(a|an|the|some) ")
-# The fire's four sentences. Every other way of saying them, "light a fire" first, is taught.
-KINDLE, SPARK, FEED, DOUSE = "add kindling", "spark", "add log", "put out the fire"
-FIRE_WORDS = (KINDLE, SPARK, FEED, DOUSE)
-LIGHT = f"{KINDLE}, then {SPARK}"
-# Everyday words that lean toward something the spirit can do. It only ever guesses with them.
-HINTS = {
-    "fire": "flame flames burn warm warmth hot heat hearth campfire bonfire spark",
-}
-FILLER = frozenset("a the in up round put build hang lay pitch bring call add wear turn gather make".split())
+# What can happen here, in plain words. A color is the third: "turn silver".
+LIGHT, DOUSE = "light a fire", "put out the fire"
+# The one word every forest starts with, and its form. It shows how the rest are made, and stays as it is.
+SPARK = "spark"
+FIRST = SPARK + " at {P}"
 
 
-def lights_fire(words):
-    """Whether unfamiliar words ask for a fire."""
-    return bool(re.search(r"\b(?:light|start|kindle|make|build|get)\b.*\bfire\b|\bfire\b.*\b(?:going|lit)\b", words.lower()))
-
-
-def hints_at(words, idea):
-    """Whether unfamiliar words lean toward an action the spirit knows."""
-    told = set(idea.split()) - FILLER
-    leaning = told | {word for key in told & HINTS.keys() for word in HINTS[key].split()}
-    return bool(leaning & set(re.findall(r"[a-z]+", words.lower())))
 # Apply aliases in order, before adding the location or splitting a request.
 HEARD = [
     (re.compile(said, re.I), meant)
     for said, meant in (
         (r"^(please|can you|could you), *", r"\1 "),
-        # The kernel would read "add a log to the fire" as adding a "log to the fire".
-        (r"\badd (?:a |the )?(logs?|kindling) (?:on|onto|to) (?:the )?fire\b", r"add \1"),
         (r"\bcosy\b", "cozy"),
-        (r"\bfirepit\b", "fire pit"),
+        # “Make it blue” is how most people first ask for a color.
+        (rf"\b(?:make|turn|paint|colou?r) (?:it|you|yourself|the (?:lichen|spirit|trees)) ({'|'.join(sorted(map(re.escape, LICHEN), key=len, reverse=True))})\b", r"turn \1"),
         (r"\ball (?:of )?(?=(?:the|my|that|this)\b)", ""),
         (
             r" (?:from|in|on|round|around) (?:(?:the|my) )?(?:(?:middle|cent(?:er|re)) of )?(?:my (?:campsite|clearing|camp)|the (?:campsite|clearing|camp)|the middle|the ground)\b| in a (?:ring|circle)\b",
             "",
         ),
-        (r"\b(?:(?:small |little |big )?camp|(?:small|little|big) )fire\b(?! pit)", "fire"),
     )
 ]
 
@@ -156,32 +131,14 @@ def heard(text):
     return re.sub(r"  +", " ", text)
 
 
-def _ordinary_clause(clause):
-    line = clause.lower().strip(" .!?")
-    return re.sub(r"^(?:(?:can|could) you[, ]+)?(?:please[, ]+)?", "", line)
-
-
 def clarification(text, lost, preceding=0):
-    """An unfinished list or an unfamiliar detail of a known task can be rephrased."""
+    """An unfinished list can be rephrased."""
     parts = split(text.lower().strip(" .!?"))
-    detail = re.match(
-        r"^add (?:a |an |the )?(?:log|kindling)\s+",
-        _ordinary_clause(lost),
-    )
     # Explicit lists split at once. "and" chains are read one clause at a time.
     long_list = len(parts) > 2 or preceding >= 2
     possible_name = preceding and bare_name(lost)
-    if (long_list and not possible_name) or (detail and len(parts) > 1):
+    if long_list and not possible_name:
         return "I lost the thread. What shall we do first?"
-    if detail:
-        return "I’m not sure how to do that. Can you say it another way?"
-
-
-def next_step(mine):
-    """What would do something here now: lay kindling, spark it, then the spirit's own magic."""
-    if mine and fire(mine) in LIT:
-        return "turn " + ("gold" if mine.get("lichen", "green") != "gold" else "silver")
-    return SPARK if mine and mine.get("laid") else KINDLE
 
 
 def request_question(text):
@@ -198,13 +155,9 @@ def fire_advice(question, mine):
                                         question.subject):
         return None
     heat = fire(mine)
-    if heat in LIT:
+    if heat:
         return FIRE_TEXT[heat] + " Come closer."
-    if mine.get("laid"):
-        return "The kindling is ready. We could spark it."
-    if heat == "cold":
-        return "The ashes are cold. We could add kindling."
-    return "We could add kindling."
+    return "A spark would light one."
 
 
 # Every plain way to ask for what the spirit offers when it does not know: "I can tell you what I see here."
@@ -212,8 +165,8 @@ LOOKING = re.compile(r"(?:(?:please )?(?:look|tell me what you (?:can )?(?:see|h
                      r"(?: around)?(?: (?:from )?here)?(?: (?:right )?now)?(?:,? (?:please|(?:little |forest |lichen )?spirit))?")
 
 
-def conversation(text, *, mine=None, observation=None, about=None):
-    """Only for unresolved whole utterances. Explicit invention stays available."""
+def conversation(text, *, mine=None, observation=None, about=None, need=""):
+    """Only for unresolved whole utterances. Explicit invention stays available. What the fire needs comes before other advice."""
     line = place_name(text).casefold().strip(" .!?").replace("’", "'")
     if re.fullmatch(r"(?:hi|hello|hey|good (?:morning|evening))(?:,? (?:there|(?:little |forest |lichen )?spirit))?", line):
         return "Hello. I felt your footsteps through the moss."
@@ -229,7 +182,7 @@ def conversation(text, *, mine=None, observation=None, about=None):
         return "A little taller since the rain. How good to see you."
     if re.fullmatch(r"how (?:do|can) (?:i|we) (?:teach(?: you)?(?: a (?:new )?spell)?|"
                     r"(?:make|create|invent) a (?:new )?spell)", line):
-        return "Whisper a name and what it means, like “dewbell means turn yellow”."
+        return "Whisper a name and what it means, like “spark means light a fire”."
     if re.fullmatch(r"how (?:do|can) (?:i|we) (?:build on|add to|adapt|weave) "
                     r"(?:(?:their|this|that|another|a) (?:spell|phrase)|(?:their|those) words)", line):
         # Give a whole lesson as the example. Quoting just the steps could invite a cast.
@@ -240,10 +193,11 @@ def conversation(text, *, mine=None, observation=None, about=None):
                 "The book will show the words yours was woven from.")
     if re.fullmatch(r"(?:any |show me (?:some )?|give me (?:some )?)?ideas|"
                     r"what (?:can|shall|could|should) (?:we|i) do(?: here| next)?", line):
-        return (f"You could try “{next_step(mine)}”." +
-                (" Or make up a word, and tell me what it means." if mine and fire(mine) in LIT else ""))
+        return need or f"You could try “{SPARK}”."
     if line in ("help", "what can you do", "what do you know", "how do i play"):
-        return "Tell me what you’d like to change here. If we like what happens, we can give it a name."
+        return need or "Tell me what you’d like to change here. If we like what happens, we can give it a name."
+    if re.match(r"(?:let's )?(?:call|name|rename) (?:this|my|our) (?:place|campsite|clearing|camp)\b", line):
+        return "A place keeps its first name."
     if line in ("yes", "no", "okay", "ok", "great", "oh", "nice", "beautiful") or line.startswith("that's "):
         return "I’m listening."
     if mine:
@@ -268,7 +222,7 @@ def conversation(text, *, mine=None, observation=None, about=None):
     if re.match(r"^(?:i|we)\s", line) and re.search(r"[,.;]|\bthen\b", line):
         return "I couldn’t follow all of that. What shall we do first?"
     if re.match(r"^(?:who|what|where|why|when|how|is there|are you|do you|does this|can you|could you|can i|can we)\b", line) or text.rstrip().endswith("?"):
-        return "I don’t know. I can tell you what I see here."
+        return need or "I don’t know. I can tell you what I see here."
     return None
 
 
@@ -280,7 +234,7 @@ def bare_name(text):
 
 
 def ordinary_word(name):
-    return name in {"fire", "wood", "water", "log", "hearth", "forest", "spirit"}
+    return name in {"fire", "hearth", "forest", "spirit"}
 
 
 def correction(text, steps):
@@ -344,21 +298,13 @@ def joined(phrases):
 
 
 def split(text, names=()):
-    """Split one level of a compound request, never inside a taught name. Carry the preceding verb over to bare objects."""
-
-    def alone(part):
-        return DETERMINER.sub("", part.split(" and ")[0]) in FUEL
-
+    """Split one level of a compound request, never inside a taught name."""
     parts = [p for p in STEP.split(text) if p]
     if len(parts) == 1 and " and " in text:
         kept = text
         for name in names:
             kept = re.sub(rf"\b{re.escape(name)}\b", name.replace(" and ", " \0 "), kept)
         parts = [p.replace(" \0 ", " and ") for p in kept.split(" and ", 1)]
-    for n in range(1, len(parts)):
-        if alone(parts[n]):
-            said = parts[n - 1].split(" ")[:1]
-            parts[n] = f"{said[-1]} {parts[n]}"
     return parts
 
 
@@ -386,12 +332,16 @@ def plain(form, mine):
 def describe(steps):
     def step_text(step):
         tool, item = step["tool"], step["thing"]
-        if tool == "add":
-            return FEED if item.removesuffix("s") == "log" else f"add {item}"
         if tool == "spark":
-            return SPARK
+            return LIGHT
         if tool == "tint":
             return f"turn {item}"
         return DOUSE
 
     return ", then ".join(map(step_text, steps))
+
+
+def names_color(text):
+    """Whether any of these words is a color. Someone who says one is asking for it, whatever else they say."""
+    words = f" {re.sub(r'[^a-z ]', ' ', text.lower())} "
+    return any(f" {color} " in words for color in LICHEN)

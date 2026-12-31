@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "name": "undo-older-spell",
-  "about": "Undo uncovers an older spell. A question asked across the undo can't tell which words it meant, the caster still remembers the words, and a newcomer hears about the older spell.",
+  "name": "greeting-overtaken",
+  "about": "A question about a greeting, held while someone casts another spell, can't tell which words it meant. Later an operator withdraws the words two visitors were greeted with: the greeting leaves the page, and neither visitor can be told of them.",
   "steps": [
     { "do":"open", "as":"fern",
       "see": {
@@ -22,7 +22,6 @@
         "fern.sky": [],
         "fern.text": "",
         "fern.threads": "",
-        "fern.undo": false,
         "fern.visitor": null,
         "forest.fires": 0,
         "forest.over": null,
@@ -30,41 +29,29 @@
       } },
     { "do":"say", "as":"fern", "text":"Golden Hollow",
       "see": {
-        "fern.focus": "text",
-        "fern.job": "The pine campsite",
-        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "fern.focus": "pit",
+        "fern.line": "",
         "fern.mode": "say",
         "fern.placard": "Golden Hollow",
-        "fern.scene": "Golden Hollow. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.send": "Ask",
+        "fern.scene": "Golden Hollow. The old trees are still. Here: nothing yet. The spirit keeps to the trees.",
+        "fern.send": "",
         "forest.Golden Hollow.fire": null,
         "forest.Golden Hollow.last": null,
-        "forest.Golden Hollow.logs": 3,
-        "forest.Golden Hollow.look": "The old pines are still.",
-        "forest.Golden Hollow.sequence": null,
+        "forest.Golden Hollow.look": "The old trees are still.",
         "forest.Golden Hollow.things": [],
         "fern.posts": ["enter"]
       } },
-    { "do":"say", "as":"fern", "text":"add kindling",
-      "see": {
-        "fern.job": "Kindling waits in the pit.",
-        "fern.line": "I added kindling.",
-        "fern.scene": "Golden Hollow. The old pines are still. Kindling waits in the pit. Here: fire pit. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.undo": true,
-        "forest.Golden Hollow.last": {"id":1,"status":"merged","line":"I added kindling.","undoable":1},
-        "forest.Golden Hollow.look": "The old pines are still. Kindling waits in the pit.",
-        "forest.Golden Hollow.things": ["fire pit"],
-        "fern.posts": ["say"]
-      } },
     { "do":"say", "as":"fern", "text":"spark",
       "see": {
-        "fern.job": "The kindling is catching.",
-        "fern.line": "I sparked the fire.",
-        "fern.scene": "Golden Hollow. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
-        "forest.Golden Hollow.fire": "kindling",
-        "forest.Golden Hollow.last": {"id":2,"status":"merged","line":"I sparked the fire.","undoable":2},
-        "forest.Golden Hollow.look": "The old pines are still. The kindling is catching.",
-        "forest.Golden Hollow.sequence": "add kindling, then spark",
+        "fern.focus": "text",
+        "fern.job": "The fire is burning.",
+        "fern.line": "“spark”\nlight a fire\nWhat word should put it out?",
+        "fern.scene": "Golden Hollow. The old trees are still. The fire burns steadily. Here: fire pit.",
+        "fern.send": "Ask",
+        "forest.Golden Hollow.fire": "burning",
+        "forest.Golden Hollow.last": {"id":1,"status":"merged","line":"What word should put it out?"},
+        "forest.Golden Hollow.look": "The old trees are still. The fire burns steadily.",
+        "forest.Golden Hollow.things": ["fire pit"],
         "forest.fires": 1,
         "fern.posts": ["say"]
       } },
@@ -76,24 +63,21 @@
         "fern.mode": "confirm",
         "fern.picks": ["Yes","No thanks"],
         "fern.send": "Reply",
-        "fern.undo": false,
         "fern.posts": ["say"]
       } },
     { "do":"press", "as":"fern", "button":"Yes",
       "see": {
         "fern.draft": null,
         "fern.focus": "body",
-        "fern.job": "The kindling is catching.",
+        "fern.job": "The fire is burning.",
         "fern.line": "I learned “goldleaf”\nturn gold\nThe lichen turned gold.",
         "fern.mode": "say",
         "fern.picks": [],
-        "fern.scene": "Golden Hollow. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "fern.scene": "Golden Hollow. The old trees are still. The spirit glows gold. The fire burns steadily. Here: fire pit.",
         "fern.send": "Ask",
         "fern.threads": "gold",
-        "fern.undo": true,
-        "forest.Golden Hollow.last": {"id":3,"status":"merged","line":"The lichen turned gold.","undoable":3},
-        "forest.Golden Hollow.look": "The old pines are still. The spirit glows gold. The kindling is catching.",
-        "forest.Golden Hollow.sequence": null,
+        "forest.Golden Hollow.last": {"id":2,"status":"merged","line":"The lichen turned gold."},
+        "forest.Golden Hollow.look": "The old trees are still. The spirit glows gold. The fire burns steadily.",
         "fern.posts": ["confirm"]
       } },
     { "do":"say", "as":"fern", "text":"starfall means turn silver",
@@ -105,23 +89,21 @@
         "fern.mode": "confirm",
         "fern.picks": ["Yes","No thanks"],
         "fern.send": "Reply",
-        "fern.undo": false,
         "fern.posts": ["say"]
       } },
     { "do":"press", "as":"fern", "button":"Yes",
       "see": {
         "fern.draft": null,
         "fern.focus": "body",
-        "fern.job": "The kindling is catching.",
+        "fern.job": "The fire is burning.",
         "fern.line": "I learned “starfall”\nturn silver\nThe lichen turned silver.",
         "fern.mode": "say",
         "fern.picks": [],
-        "fern.scene": "Golden Hollow. The old pines are still. The spirit glows silver. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "fern.scene": "Golden Hollow. The old trees are still. The spirit glows silver. The fire burns steadily. Here: fire pit.",
         "fern.send": "Ask",
         "fern.threads": "silver",
-        "fern.undo": true,
-        "forest.Golden Hollow.last": {"id":4,"status":"merged","line":"The lichen turned silver.","undoable":4},
-        "forest.Golden Hollow.look": "The old pines are still. The spirit glows silver. The kindling is catching.",
+        "forest.Golden Hollow.last": {"id":3,"status":"merged","line":"The lichen turned silver."},
+        "forest.Golden Hollow.look": "The old trees are still. The spirit glows silver. The fire burns steadily.",
         "fern.posts": ["confirm"]
       } },
     { "do":"open", "as":"moss",
@@ -143,17 +125,16 @@
         "moss.sky": [],
         "moss.text": "",
         "moss.threads": "",
-        "moss.undo": false,
         "moss.visitor": null
       } },
     { "do":"say", "as":"moss", "text":"Golden Hollow",
       "see": {
         "moss.focus": "text",
-        "moss.job": "The kindling is catching.",
-        "moss.line": "Someone turned my lichen silver. I remember the words they used. The kindling is catching.",
+        "moss.job": "The fire is burning.",
+        "moss.line": "Someone turned my lichen silver. I remember the words they used. The fire burns steadily.",
         "moss.mode": "say",
         "moss.placard": "Golden Hollow",
-        "moss.scene": "Golden Hollow. The old pines are still. The spirit glows silver. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "moss.scene": "Golden Hollow. The old trees are still. The spirit glows silver. The fire burns steadily. Here: fire pit.",
         "moss.send": "Ask",
         "moss.threads": "silver",
         "moss.posts": ["enter"]
@@ -182,17 +163,16 @@
         "ash.sky": [],
         "ash.text": "",
         "ash.threads": "",
-        "ash.undo": false,
         "ash.visitor": null
       } },
     { "do":"say", "as":"ash", "text":"Golden Hollow",
       "see": {
         "ash.focus": "text",
-        "ash.job": "The kindling is catching.",
-        "ash.line": "Someone turned my lichen silver. I remember the words they used. The kindling is catching.",
+        "ash.job": "The fire is burning.",
+        "ash.line": "Someone turned my lichen silver. I remember the words they used. The fire burns steadily.",
         "ash.mode": "say",
         "ash.placard": "Golden Hollow",
-        "ash.scene": "Golden Hollow. The old pines are still. The spirit glows silver. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "ash.scene": "Golden Hollow. The old trees are still. The spirit glows silver. The fire burns steadily. Here: fire pit.",
         "ash.send": "Ask",
         "ash.threads": "silver",
         "ash.posts": ["enter"]
@@ -209,20 +189,20 @@
         "ash.send": "Ask (disabled)",
         "ash.posts": ["say"]
       } },
-    { "do":"press", "as":"fern", "button":"Undo",
+    { "do":"say", "as":"fern", "text":"goldleaf",
       "see": {
-        "ash.scene": "Golden Hollow. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "ash.scene": "Golden Hollow. The old trees are still. The spirit glows gold. The fire burns steadily. Here: fire pit.",
         "ash.threads": "gold",
-        "fern.line": "I’ve put it back the way it was. I still remember the words.",
-        "fern.scene": "Golden Hollow. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "fern.focus": "text",
+        "fern.line": "“goldleaf”\nturn gold\nThe lichen turned gold.",
+        "fern.scene": "Golden Hollow. The old trees are still. The spirit glows gold. The fire burns steadily. Here: fire pit.",
         "fern.threads": "gold",
-        "fern.undo": false,
-        "forest.Golden Hollow.last": {"id":4,"status":"undone","line":"That change was taken back.","undoable":null},
-        "forest.Golden Hollow.look": "The old pines are still. The spirit glows gold. The kindling is catching.",
-        "moss.line": "The old pines are still. The spirit glows gold. The kindling is catching.",
-        "moss.scene": "Golden Hollow. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "forest.Golden Hollow.last": {"id":4,"status":"merged","line":"The lichen turned gold."},
+        "forest.Golden Hollow.look": "The old trees are still. The spirit glows gold. The fire burns steadily.",
+        "moss.line": "The lichen turned gold.",
+        "moss.scene": "Golden Hollow. The old trees are still. The spirit glows gold. The fire burns steadily. Here: fire pit.",
         "moss.threads": "gold",
-        "fern.posts": ["undo"]
+        "fern.posts": ["say"]
       } },
     { "do":"release", "as":"ash", "path":"say",
       "see": {
@@ -231,14 +211,32 @@
         "ash.send": "Ask",
         "ash.text": ""
       } },
-    { "do":"say", "as":"moss", "text":"What does that mean?",
+    { "do":"reload", "as":"ash",
       "see": {
-        "moss.line": "Which words do you mean?",
-        "moss.posts": ["say"]
+        "ash.focus": "body",
+        "ash.line": "Welcome back to Golden Hollow. The fire’s warm. Come sit with me. Someone turned my lichen gold. I remember the words they used."
+      } },
+    { "do":"reload", "as":"moss",
+      "see": {
+        "moss.focus": "body",
+        "moss.line": "Welcome back to Golden Hollow. The fire’s warm. Come sit with me. Someone turned my lichen gold. I remember the words they used."
       } },
     { "do":"say", "as":"moss", "text":"What words did they use?",
       "see": {
+        "moss.focus": "text",
         "moss.line": "Someone turned my lichen gold. They said “goldleaf”.",
+        "moss.posts": ["say"]
+      } },
+    { "do":"withdraw", "text":"goldleaf",
+      "see": {
+        "ash.line": "The old trees are still. The spirit glows gold. The fire burns steadily.",
+        "moss.line": "The old trees are still. The spirit glows gold. The fire burns steadily."
+      } },
+    { "do":"wait", "ms":2500,
+      "see": {} },
+    { "do":"say", "as":"moss", "text":"What does that mean?",
+      "see": {
+        "moss.line": "Which words do you mean?",
         "moss.posts": ["say"]
       } }
   ]

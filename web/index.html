@@ -111,11 +111,12 @@
   </defs>
   <g id="woods"></g><g id="glades"></g>
 </svg></div>
-<button id="placard" hidden title="Rename this campsite">
+<div id="placard" hidden>
   <svg viewBox="0 0 32 21" aria-hidden="true"><path id="spray" d="M31 11Q17 11 3 2Q8 12 17 10Q14 12 8 14Q16 17 21 11L30 12ZM25 11Q20 10 18 2Q25 5 25 11M28 11Q22 11 19 19Q25 18 28 11"/></svg>
   <span dir="auto"></span>
   <svg viewBox="0 0 32 21" aria-hidden="true"><use href="#spray"/></svg>
-</button>
+</div>
+<button id="pit" hidden aria-label="Dead campfire" title="Dead campfire"></button>
 <button id="listen" hidden aria-label="Ask the lichen spirit what it sees" title="Ask the lichen spirit what it sees" aria-controls="line"></button>
 <button id="folio" hidden aria-label="Living Chronicle" aria-haspopup="dialog" title="Living Chronicle">
   <svg viewBox="0 0 60 52" aria-hidden="true">
@@ -163,7 +164,6 @@
     <svg class="spark-mark" aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M10 0Q11 10 19 12Q11 13 10 24Q9 14 1 12Q9 10 10 0M20 0Q20 4 24 5Q20 5 20 10Q19 5 16 5Q19 4 20 0"/></svg>
     <div id="job">Finding the forest…</div>
     <span id="connection" role="status" hidden>Reconnecting…</span>
-    <button id="undo" type="button" title="Undo your last change here. Shared words stay." hidden>Undo</button>
   </div>
   <div id="words"><div id="line" tabindex="-1" aria-live="polite" aria-atomic="true"></div></div>
   <div id="choices" hidden>

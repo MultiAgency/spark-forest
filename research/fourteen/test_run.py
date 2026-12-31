@@ -62,15 +62,15 @@ class Reliability(unittest.TestCase):
     def test_descendant_effect_across_study_sites(self):
         from actions import resolve as apply_steps
         from language import describe
-        from world import logs, unsettled
+        from world import unsettled
 
         now = 1800000000
-        light = [{"tool": "add", "thing": "kindling"}, {"tool": "spark", "thing": "fire"}]
+        light = [{"tool": "spark", "thing": "fire"}]
         copper = {"tool": "tint", "thing": "copper"}
         parent = [*light, {"tool": "tint", "thing": "silver"}]
         descendant = [*light, copper, *parent]
-        self.assertEqual(describe(parent), "add kindling, then spark, then turn silver")
-        self.assertEqual(describe(descendant), "add kindling, then spark, then turn copper, then " + describe(parent))
+        self.assertEqual(describe(parent), "light a fire, then turn silver")
+        self.assertEqual(describe(descendant), "light a fire, then turn copper, then " + describe(parent))
 
         fresh = unsettled(0)
         familiar = apply_steps(fresh, parent, now)
@@ -80,7 +80,6 @@ class Reliability(unittest.TestCase):
                 result = apply_steps(site, parent, now)
                 self.assertEqual(result["things"], ["fire pit"])
                 self.assertEqual(result["lichen"], "silver")
-                self.assertEqual(logs(result, now), 3)
                 self.assertEqual(result == site, setting == "familiar")
                 self.assertEqual(apply_steps(site, descendant, now), result)
 

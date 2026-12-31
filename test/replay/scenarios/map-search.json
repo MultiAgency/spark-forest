@@ -22,7 +22,6 @@
         "fern.sky": [],
         "fern.text": "",
         "fern.threads": "",
-        "fern.undo": false,
         "fern.visitor": null,
         "forest.fires": 0,
         "forest.over": null,
@@ -30,18 +29,15 @@
       } },
     { "do":"say", "as":"fern", "text":"Mosswood",
       "see": {
-        "fern.focus": "text",
-        "fern.job": "The pine campsite",
-        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "fern.focus": "pit",
+        "fern.line": "",
         "fern.mode": "say",
         "fern.placard": "Mosswood",
-        "fern.scene": "Mosswood. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.send": "Ask",
+        "fern.scene": "Mosswood. The old trees are still. Here: nothing yet. The spirit keeps to the trees.",
+        "fern.send": "",
         "forest.Mosswood.fire": null,
         "forest.Mosswood.last": null,
-        "forest.Mosswood.logs": 3,
-        "forest.Mosswood.look": "The old pines are still.",
-        "forest.Mosswood.sequence": null,
+        "forest.Mosswood.look": "The old trees are still.",
         "forest.Mosswood.things": [],
         "fern.posts": ["enter"]
       } },
@@ -64,24 +60,20 @@
         "moss.sky": [],
         "moss.text": "",
         "moss.threads": "",
-        "moss.undo": false,
         "moss.visitor": null
       } },
     { "do":"say", "as":"moss", "text":"Mosswoods",
       "see": {
         "forest.Mosswoods.fire": null,
         "forest.Mosswoods.last": null,
-        "forest.Mosswoods.logs": 3,
         "forest.Mosswoods.look": "Pale birches lean in to listen.",
-        "forest.Mosswoods.sequence": null,
         "forest.Mosswoods.things": [],
-        "moss.focus": "text",
-        "moss.job": "The birch campsite",
-        "moss.line": "Pale birches lean in to listen.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "moss.focus": "pit",
+        "moss.line": "",
         "moss.mode": "say",
         "moss.placard": "Mosswoods",
-        "moss.scene": "Mosswoods. Pale birches lean in to listen. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "moss.send": "Ask",
+        "moss.scene": "Mosswoods. Pale birches lean in to listen. Here: nothing yet. The spirit keeps to the trees.",
+        "moss.send": "",
         "moss.posts": ["enter"]
       } },
     { "do":"open", "as":"ash",
@@ -103,41 +95,34 @@
         "ash.sky": [],
         "ash.text": "",
         "ash.threads": "",
-        "ash.undo": false,
         "ash.visitor": null
       } },
     { "do":"say", "as":"ash", "text":"Thicket",
       "see": {
-        "ash.focus": "text",
-        "ash.job": "The meadow",
-        "ash.line": "The stars come low over the meadow.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "ash.focus": "pit",
+        "ash.line": "",
         "ash.mode": "say",
         "ash.placard": "Thicket",
-        "ash.scene": "Thicket. The stars come low over the meadow. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "ash.send": "Ask",
+        "ash.scene": "Thicket. The stars come low over the meadow. Here: nothing yet. The spirit keeps to the trees.",
+        "ash.send": "",
         "forest.Thicket.fire": null,
         "forest.Thicket.last": null,
-        "forest.Thicket.logs": 3,
         "forest.Thicket.look": "The stars come low over the meadow.",
-        "forest.Thicket.sequence": null,
         "forest.Thicket.things": [],
         "ash.posts": ["enter"]
       } },
     { "do":"press", "as":"ash", "button":"Map",
       "see": {
         "ash.focus": "query",
-        "ash.job": "",
-        "ash.line": "",
         "ash.map": "You are here.",
-        "ash.placard": "",
-        "ash.send": ""
+        "ash.placard": ""
       } },
     { "do":"type", "as":"ash", "text":"mosswood", "field":"Campsite name",
       "see": {} },
     { "do":"key", "as":"ash", "key":"Enter",
       "see": {
         "ash.focus": "g",
-        "ash.map": "Mosswood\nA pine campsite. No fire here yet."
+        "ash.map": "Mosswood\nA pine campsite. No fire here."
       } },
     { "do":"type", "as":"ash", "text":"Mosswoods", "field":"Campsite name",
       "see": {
@@ -147,22 +132,17 @@
     { "do":"key", "as":"ash", "key":"Enter",
       "see": {
         "ash.focus": "g",
-        "ash.map": "Mosswoods\nA birch campsite. No fire here yet."
+        "ash.map": "Mosswoods\nA birch campsite. No fire here."
       } },
     { "do":"press", "as":"ash", "button":"Enter Mosswoods",
       "see": {
-        "ash.focus": "text",
-        "ash.job": "The birch campsite",
-        "ash.line": "Pale birches lean in to listen.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "ash.focus": "pit",
         "ash.map": "",
         "ash.placard": "Mosswoods",
-        "ash.scene": "Mosswoods. Pale birches lean in to listen. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "ash.send": "Ask",
+        "ash.scene": "Mosswoods. Pale birches lean in to listen. Here: nothing yet. The spirit keeps to the trees.",
         "forest.Thicket.fire": null,
         "forest.Thicket.last": null,
-        "forest.Thicket.logs": null,
         "forest.Thicket.look": null,
-        "forest.Thicket.sequence": null,
         "forest.Thicket.things": null,
         "ash.posts": ["enter"]
       } },
@@ -173,11 +153,8 @@
     { "do":"press", "as":"ash", "button":"Map",
       "see": {
         "ash.focus": "query",
-        "ash.job": "",
-        "ash.line": "",
         "ash.map": "You are here.",
-        "ash.placard": "",
-        "ash.send": ""
+        "ash.placard": ""
       } }
   ]
 }

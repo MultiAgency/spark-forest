@@ -2,6 +2,10 @@
   "version": 1,
   "name": "lost-connection",
   "about": "The connection drops while a visitor is typing. The draft stays, sending waits, and nothing is sent twice. A failing keeper and a busy worker are told apart from a lost connection. A hidden tab stops asking, and catches up when it is shown again.",
+  "words": {
+    "frost": "turn silver",
+    "acorn": "turn copper"
+  },
   "steps": [
     { "do":"open", "as":"fern",
       "see": {
@@ -22,7 +26,6 @@
         "fern.sky": [],
         "fern.text": "",
         "fern.threads": "",
-        "fern.undo": false,
         "fern.visitor": null,
         "forest.fires": 0,
         "forest.over": null,
@@ -30,30 +33,30 @@
       } },
     { "do":"say", "as":"fern", "text":"Fern",
       "see": {
-        "fern.focus": "text",
-        "fern.job": "The pine campsite",
-        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "fern.focus": "pit",
+        "fern.line": "",
         "fern.mode": "say",
         "fern.placard": "Fern",
-        "fern.scene": "Fern. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.send": "Ask",
+        "fern.scene": "Fern. The old trees are still. Here: nothing yet. The spirit keeps to the trees.",
+        "fern.send": "",
         "forest.Fern.fire": null,
         "forest.Fern.last": null,
-        "forest.Fern.logs": 3,
-        "forest.Fern.look": "The old pines are still.",
-        "forest.Fern.sequence": null,
+        "forest.Fern.look": "The old trees are still.",
         "forest.Fern.things": [],
         "fern.posts": ["enter"]
       } },
-    { "do":"say", "as":"fern", "text":"add kindling",
+    { "do":"say", "as":"fern", "text":"spark",
       "see": {
-        "fern.job": "Kindling waits in the pit.",
-        "fern.line": "I added kindling.",
-        "fern.scene": "Fern. The old pines are still. Kindling waits in the pit. Here: fire pit. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.undo": true,
-        "forest.Fern.last": {"id":1,"status":"merged","line":"I added kindling.","undoable":1},
-        "forest.Fern.look": "The old pines are still. Kindling waits in the pit.",
+        "fern.focus": "text",
+        "fern.job": "The fire is burning.",
+        "fern.line": "“spark”\nlight a fire\nWhat word should put it out?",
+        "fern.scene": "Fern. The old trees are still. The fire burns steadily. Here: fire pit.",
+        "fern.send": "Ask",
+        "forest.Fern.fire": "burning",
+        "forest.Fern.last": {"id":1,"status":"merged","line":"What word should put it out?"},
+        "forest.Fern.look": "The old trees are still. The fire burns steadily.",
         "forest.Fern.things": ["fire pit"],
+        "forest.fires": 1,
         "fern.posts": ["say"]
       } },
     { "do":"offline", "as":"fern",
@@ -64,25 +67,27 @@
         "fern.reconnecting": true,
         "fern.send": "Ask (disabled)"
       } },
-    { "do":"type", "as":"fern", "text":"add kindling",
+    { "do":"type", "as":"fern", "text":"spark",
       "see": {
-        "fern.text": "add kindling"
+        "fern.send": "Cast (disabled)",
+        "fern.text": "spark"
       } },
     { "do":"key", "as":"fern", "key":"Enter",
       "see": {} },
     { "do":"online", "as":"fern",
       "see": {
-        "fern.job": "Kindling waits in the pit.",
+        "fern.job": "The fire is burning.",
         "fern.reconnecting": false,
-        "fern.send": "Ask"
+        "fern.send": "Cast"
       } },
     { "do":"wait", "ms":2000,
       "see": {} },
     { "do":"key", "as":"fern", "key":"Enter",
       "see": {
-        "fern.line": "It's like that already.",
+        "fern.line": "The fire is already lit.",
+        "fern.send": "Ask",
         "fern.text": "",
-        "forest.Fern.last": {"id":2,"status":"merged","line":"It's like that already.","undoable":1},
+        "forest.Fern.last": {"id":2,"status":"merged","line":"The fire is already lit."},
         "fern.posts": ["say"]
       } },
     { "do":"fail", "as":"fern", "path":"forest", "times":3,"status":503,
@@ -94,19 +99,16 @@
     { "do":"say", "as":"fern", "text":"spark",
       "see": {
         "fern.line": "I couldn't do that.",
+        "fern.send": "Cast",
         "fern.text": "spark",
         "fern.posts": ["say"]
       } },
     { "do":"say", "as":"fern", "text":"spark",
       "see": {
-        "fern.job": "The kindling is catching.",
-        "fern.line": "I sparked the fire.",
-        "fern.scene": "Fern. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "fern.line": "The fire is already lit.",
+        "fern.send": "Ask",
         "fern.text": "",
-        "forest.Fern.fire": "kindling",
-        "forest.Fern.last": {"id":3,"status":"merged","line":"I sparked the fire.","undoable":3},
-        "forest.Fern.look": "The old pines are still. The kindling is catching.",
-        "forest.fires": 1,
+        "forest.Fern.last": {"id":3,"status":"merged","line":"The fire is already lit."},
         "fern.posts": ["say"]
       } },
     { "do":"hide", "as":"fern",
@@ -130,51 +132,49 @@
         "moss.sky": [],
         "moss.text": "",
         "moss.threads": "",
-        "moss.undo": false,
         "moss.visitor": null
       } },
     { "do":"say", "as":"moss", "text":"Fern",
       "see": {
         "moss.focus": "text",
-        "moss.job": "The kindling is catching.",
-        "moss.line": "The old pines are still.\nThe kindling is catching.\nWhat shall we do?",
+        "moss.job": "The fire is burning.",
+        "moss.line": "The old trees are still.\nThe fire burns steadily.\nWhat shall we do?",
         "moss.mode": "say",
         "moss.placard": "Fern",
-        "moss.scene": "Fern. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "moss.scene": "Fern. The old trees are still. The fire burns steadily. Here: fire pit.",
         "moss.send": "Ask",
         "moss.posts": ["enter"]
       } },
-    { "do":"say", "as":"moss", "text":"add log",
+    { "do":"say", "as":"moss", "text":"frost",
       "see": {
-        "forest.Fern.last": {"id":4,"status":"merged","line":"I added a log. The new log is catching.","undoable":4},
-        "forest.Fern.logs": 2,
-        "forest.Fern.sequence": "spark, then add log",
-        "moss.line": "I added a log. The new log is catching.",
-        "moss.undo": true,
+        "forest.Fern.last": {"id":4,"status":"merged","line":"The lichen turned silver."},
+        "forest.Fern.look": "The old trees are still. The spirit glows silver. The fire burns steadily.",
+        "moss.line": "“frost”\nturn silver\nThe lichen turned silver.",
+        "moss.scene": "Fern. The old trees are still. The spirit glows silver. The fire burns steadily. Here: fire pit.",
+        "moss.threads": "silver",
         "moss.posts": ["say"]
       } },
     { "do":"wait", "ms":4000,
       "see": {} },
     { "do":"show", "as":"fern",
       "see": {
-        "fern.line": "Someone added a log.",
-        "fern.undo": false
+        "fern.line": "The lichen turned silver.",
+        "fern.scene": "Fern. The old trees are still. The spirit glows silver. The fire burns steadily. Here: fire pit.",
+        "fern.threads": "silver"
       } },
     { "do":"stall",
       "see": {} },
-    { "do":"say", "as":"fern", "text":"add log",
+    { "do":"say", "as":"fern", "text":"acorn",
       "see": {
         "fern.busy": true,
         "fern.line": "Watch.",
         "fern.send": "Ask (disabled)",
-        "forest.Fern.last": {"id":5,"status":"open","line":null,"undoable":null},
-        "forest.Fern.sequence": null,
-        "moss.undo": false,
+        "forest.Fern.last": {"id":5,"status":"open","line":null},
         "fern.posts": ["say"]
       } },
-    { "do":"say", "as":"moss", "text":"add log",
+    { "do":"say", "as":"moss", "text":"frost",
       "see": {
-        "forest.Fern.last": {"id":6,"status":"open","line":null,"undoable":null},
+        "forest.Fern.last": {"id":6,"status":"open","line":null},
         "moss.busy": true,
         "moss.line": "Watch.",
         "moss.send": "Ask (disabled)",
@@ -183,17 +183,12 @@
     { "do":"resume",
       "see": {
         "fern.busy": false,
-        "fern.line": "I added a log. The new log is catching.",
-        "fern.scene": "Fern. The old pines are still. The kindling is catching. Here: fire pit. No dry wood is left nearby.",
+        "fern.line": "“acorn”\nturn copper\nThe lichen turned copper.",
         "fern.send": "Ask",
-        "forest.Fern.last": {"id":6,"status":"merged","line":"I added a log. The new log is catching.","undoable":6},
-        "forest.Fern.logs": 0,
-        "forest.Fern.sequence": "spark, then add log, then add log, then add log",
+        "forest.Fern.last": {"id":6,"status":"merged","line":"The lichen turned silver."},
         "moss.busy": false,
-        "moss.line": "I added a log. The new log is catching.",
-        "moss.scene": "Fern. The old pines are still. The kindling is catching. Here: fire pit. No dry wood is left nearby.",
-        "moss.send": "Ask",
-        "moss.undo": true
+        "moss.line": "“frost”\nturn silver\nThe lichen turned silver.",
+        "moss.send": "Ask"
       } },
     { "do":"wait", "ms":2000,
       "see": {} }

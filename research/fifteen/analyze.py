@@ -1,6 +1,5 @@
 """Count later use separately from learning and immediate confirmation."""
 
-from world import FIRE_TEXT
 
 SCHEDULES = {"return": (0, 0, 0, 0, 0, 5), "rotate": tuple(range(6))}
 BUDGET = sum(map(len, SCHEDULES.values())) * 8 * 2  # Eight turns, one retry each.
@@ -38,7 +37,7 @@ def measures(events):
 
 
 def validate(data):
-    from research.twelve.analyze import validate_attempts
+    from research.twelve.analyze import STAGES, validate_attempts
 
     visits = []
     if set(data["forests"]) != set(SCHEDULES):
@@ -60,7 +59,7 @@ def validate(data):
                     raise ValueError("Decision after departure")
                 # Each evening takes at most eight seconds. A warm hearth cannot cool between turns.
                 before, outcome, fed = e.get("before"), e.get("outcome"), e.get("fed", False)
-                if e["move"] != "missing" and ((before is not None and before not in FIRE_TEXT) or
+                if e["move"] != "missing" and ((before is not None and before not in STAGES) or
                                                (before not in (None, "cold")) != lit):
                     raise ValueError("Inconsistent fire before move")
                 if outcome is not None and (e["move"] not in ("say", "confirm") or

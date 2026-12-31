@@ -5,19 +5,27 @@
 Enter a **campsite name**, such as “Mosslight”. A new name creates a shared
 campsite. An existing name takes you back to it. The forest asks once what to call you; you can skip that.
 
-Anyone who finds a campsite can rename it, tend its fire, change the color
+Anyone who finds a campsite can tend its fire, change the color
 of the lichen or teach the spirit a spell. Remember the campsite’s name
 to return from any browser.
 
 ## What will become of these woods?
 
-Say “add kindling”, then “spark”. By firelight, try “turn yellow”.
-When the lichen changes color, say “let’s call that hello”. The spirit
-checks its understanding. Say **yes** to share the spell, **no** to let it
-go, or tell the spirit what you meant. Naming a demonstration never repeats it.
+A new campsite has a dead campfire and nobody to talk to. Touch the campfire. That is the spark:
+the fire lights, and a lichen spirit comes out of the trees.
+
+Only words act here, and the forest starts with one. “Spark” means “light a fire”.
+Everything else waits for someone to make a word for it.
+
+The spirit then asks for a word to put the fire out. Say one the forest knows, or make up another:
+whatever you say next can be that word, and from then on it works for everyone.
+
+There is more to name. By firelight, say “turn yellow”. The spirit knows what that is, but not the word for it.
+Call it “hello”. The spirit checks its understanding. Say **yes** to share the word, **no** to let it
+go, or tell the spirit what you meant.
 When someone says “hello” by another fire, the lichen there turns yellow too.
 
-If the spirit asks for a definition, say the steps in order, such as “turn gold, then add log”.
+If the spirit asks for a definition, say the steps in order, such as “turn gold, then put out the fire”.
 Say “yes” to remember it for the whole forest and try it here.
 Now someone else can use those words, even in another campsite. Tap the spirit to
 hear what it sees. Open **Spells** in the
@@ -39,9 +47,8 @@ The spirit keeps commands like “trace moon glow” available to everyone. If a
 what the lesson would do. Choose **Use lesson**, choose the command or cancel.
 Nothing happens until you choose.
 
-**Undo** appears beside the fire status after you change the campsite. Use it
-once while your turn is still the latest here. Leaving the campsite or reloading
-ends the offer. Everyone sees the campsite restored. The spirit keeps the lesson.
+Nothing here is taken back except with words. If you don't like a color, turn it
+another. If a fire should end, use a word that puts it out.
 
 To build on someone’s words, include them in your definition.
 Give your version a name, add a step and review it before sharing. Both versions
@@ -49,7 +56,7 @@ remain available.
 
 Look up a campsite by name to see what someone’s words changed there. Preview
 the expression at home to see what it would do here. The [player guide](docs/playing.md)
-covers the fire, its wood, the Living Chronicle and giving a look or ritual a name.
+covers the fire, the Living Chronicle and giving a look or ritual a name.
 
 For conduct concerns, open [Living Chronicle → Report](docs/playing.md#report-a-concern).
 For gameplay feedback, choose [Wish](docs/playing.md#wish), the shooting
@@ -147,7 +154,7 @@ Use the [Spark Forest skill](.agents/skills/spark-forest/SKILL.md) with the [reu
 Bonfires’ [Construction Games](https://github.com/Bonfires-ai/construction-games)
 explores how to build a world through conversation. Spark Forest asks what
 happens when someone else inherits your words. If “hello” turns the lichen yellow,
-another player can add a log and call the whole ritual “welcome home”.
+another player can light a fire first and call the whole ritual “welcome home”.
 
 [Bonfires’ Living Chronicle](https://github.com/Bonfires-ai/living-chronicle/blob/da65d89e7c9488e0d5bb063c0e7ca2d04a175e85/docs/superpowers/specs/2026-07-01-living-chronicle-ui-design.md)
 inspired the notes in the margins and the botanical seal that closes each chapter.

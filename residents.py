@@ -7,8 +7,7 @@ from urllib.request import urlopen
 import datetime, json, time
 
 import os, random, re
-from language import DOUSE, KINDLE, SPARK
-from world import LIT
+from language import SPARK
 
 URL = "http://127.0.0.1:" + str(int(os.getenv("PORT", "8787")))
 ROOT = Path(__file__).resolve().parent / "state" / "open-v1"
@@ -20,6 +19,7 @@ ENDS = "wood brook hill vale bank grove haven glen".split()
 NAMES = "Alder Bracken Hazel Linden Rowan Sorrel Tansy Yarrow".split()
 # The name each resident goes by at the campsite it is visiting.
 GOING_BY = {}
+HUSH = "hushabye"
 WISHES = ("turn gold", "turn silver", "turn rust", "turn amber", "turn sky", "turn yellow")
 RNG = random.SystemRandom()
 
@@ -110,8 +110,17 @@ def magic(steps):
     return len(steps or ()) == 1 and steps[0]["tool"] == "tint"
 
 
-def learn(mark, wish):
-    word = RNG.choice(STEMS).lower() + RNG.choice(["fold", "glow", "rest", "weave", "song", "leaf"])
+def put_out(mark):
+    """Say the residents' own word for it, or teach it the first time."""
+    preview = move(mark, "preview", text=HUSH)
+    if preview.get("reading") and [step["tool"] for step in preview.get("steps") or ()] == ["douse"]:
+        move(mark, "say", text=HUSH, reading=preview["reading"])
+    else:
+        learn(mark, "put out the fire", HUSH)
+
+
+def learn(mark, wish, word=None):
+    word = word or RNG.choice(STEMS).lower() + RNG.choice(["fold", "glow", "rest", "weave", "song", "leaf"])
     q = move(mark, "invent", text=word)
     if q.get("ask"):
         proposal = move(mark, "teach", text=wish, question=q["question"])
@@ -153,14 +162,14 @@ def visit(r):
             r["hits"] = r.get("hits", 0) + 1
     if r["visits"] > 12 and r["visits"] % 96 != 0:
         return
-    # Magic needs firelight. A resident lights kindling, works some magic, and puts the fire out before leaving.
-    if here["fire"] not in LIT:
-        move(mark, "say", text=KINDLE)
-        move(mark, "say", text=SPARK)
+    # Magic needs firelight. A fire left alone for a day gets loose, so a resident puts its own out.
+    if here["fire"]:
+        return cast(r, mark, known)
+    move(mark, "say", text=SPARK)
     try:
         cast(r, mark, known)
     finally:
-        move(mark, "say", text=DOUSE)
+        put_out(mark)
 
 
 def cast(r, mark, known):

@@ -26,34 +26,34 @@ test("a child passes only by exiting with code 0", async () => {
   await assert.rejects(run("no-such-command-for-spark-forest", [], quiet));
 });
 
-const known = ["first-arrival", "undo", "trials"];
+const known = ["first-arrival", "inheritance", "trials"];
 test("the replayer's options are understood in full", () => {
   assert.deepEqual(parse([], known), {capture:false, corpus:false, jobs:4, names:[]});
-  assert.deepEqual(parse(["undo", "--jobs=2", "trials"], known), {capture:false, corpus:false, jobs:2, names:["undo", "trials"]});
-  assert.deepEqual(parse(["--capture", "undo"], known), {capture:true, corpus:false, jobs:4, names:["undo"]});
+  assert.deepEqual(parse(["inheritance", "--jobs=2", "trials"], known), {capture:false, corpus:false, jobs:2, names:["inheritance", "trials"]});
+  assert.deepEqual(parse(["--capture", "inheritance"], known), {capture:true, corpus:false, jobs:4, names:["inheritance"]});
   assert.deepEqual(parse(["--corpus", "--jobs=1"], known), {capture:false, corpus:true, jobs:1, names:[]});
 });
 
 test("a worker count that is not a whole number from 1 is refused", () => {
   for (const jobs of ["--jobs=0", "--jobs=-1", "--jobs=1.5", "--jobs=", "--jobs", "--jobs=two", "--jobs=1e2", "--jobs= 2", "--jobs=02", "--jobs=Infinity", "--jobs=4444"]) {
     assert.throws(() => parse([jobs], known), Usage, jobs);
-    assert.throws(() => parse(["undo", jobs], known), Usage, jobs);
+    assert.throws(() => parse(["inheritance", jobs], known), Usage, jobs);
   }
 });
 
 test("a name the replayer does not know is refused, alone or among known names", () => {
   assert.throws(() => parse(["nonesuch"], known), /No scenario is named “nonesuch”/);
-  assert.throws(() => parse(["undo", "nonesuch", "trials"], known), /No scenario is named “nonesuch”/);
+  assert.throws(() => parse(["inheritance", "nonesuch", "trials"], known), /No scenario is named “nonesuch”/);
   assert.throws(() => parse(["undo.json"], known), Usage);
-  assert.throws(() => parse(["undo", "undo"], known), /named twice/);
+  assert.throws(() => parse(["inheritance", "inheritance"], known), /named twice/);
   assert.throws(() => parse(["--capture=undo"], known), /Unknown option/);
   assert.throws(() => parse(["-j4"], known), /Unknown option/);
 });
 
 test("baselines and the corpus are written only by a request that names what it replaces", () => {
   assert.throws(() => parse(["--capture"], known), /Name each scenario to capture/);
-  assert.throws(() => parse(["--corpus", "undo"], known), Usage);
-  assert.throws(() => parse(["--corpus", "--capture", "undo"], known), Usage);
+  assert.throws(() => parse(["--corpus", "inheritance"], known), Usage);
+  assert.throws(() => parse(["--corpus", "--capture", "inheritance"], known), Usage);
 });
 
 // Everything the replayer could overwrite, as it is on disk now.
@@ -74,15 +74,15 @@ test("the parts of a run are the whole of it, with nothing twice", () => {
 });
 
 test("one share of the scenarios is asked for alone", () => {
-  assert.deepEqual(parse(["--part=2/3", "--heard=h.json"], known), {capture:false, corpus:false, jobs:4, names:["undo"], heard:"h.json"});
-  for (const args of [["--part=1/3", "undo"], ["--part=1/3", "--corpus"], ["--part=1/3", "--capture"], ["--part=4/3"], ["--part="], ["--heard="]])
+  assert.deepEqual(parse(["--part=2/3", "--heard=h.json"], known), {capture:false, corpus:false, jobs:4, names:["inheritance"], heard:"h.json"});
+  for (const args of [["--part=1/3", "inheritance"], ["--part=1/3", "--corpus"], ["--part=1/3", "--capture"], ["--part=4/3"], ["--part="], ["--heard="]])
     assert.throws(() => parse(args, known), Usage, args.join(" "));
 });
 
 test("the replayer ends a bad request before it replays or writes anything", () => {
   const before = kept();
-  for (const args of [["--jobs=0", "--corpus"], ["--jobs", "--capture", "undo"], ["--capture", "undo", "nonesuch"],
-    ["--corpus", "nonesuch"], ["--capture"], ["--corpus", "undo"], ["--jobs=1.5"], ["--help"]]) {
+  for (const args of [["--jobs=0", "--corpus"], ["--jobs", "--capture", "inheritance"], ["--capture", "inheritance", "nonesuch"],
+    ["--corpus", "nonesuch"], ["--capture"], ["--corpus", "inheritance"], ["--jobs=1.5"], ["--help"]]) {
     const ended = spawnSync(process.execPath, ["test/replay/replay.ts", ...args], {cwd:root, encoding:"utf8", timeout:60000});
     assert.equal(ended.status, 2, args.join(" ") + ended.stderr);
     assert.equal(ended.signal, null);

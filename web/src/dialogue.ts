@@ -3,10 +3,9 @@ import { createControls, fireLine } from "./controls.ts";
 import { celebrate, clearSparks, flickerLichen, recall } from "./effects.ts";
 import { rememberSpell } from "./campsite.ts";
 import { sprig } from "./art.ts";
-import { logCount } from "./campsite-model.ts";
 import { goingBy } from "./opening.ts";
 import { goBy } from "./visitor.ts";
-import { data, mine, post, arrive, loadLesson, met, meet, noteOwnTurn, ownTurn } from "./session.ts";
+import { data, mine, post, arrive, loadLesson, noteOwnTurn, ownTurn } from "./session.ts";
 import { sound } from "./sound.ts";
 import { type Action, type Conversation, type Lesson, type Prompt, type Settled, type Source } from "./conversation.ts";
 import type { Campsite, Forest, Proposal, Sprig, Trace } from "./contract.ts";
@@ -22,19 +21,13 @@ const lesson = (p: Prompt): Lesson | null => p.mode === "name" || p.mode === "te
 // A return belongs to the place. Anyone could have left these things here.
 function homecoming(c: Campsite) {
   if (c.sparks) return "Sparks are drifting out past the fire pit.";
-  if (c.fire === "cold") return "The ashes are cold. I kept a place beside them for you.";
-  if (c.fire === "embers") return "Come closer. There’s still a little warmth in the coals.";
   if (c.aurora) return "Look up. The sky is dancing.";
-  if (c.fire) return "The fire’s warm. Come sit with me.";
-  if (c.lichen === "copper") return "The moon is silver tonight, and here I am in copper.";
-  if (c.lichen === "silver") return "The moonlight catches on my silver.";
-  if (c.lichen === "gold") return "I kept a little of the day in my gold.";
-  return c.look;
+  return "The fire’s warm. Come sit with me.";
 }
 
 export function createDialogue(conversation: Conversation, map: ForestMap, {refresh, entered}: Forester) {
   const {panel, pending, updateInput, escape} = createControls(
-    conversation, map, {act, tell, namePlace, approve, dismiss}
+    conversation, map, {act, tell, approve, dismiss}
   );
   let describedFire: Campsite["fire"] | undefined = null, arrivalTrace: Trace | null | undefined = null;
   function tell(line: string, seed?: Sprig | null, trace: Trace | null | undefined = null) {
@@ -50,24 +43,6 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
     reply.scrollTop = 0;
   }
 
-  function namePlace(proposal?: string) {
-    const c = mine();
-    if (!conversation.canSpeak || !c || data?.over) return;
-    conversation.namePlace(proposal || c.title || "", c.title);
-    askName();
-    if (!proposal) $("text").select();
-  }
-
-  function askName() {
-    const c = mine();
-    if (!c) return;
-    if (!map.near) map.look(true);
-    tell(c.title ? `We call this place “${c.title}”. What shall we call it now?`
-                 : `What shall we call this ${c.name}? I’ll remember it when you come back.`);
-    panel();
-    $("text").focus();
-  }
-
   function approve(proposal: Proposal | undefined) {
     const p = conversation.prompt;
     if (conversation.canApprove && p.mode === "confirm" && p.proposal === proposal) {
@@ -76,9 +51,6 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
   }
 
   function dismiss() {
-    const p = conversation.prompt;
-    // “No” to naming what we just did asks what the words mean instead.
-    if (p.mode === "confirm" && p.question.memory && !p.guessed) return void act("guess", "", "button");
     conversation.dismiss();
     tell("I’ll be here.");
     panel();
@@ -95,7 +67,6 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
     // Taking a path by its name, or following a light to its fire. Either way the visitor arrives somewhere.
     const arriving = action === "enter" || action === "follow";
     if (!data || !$("connection").hidden || map.burning || (!arriving && (!data.you || data.over))) return;
-    if (action === "undo" && !conversation.canUndo(data.last)) return;
     const fromButton = document.activeElement?.matches("button:focus-visible");
     const request = conversation.begin(action, text, source);
     if (!request) return;
@@ -123,7 +94,7 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
       await entered(returning);
       // With a keyboard to hand, a visitor arrives ready to speak. On a phone that would cover the campsite with
       // keys, so there the spirit's words are where they are.
-      if (document.activeElement === document.body) (matchMedia("(hover:hover)").matches ? $("text") : $("line")).focus({preventScroll:true});
+      if (document.activeElement === document.body) (!matchMedia("(hover:hover)").matches ? $("line") : $("form").hidden ? $("pit") : $("text")).focus({preventScroll:true});
       return;
     }
     if (reply.failed) {
@@ -133,15 +104,11 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
     }
 
     const prompt = conversation.prompt, draft = lesson(prompt);
-    if (prompt.mode === "place") return askName();
-    // New words: the spirit imagines a meaning before it asks for one.
-    if (action === "say" && reply.ask && prompt.mode === "teach" && !prompt.value && !prompt.question.inventing) {
-      tell(reply.reply);
-      return act("guess", "", "spirit");
-    }
-    if (reply.name_needed && action !== "invent" && draft?.definition) {
+    // A name was all that was missing: go straight on to reviewing what it means.
+    if (action === "invent" && reply.ask && draft?.value) return act("teach", draft.value);
+    if (reply.name_needed && action !== "invent" && draft?.definition && !reply.unnamed) {
       tell("I kept your meaning. " + reply.reply);
-    } else if (draft && ((reply.stale && draft.mode === "name") || (action === "invent" && reply.ask && draft.value))) {
+    } else if (draft && reply.stale && draft.mode === "name") {
       tell(draftLine(draft));
     } else {
       // A cast gets its flower with the settled effect, never twice.
@@ -152,7 +119,6 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
     // keyboard focus in place when the player asked by typing.
     if (action === "preview" && prompt.mode === "preview" && map.near &&
         !document.querySelector("dialog[open]")) $("line").focus({preventScroll:true});
-    if (action === "name") { $("text").blur(); sound?.chime(); }
     if (reply.learned) celebrate(reply.sprig, !!reply.issue);
     const here = mine();
     if (reply.flicker && here && map.near) flickerLichen(here, reply.flicker);
@@ -178,12 +144,8 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
 
   $("form").onsubmit = event => {
     event.preventDefault();
-    const command = conversation.submit(data?.phrases, [...data?.ideas ?? [], ...data?.asks ?? []]);
+    const command = conversation.submit(data?.phrases);
     if (!command) {
-      if (!conversation.busy && conversation.prompt.mode === "place") {
-        tell("What name should I write?");
-        $("text").focus();
-      }
       return;
     }
     if (command.action === "dismiss") return dismiss();
@@ -196,8 +158,6 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
     }
     if (command.action === "confirm") return act("confirm");
     const {action, text} = command;
-    // Setting the spirit's guess aside to do something it already knows.
-    if (action === "say" && conversation.prompt.mode === "confirm") conversation.dismiss();
     if (text && [...text].length > 200) {
       if (conversation.prompt.mode === "confirm") {
         conversation.edit();
@@ -220,7 +180,7 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
     if (resumed) {
       tell(draftLine(resumed));
     } else if (!c.fire) {
-      tell(`${c.look.replace(/\. /g, ".\n")}\nLichen grows on the bark of the trees.\nIt glimmers when you speak.`);
+      tell("");
     } else {
       const memory = data.arrival_memory;
       const welcome = again ? `Welcome back to ${c.title}. ${homecoming(c)}` : "";
@@ -251,11 +211,8 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
     $("job").textContent = fireLine(c, conversation.prompt);
     updateInput();
     if (finished) {
-      // The first fire a newcomer sees lit brings the spirit out of the trees to meet them.
-      const first = !met() && c.lit;
-      if (first) meet();
       if (finished.flicker && map.near) flickerLichen(c, finished.flicker);
-      tell(finished.line + (first ? "\nI can come out by firelight.\nI’m a lichen spirit. Wherever I grow, I remember the same words." : ""), finished.sprig);
+      tell(finished.line, finished.sprig);
       if (finished.spell) {
         const name = document.createElement("strong");
         name.textContent = (finished.learned ? "I learned " : "") + `“${finished.spell}”`;
@@ -274,7 +231,7 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
     }
     if (!prior) return;
     const changed = prior.fire !== c.fire;
-    if ((changed || prior.fed !== c.fed || prior.tended !== c.tended || logCount(prior) !== logCount(c)) && conversation.hearthChanged()) {
+    if (changed && conversation.fireChanged()) {
       tell("The fire has changed. Ask me again.");
       panel();
       return;
@@ -283,16 +240,19 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
     const newTurn = was?.last?.id !== data.last?.id || was?.last?.status !== data.last?.status;
     if (newTurn && data.last?.change && conversation.idle) {
       tell(data.last.change);
-    } else if (changed && prior.fire && prior.fed === c.fed &&
+    } else if (changed && !c.fire && !newTurn) {
+      // It went out between two looks. Whatever was being said about it is over, and nobody is there to say more.
+      tell("The fire has gone out.");
+    } else if (changed && prior.fire &&
         (describedFire === prior.fire || $("line").textContent === was?.last?.line || $("line").textContent?.endsWith(prior.look))) {
-      tell(c.fire === "cold" ? "The ashes are cold. I’ll curl up here awhile." : c.look);
+      tell(c.look);
     } else if (arrivalTrace && arrivalTrace !== data.arrival_memory?.trace) {
-      // A withdrawal or undo can erase the trace while we're still here.
+      // A withdrawal, or the fading of what it described, can erase the trace while we're still here.
       // Never introduce a second memory on a background poll.
       tell(c.look);
     }
-    if (changed || newTurn || was?.last?.undoable !== data.last?.undoable) panel();
+    if (changed || newTurn) panel();
   }
 
-  return {act, namePlace, tell, greet, panel, update};
+  return {act, tell, greet, panel, update};
 }

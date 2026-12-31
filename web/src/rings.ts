@@ -20,7 +20,7 @@ import { bleed, blend, blooms, drift, ink, MOON, NIGHT, OPEN, outlying, rand, SP
 // A fire as the forest shows it to everyone: where it is, how it burns, and how near it is to getting loose.
 // "unknown" is a fire the server says is lit without saying how it burns: an older server, or a withdrawn word. It is
 // drawn as fires always were and is never called safe.
-export type Stage = "kindling" | "blazing" | "burning" | "embers" | "unknown";
+export type Stage = "burning" | "wild" | "unknown";
 // `room` is how much of its light a fire keeps, from 0 to 1, where other fires in sight stand close to it.
 export type Hearth = { readonly at: Spot; readonly stage: Stage; readonly urgency: number | null; readonly room: number };
 // How closely the forest is framed: the whole sheet at 1, and nearer the heart of a young forest above it. Whatever
@@ -28,7 +28,7 @@ export type Hearth = { readonly at: Spot; readonly stage: Stage; readonly urgenc
 let zoom = 1, framedFor = -1, homed = false;
 export const framing = () => ({zoom, centre:[W / 2, PITH_AT[1] - (PITH_AT[1] - H / 2) / zoom] as const});
 export const reframed = new EventTarget();
-// An unfed fire is in danger from the moment its urgency is not null, here as at its campsite: sparks drift past its
+// A neglected fire is in danger from the moment its urgency is not null, here as at its campsite: sparks drift past its
 // stones and the ground round them smoulders. Later it reaches the crowns, and then it is close to getting loose.
 export const REACHING = .25, LOOSE = .7;
 // How far from a fire its danger has come, on the sheet.
@@ -37,8 +37,8 @@ const stageOf = (forest: Forest, i: number): Stage | null => {
   if (forest.over || !forest.glades[i]) return null;
   const stage = forest.stages?.[i];
   if (stage && stage !== "[withdrawn]") return stage;
-  // Only embers come near the trees, so a fire in danger is known for one even where the word for it is withheld.
-  return (forest.urgencies?.[i] ?? null) === null ? "unknown" : "embers";
+  // Only a wild fire comes near the trees, so a fire in danger is known for one even where the word for it is withheld.
+  return (forest.urgencies?.[i] ?? null) === null ? "unknown" : "wild";
 };
 // The lichen over the first spark's hollow: [x, y, radius] of each tuft in a small ring.
 const lichen = ([x, y]: Spot) => Array.from({length:9}, (_, n) => {
@@ -46,7 +46,7 @@ const lichen = ([x, y]: Spot) => Array.from({length:9}, (_, n) => {
   return [x + Math.cos(angle) * far, y + Math.sin(angle) * far * .9, 1.5 + rand(n * 1.9) * .9] as const;
 });
 // How far a fire's light reaches over the crowns round it, and how strongly.
-const LIGHT: Record<Stage, readonly [number, number]> = {kindling:[9, .34], blazing:[30, .82], burning:[19, .5], embers:[6, .08], unknown:[17, .42]};
+const LIGHT: Record<Stage, readonly [number, number]> = {burning:[19, .5], wild:[30, .82], unknown:[17, .42]};
 // Where fires in sight stand close, each keeps a smaller pool, so that two never read as one. Only what is shown counts.
 const roomFor = (at: Spot, others: readonly Spot[]) => {
   const near = Math.min(Infinity, ...others.filter(other => other !== at).map(other => Math.hypot(other[0] - at[0], other[1] - at[1])));
@@ -214,7 +214,7 @@ function painter(forest: Forest, {edges, living, rim, glades, pith}: ReturnType<
   // fuller the nearer the escape. The middle stays dark.
   const alarm: Glow[] = [], alarmed = new Set<number>();
   glades.forEach(([fx, fy], i) => {
-    const urgency = stageOf(forest, i) === "embers" ? forest.urgencies?.[i] ?? null : null;
+    const urgency = stageOf(forest, i) === "wild" ? forest.urgencies?.[i] ?? null : null;
     if (urgency === null || urgency < REACHING) return;
     const near = (urgency - REACHING) / (1 - REACHING), front = frontOf(urgency);
     trees.forEach(({at, x, y, r}, n) => {
@@ -368,11 +368,9 @@ function painter(forest: Forest, {edges, living, rim, glades, pith}: ReturnType<
       glades.forEach(([x, y], i) => {
         const stage = stageOf(forest, i);
         if (!stage) return;
-        trail(g, x + WIND[0] * 3, y + WIND[1] * 3, stage === "blazing" ? 8 : 4, 4.2, 2, .9, [216, 222, 228], .34, 3);
-        // The still picture's marks say how each burns. Here only a fed fire throws its pool of light.
-        if (stage === "embers" || stage === "kindling") return;
+        trail(g, x + WIND[0] * 3, y + WIND[1] * 3, stage === "wild" ? 8 : 4, 4.2, 2, .9, [216, 222, 228], .34, 3);
         g.save(); g.globalCompositeOperation = "lighter";
-        pool(g, x, y, (stage === "blazing" ? 22 : stage === "burning" ? 14 : 17) * roomFor(glades[i]!, visible), [255, 168, 88], .42);
+        pool(g, x, y, (stage === "wild" ? 22 : stage === "burning" ? 14 : 17) * roomFor(glades[i]!, visible), [255, 168, 88], .42);
         g.restore();
       });
     },
@@ -415,9 +413,9 @@ let shown: readonly Shown[] = [];
 export const showing = () => shown;
 // How a fire is said to burn. One reaching the trees has not got loose, and is never said to have.
 export const conditionOf = ({kind, urgency}: Pick<Shown, "kind" | "urgency">) => kind === "out" ? "put out a short while ago"
-  : kind === "kindling" ? "catching" : kind === "blazing" ? "blazing" : kind === "burning" ? "burning steadily" : kind === "unknown" ? "burning"
+  : kind === "burning" ? "burning steadily" : kind === "unknown" ? "burning"
   : urgency !== null && urgency >= LOOSE ? "close to getting loose" : urgency !== null && urgency >= REACHING ? "reaching the trees"
-  : urgency !== null ? "down to embers, with sparks drifting past its stones" : "down to embers";
+  : "burning high, with sparks drifting past its stones";
 // The most urgent fires first, each counted once. It says what can be seen, as the painting does, and never what may
 // come of it: that is for visitors to find out. No place is named but the one the visitor is at.
 function spoken(seen: readonly Shown[], home?: string) {
@@ -428,8 +426,8 @@ function spoken(seen: readonly Shown[], home?: string) {
   return [
     !lit.length ? "No fires are burning in it." : danger.length ? "" : `${many(lit.length, "fire is", "fires are")} burning in it.`,
     loose ? `${many(loose, "fire is", "fires are")} close to getting loose.` : "",
-    reaching ? `${many(reaching, "fire's embers are", "fires' embers are")} reaching the trees.` : "",
-    stray ? `${many(stray, "fire is down to embers, with sparks drifting past its stones", "fires are down to embers, with sparks drifting past their stones")}.` : "",
+    reaching ? `${many(reaching, "fire is", "fires are")} reaching the trees.` : "",
+    stray ? `${many(stray, "fire is burning high, with sparks drifting past its stones", "fires are burning high, with sparks drifting past their stones")}.` : "",
     danger.length && lit.length > danger.length ? `${many(lit.length - danger.length, "other fire is", "other fires are")} burning.` : "",
     out ? `${many(out, "fire was", "fires were")} put out a short while ago.` : "",
     here ? `The fire where you are${home ? `, at ${home},` : ""} ${here.kind === "out" ? "was" : "is"} ${conditionOf(here)}.` : home ? `No fire is lit where you are, at ${home}.` : "",
@@ -504,7 +502,7 @@ function draft(forest: Forest, view: HTMLElement) {
   // Everything the forest shows of its fires, to anyone: where each is and how it burns, or that it was put out.
   const lit = shape.glades.filter((_, i) => stageOf(forest, i));
   const seen: Shown[] = shape.glades.flatMap((at, i): Shown[] => { const stage = stageOf(forest, i);
-    return stage ? [{index:i, at, kind:stage, urgency:stage === "embers" ? forest.urgencies?.[i] ?? null : null, here:i === hereAt, room:roomFor(at, lit)}]
+    return stage ? [{index:i, at, kind:stage, urgency:stage === "wild" ? forest.urgencies?.[i] ?? null : null, here:i === hereAt, room:roomFor(at, lit)}]
       : !forest.over && forest.doused?.[i] ? [{index:i, at, kind:"out", urgency:null, here:i === hereAt, room:1}] : []; });
   // The frame. Close on a young forest that someone is in, by what anyone can see of it: how far it has
   // grown, the fires that show, and where this visitor is. Chosen when a forest is first seen and when the visitor
@@ -532,15 +530,14 @@ function draft(forest: Forest, view: HTMLElement) {
   // A fire put out safely a little while ago goes on steaming for a few minutes.
   const hushed = seen.filter(({kind}) => kind === "out").map(({at}) => at);
   const f = (n: number) => n.toFixed(1);
-  // The still picture, for a page that cannot paint. Each fire by its shape as well as its colour: a point
-  // for one catching, a disc for one fed, three coals for embers, a broken ring for one reaching the trees, and
+  // The still picture, for a page that cannot paint. Each fire by its shape as well as its colour: a disc for
+  // one burning, a wider one in a broken ring for one gone wild, and
   // scattered pale points where one was put out.
   const still = ({at:[x, y], kind, urgency}: Shown) => kind === "out"
     ? [[-3, -2, .7], [2.5, -3.5, .55], [4, 1.5, .7], [-1.5, 3, .5], [-5, 2.5, .45]].map(([dx, dy, r]) => `<circle cx="${f(x + dx!)}" cy="${f(y + dy!)}" r="${r}" fill="#e6ffb4"/>`).join("")
-    : kind === "embers" ? [[-1.6, .6], [1.3, -.9], [.6, 1.7]].map(([dx, dy]) => `<circle cx="${f(x + dx!)}" cy="${f(y + dy!)}" r=".8" fill="#e0481c"/>`).join("")
-      + (urgency !== null ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(frontOf(urgency))}" fill="none" stroke="#ff6824" stroke-width="${f(1.6 + urgency * 1.6)}" stroke-dasharray="${f(2 + urgency * 5)} ${f(6 - urgency * 3)}"/>` : "")
-    : `<circle class="ring-fire" cx="${f(x)}" cy="${f(y)}" r="${kind === "kindling" ? .9 : kind === "blazing" ? 2.6 : 1.7}" fill="#fff0c4"/>`
-      + (kind === "blazing" || kind === "burning" ? `<circle cx="${f(x)}" cy="${f(y)}" r="${kind === "blazing" ? 9 : 6}" fill="#ffb060" opacity=".22"/>` : "");
+    : `<circle class="ring-fire" cx="${f(x)}" cy="${f(y)}" r="${kind === "wild" ? 2.6 : 1.7}" fill="#fff0c4"/>`
+      + (kind === "unknown" ? "" : `<circle cx="${f(x)}" cy="${f(y)}" r="${kind === "wild" ? 9 : 6}" fill="#ffb060" opacity=".22"/>`)
+      + (urgency !== null ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(frontOf(urgency))}" fill="none" stroke="#ff6824" stroke-width="${f(1.6 + urgency * 1.6)}" stroke-dasharray="${f(2 + urgency * 5)} ${f(6 - urgency * 3)}"/>` : "");
   const [cx, cy] = framing().centre;
   view.innerHTML = `<svg viewBox="${f(cx - W / 2 / zoom)} ${f(cy - H / 2 / zoom)} ${f(W / zoom)} ${f(H / zoom)}" aria-hidden="true">${lichen(shape.pith).map(([x, y]) => `<circle cx="${f(x)}" cy="${f(y)}" r=".9" fill="#a9cf95"/>`).join("")
     }${seen.map(still).join("")

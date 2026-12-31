@@ -5,7 +5,7 @@ from contextlib import contextmanager
 
 # name and what you see
 TERRAIN = {
-    "pines": ("pine campsite", "The old pines are still."),
+    "pines": ("pine campsite", "The old trees are still."),
     "birch": ("birch campsite", "Pale birches lean in to listen."),
     "meadow": ("meadow", "The stars come low over the meadow."),
     "river": ("river campsite", "The river runs cold and loud."),
@@ -15,10 +15,8 @@ TERRAIN = {
 ORDER = list(TERRAIN)
 FURTHER = ["far", "little", "high", "low", "quiet"]  # each new stretch of forest names its campsites with the next of these
 COLUMNS = 2
-# Fire is the only thing anyone makes here. Its pit stays when it goes cold.
+# Fire is the only thing anyone makes here. Its pit stays when it goes out.
 BUILT = {"fire pit"}
-# What goes on a fire. Kindling never runs out; logs do.
-FUEL = {"kindling", "log"}
 
 
 def unsettled(n):
@@ -29,52 +27,41 @@ def unsettled(n):
             "things": []}
 
 
-PILE = 3
-# A campfire's life, as it really burns: a new fire is small while the kindling catches,
-# a log is hottest in its first half hour, burns down, then only coals remain.
-KINDLING_SECONDS = 300
-BURNING_SECONDS = 1800
-EMBERS_SECONDS = 2700
-COLD_SECONDS = 3600  # a fire nobody feeds escapes into the trees this long after its last log
-WOOD_SECONDS = 7200  # dry wood falls near each campsite this often, a log at a time, up to a pile
+# A fire burns until someone puts it out. A day after anyone lit or touched it, it reaches the trees.
+# For the last hours of that day it is wild, and shows where it is going.
+WILD_SECONDS = 18 * 3600
+LOOSE_SECONDS = 24 * 3600
 # The spirit's own magic, its colours and the sky, wakes only where a fire is burning.
 FIRELIGHT = "It’s too dark here for colors to show. A fire would help."
 ESCAPED = "A fire was left burning {}. Nobody put it out, and the forest burned."
-FIRE_TEXT = {"kindling": "The kindling is catching.", "blazing": "Flames leap above the logs.", "burning": "The fire burns steadily.",
-             "embers": "Only glowing embers remain.", "cold": "The ashes are cold."}
-LAID = "Kindling waits in the pit."
+FIRE_TEXT = {"burning": "The fire burns steadily.", "wild": "The flames are leaping high."}
+
+
+def looked_after(campsite):
+    """When someone last lit this fire or touched it. None where no fire is burning."""
+    if "kindled" not in campsite or "out" in campsite: return None
+    return max(campsite["kindled"], campsite.get("tended", 0))
 
 
 def fire(campsite, now=None):
     """The clock runs while everyone is away. No background updates or per-player timers."""
-    kindled, fed, out = campsite.get("kindled"), campsite.get("fed"), campsite.get("out")
-    # Kindling that has never caught is no fire, and leaves no ashes.
-    if "fire pit" not in campsite["things"] or kindled is None and fed is None: return None
+    since = looked_after(campsite)
+    # A fire is lit, or it is out. It makes no difference whether one ever burned here.
+    if since is None: return None
     now = time.time() if now is None else now
-    sparked = kindled is not None and (out is None or kindled > out)
-    if fed is not None and (out is None or fed > out) and (kindled is None or fed >= kindled):
-        # A log is burning: hottest in its first half hour, then down to coals.
-        age = now - fed
-        if age >= COLD_SECONDS: return "cold"
-        if sparked and now - kindled < KINDLING_SECONDS: return "kindling"
-        if age < BURNING_SECONDS: return "blazing"
-        if age < EMBERS_SECONDS: return "burning"
-        return "embers"
-    # Kindling with no log on it catches, then burns away to nothing.
-    return "kindling" if sparked and now - kindled < KINDLING_SECONDS else "cold"
-
-
-LIT = ("kindling", "blazing", "burning", "embers")
+    age = now - since
+    if age >= LOOSE_SECONDS: return None
+    return "burning" if age < WILD_SECONDS else "wild"
 
 
 def danger(campsite, now=None):
-    """How near an unfed fire is to escaping, from 0 as its embers start to 1 as it reaches the trees. None while safe."""
-    if not campsite.get("live") or fire(campsite, now) != "embers": return None
+    """How near a neglected fire is to escaping, from 0 as it turns wild to 1 as it reaches the trees. None while safe."""
     now = time.time() if now is None else now
-    return min(1.0, max(0.0, (now - campsite["fed"] - EMBERS_SECONDS) / (COLD_SECONDS - EMBERS_SECONDS)))
+    if fire(campsite, now) != "wild": return None
+    return (now - looked_after(campsite) - WILD_SECONDS) / (LOOSE_SECONDS - WILD_SECONDS)
 
 
-def lit(campsite, now=None): return fire(campsite, now) in LIT
+def lit(campsite, now=None): return fire(campsite, now) is not None
 
 
 def aurora(campsite, now=None):
@@ -84,31 +71,16 @@ def aurora(campsite, now=None):
     return sky["color"] if sky and now < sky["until"] else None
 
 
-def logs(campsite, now=None):
-    """Dry wood lying near the campsite. It falls slower than a fire burns."""
-    now = time.time() if now is None else now
-    if "gathered" not in campsite: return PILE
-    return min(PILE, int((now - campsite["gathered"]) // WOOD_SECONDS))
-
-
-def take_log(campsite, now):
-    """Feeding a fire burns a log from the wood that has fallen. The next keeps falling meanwhile, unless the pile was full."""
-    wood = logs(campsite, now)
-    if not wood: raise CannotTend("There's no dry wood left near here. More will fall in time.")
-    campsite["gathered"] = now - (PILE - 1) * WOOD_SECONDS if wood == PILE else campsite["gathered"] + WOOD_SECONDS
-
-
 # The sky answers a spell the first time it is spoken at a third campsite: an aurora in its colour over all three,
-# for as long as a fire burns. Nobody can call it. It is the forest's own secret.
+# for an hour. Nobody can call it. It is the forest's own secret.
 AURORA_SECONDS = 3600
 AURORA = "An aurora ripples overhead."
 # The lichen takes any colour with a name. The browser paints from the same table.
 LICHEN = json.loads(Path(__file__).with_name("colours.json").read_text())
-# Keep the existing issue snapshot keys for undo across saved games.
-# "live" marks a fire with a log on it whose end nobody has yet accounted for. Kindling alone burns out harmlessly.
-# "gathered" is when the wood now lying near the campsite began to fall.
-# "laid" is kindling waiting for a spark; "kindled" when it was sparked; "out" when a fire was last put out.
-MUTABLE = ("fed", "kindled", "live", "gathered", "tended", "laid", "out", "lichen")
+# The keys every turn keeps of a campsite, before and after.
+# "kindled" is when the fire was sparked, "tended" when it was last touched, and "out" when it was put out.
+MUTABLE = ("kindled", "tended", "out", "lichen")
+
 
 def snapshot(campsite): return {k: campsite[k] for k in MUTABLE if k in campsite}
 
@@ -119,11 +91,8 @@ class Change:
     def __init__(self, before, after):
         old_color, color = before.get("lichen", "green"), after.get("lichen", "green")
         self.lichen = color if color != old_color else None
-        self.fed = after.get("tended", 0) > before.get("tended", 0)
         self.sparked = "kindled" in after and (
             after["kindled"] != before.get("kindled") or ("out" in before and "out" not in after))
-        # Kindling went in during this turn, whether it waits or was sparked at once.
-        self.laid = not before.get("laid") and (bool(after.get("laid")) or self.sparked)
         self.doused = "out" in after and after["out"] != before.get("out")
 
     @classmethod
@@ -132,11 +101,11 @@ class Change:
                    dict(issue.get("hearth_after", {}), things=issue.get("after", [])))
 
     def __bool__(self):
-        return any((self.lichen, self.fed, self.laid, self.sparked, self.doused))
+        return any((self.lichen, self.sparked, self.doused))
 
 
 class CannotTend(Exception):
-    """A missing log or flame leaves the whole draft untouched."""
+    """A missing flame leaves the whole draft untouched."""
 
 
 def tend(campsite, step, now):
@@ -151,34 +120,17 @@ def tend(campsite, step, now):
         return True
     if tool == "douse":
         if item != "fire": raise CannotTend("I can only put out a fire.")
-        # A cold or missing fire is already out. Its pit and the wood stay.
-        if lit(campsite, now):
-            campsite["out"] = now
-            campsite.pop("live", None)
+        # A fire that is out stays out. Its pit stays.
+        if lit(campsite, now): campsite["out"] = now
         return True
     if tool == "spark":
-        # Spark costs nothing, but it needs kindling to catch. A fire already burning has caught.
+        # A fire already burning is only looked after by hand.
         if lit(campsite, now): return True
-        if not campsite.pop("laid", None): raise CannotTend("Nothing here to catch.")
-        # Multiple steps can share a clock tick. A fresh spark never inherits
-        # the previous log or a douse earlier in the same request.
+        if "fire pit" not in things: things.append("fire pit")
+        # A fresh spark never inherits the last fire's end, or the care it was given.
         campsite.pop("out", None)
-        campsite.pop("fed", None)
+        campsite.pop("tended", None)
         campsite["kindled"] = now
-        return True
-    if tool == "add":
-        # One name per thing: "logs" is a log.
-        item = item if item in FUEL else item.removesuffix("s")
-        if item not in FUEL: raise CannotTend("Only kindling or a log will go on a fire.")
-        if item == "kindling":
-            # Kindling never runs out. It waits in the pit until a spark, and a burning fire needs none.
-            if not lit(campsite, now): campsite["laid"] = True
-            if "fire pit" not in things: things.append("fire pit")
-            return True
-        # A log catches only on a fire already sparked. Each one is taken from the wood lying around.
-        if not lit(campsite, now): raise CannotTend("A log needs a fire to catch.")
-        take_log(campsite, now)
-        campsite.update(fed=now, live=True, tended=campsite.get("tended", 0) + 1)
         return True
     return False
 
@@ -249,10 +201,6 @@ def light(mark):
     return hashlib.sha256(("light:" + mark).encode()).hexdigest()[:24]
 
 
-def names(c):
-    return (c["title"], *c.get("aliases", ()))
-
-
 def check(old, new):
     """Validate the draft and preserve the identity of the campsite."""
     if not isinstance(new, dict): return ["invalid campsite"]
@@ -261,19 +209,9 @@ def check(old, new):
     if "lichen" in new and new["lichen"] not in LICHEN: problems.append("invalid lichen color")
     things = new.get("things")
     if not isinstance(things, list): return problems + ["things is not a list"]
-    if "tended" in new and (type(new["tended"]) is not int or new["tended"] < 0):
-        problems.append("invalid tended count")
-    if "live" in new and (new["live"] is not True or "fire pit" not in things):
-        problems.append("invalid fire")
-    if "gathered" in new and (type(new["gathered"]) not in (float, int) or not math.isfinite(new["gathered"])):
-        problems.append("invalid wood time")
-    for key in ("kindled", "out"):
+    for key in ("kindled", "tended", "out"):
         if key in new and ("fire pit" not in things or type(new[key]) not in (float, int) or not math.isfinite(new[key])):
             problems.append(f"invalid {key} time")
-    if "laid" in new and (new["laid"] is not True or "fire pit" not in things):
-        problems.append("invalid kindling")
-    if "fed" in new and ("fire pit" not in things or type(new["fed"]) not in (float, int) or not math.isfinite(new["fed"])):
-        problems.append("invalid fire time")
     return problems + [f"unknown thing {t!r}" for t in things if not isinstance(t, str) or t not in BUILT]
 
 
@@ -290,7 +228,7 @@ def claim_save(root):
 
 
 # Raising this date starts every save as an empty forest the next time its server starts.
-EPOCH = "2026-12-22"
+EPOCH = "2026-12-31"
 
 
 def fresh_start(root, epoch=EPOCH, along=()):
@@ -395,14 +333,13 @@ class World:
             for c in campsites: self.put(self.root / "campsites" / filename(c["name"]), c); self.held[c["name"]] = copy.deepcopy(c)
 
     def settle(self, now=None):
-        """Account for fires that burned out. The first one left to burn out ends the forest."""
+        """Account for fires nobody looked after. The first to get loose ends the forest."""
         now = time.time() if now is None else now
         with self.lock:
-            left = [c for c in self.held.values() if c.get("live") and not lit(c, now)]
+            left = [c for c in self.held.values() if looked_after(c) is not None and not lit(c, now)]
             if self.failed or not left or self.over(): return
-            out = lambda c: c.get("fed", c.get("since", now)) + COLD_SECONDS
-            first = min(left, key=out)
-            self._lose(first, out(first), list(self.held.values()))
+            first = min(left, key=looked_after)
+            self._lose(first, looked_after(first) + LOOSE_SECONDS, list(self.held.values()))
 
     def _lose(self, origin, at, every):
         """The forest's last entry is nobody's turn: the fire that was left."""
@@ -434,7 +371,7 @@ class World:
 
     def find(self, title):
         wanted = place_name(title).casefold()
-        return next((c for c in self.campsites() if any(n.casefold() == wanted for n in names(c))), None)
+        return next((c for c in self.campsites() if c["title"].casefold() == wanted), None)
 
     def named(self, name): return next(c for c in self.campsites() if c["name"] == name)
 
@@ -456,21 +393,14 @@ class World:
             self.keep(campsite)
             return campsite
 
-    def name_campsite(self, ref, text):
-        """A new name keeps earlier paths open and leaves past events intact."""
-        title = valid_title(text)
-        with self.lock:
+    def touch(self, ref):
+        """Bring a burning fire back under control, for another day. Nobody's turn: it is told nowhere and earns nothing."""
+        with self.batch():
             here = self.of(ref)
-            if not here or self.over(): raise ValueError("Find a campsite first.")
-            if here["title"] == title: return title
-            other = self.find(title)
-            if other and other["ref"] != ref:
-                raise ValueError("That name leads to another campsite. Try another name.")
-            with self.batch():
-                here["aliases"] = [n for n in names(here) if n.casefold() != title.casefold()]
-                here["title"] = title
-                self.keep(here)
-            return title
+            if not here or self.over() or not lit(here): return False
+            here["tended"] = time.time()
+            self.keep(here)
+            return True
 
     def current(self):
         """This forest's issues: those since the last one was lost and another begun."""
@@ -531,28 +461,3 @@ class World:
             if finish: finish(issue, before, built)
             self.save()
         return []
-
-    @staticmethod
-    def undo_expired(issue):
-        """Undo may never restore a live fire whose original deadline passed."""
-        old = issue.get("hearth_before", {})
-        return bool(old.get("live") and not lit(dict(old, things=issue["before"])))
-
-    def undo(self, issue):
-        """Put the issue's campsite back as it was before the build, unless something has changed it since."""
-        with self.batch():
-            here = self.named(issue["campsite"])
-            if self.over() or self.undo_expired(issue): return False
-            old, new = issue.get("hearth_before", {}), issue.get("hearth_after", {})
-            if here["things"] != issue["after"] or snapshot(here) != snapshot(new):
-                return False
-            if Change.recorded(issue):
-                for k in MUTABLE: here.pop(k, None)
-                here.update(snapshot(old), things=issue["before"].copy())
-                self.keep(here)
-            # A cast taken back was never spoken there, so the sky's answer to it is withdrawn too.
-            if sky := issue.pop("aurora", None):
-                for name in sky["at"]:
-                    if (place := self.held.get(name)) and place.pop("northern", None): self.keep(place)
-            self.update(issue, status="undone", line="That change was taken back.")
-            return True

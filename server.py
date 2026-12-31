@@ -57,7 +57,7 @@ if STUDY:
     from threading import Thread
     population = Thread(target=residents.run, name="residents", daemon=True)
 
-MOVES = {"enter", "follow", "say", "command", "undo", "teach", "guess", "cancel", "book", "listen", "name", "preview", "invent", "confirm"}
+MOVES = {"enter", "follow", "say", "command", "teach", "cancel", "book", "listen", "touch", "preview", "invent", "confirm"}
 
 
 def ready():

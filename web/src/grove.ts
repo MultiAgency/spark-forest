@@ -42,7 +42,7 @@ export async function createGrove(fallback: (error: unknown) => void) {
   backdrop.position.set(195,480);
   const mountains = group(backdrop), stars = group(backdrop), mist = group(backdrop);
   const light = group(), roots = group(), rear = group(), flames = group(), sparks = group();
-  const front = group(), effects = group(), spirit = group(), cargo = group(), firelit = group();
+  const front = group(), effects = group(), spirit = group(), firelit = group();
   const {sin, cos, PI} = Math;
   let seed = 23;
   function random() {
@@ -91,8 +91,8 @@ export async function createGrove(fallback: (error: unknown) => void) {
   flames.position.set(195,412);
   const cinders = Array.from({length:36},(_,i)=>
     addImage(sparks,point,0,0,1.6+random()*2,3+random()*3,i%2?0xffc44e:0xfff3a3));
-  // An unfed fire's warning: its coals flare and smoke, and sparks blow out of the pit, farther as the escape nears,
-  // until their glow catches the forest's edge. Safe embers show none of it.
+  // A neglected fire's warning: it flares and smokes, and sparks blow out of the pit, farther as the escape nears,
+  // until their glow catches the forest's edge. A steady fire shows none of it.
   const flare = [shine(light,195,412,150,62,0xff5a14,0), shine(light,195,398,84,74,0xffa040,0)] as const;
   const edges = [-1,1].map(side=>shine(sparks,195+side*168,372,1,1,0xff7a24,0));
   // The fire leaving its hearth: a scorched, smouldering line creeping through the grass, and flames following it out.
@@ -123,7 +123,7 @@ export async function createGrove(fallback: (error: unknown) => void) {
   night.blendMode = "multiply";
   const cast = shine(firelit,195,398,330,220,0xff8a3c,0);
   const painting = watercolor({
-    mountains, rear, front, cargo, spirit, addImage, shine, point, paint
+    mountains, rear, front, spirit, addImage, shine, point, paint
   });
 
   const survey = forestChart(chart, addImage, shine, point);
@@ -132,7 +132,7 @@ export async function createGrove(fallback: (error: unknown) => void) {
   stage.filters = [paper];
   stars.alpha = .24;
   mist.alpha = .48;
-  let c: Model, cues: Cues, visible = false, burst = 0, time = 0, destroyed = false;
+  let c: Model, cues: Cues, visible = false, time = 0, destroyed = false;
   function frame(ticker: {readonly deltaMS: number}) {
     const dt = cues.reduced ? 0 : Math.min(.06,ticker.deltaMS/1000);
     time += dt;
@@ -140,13 +140,11 @@ export async function createGrove(fallback: (error: unknown) => void) {
     camp.visible = cues.near && !cues.first;
     survey.animate(t, dt, cues);
     if (!camp.visible) return;
-    // Kindling is lit but small: low flames, more smoke, heat between embers and a steady fire.
-    const hot=level==="blazing", catching=level==="kindling", burning=hot||catching||level==="burning", low=level==="embers";
-    const power = hot ? 1 : catching ? .45 : burning ? .64 : low ? .16 : 0;
-    burst=Math.max(0,burst-dt*1.25);
-    const pulse=power*(.91+sin(t*11)*.06+sin(t*7.1)*.045+sin(t*23)*.026)+burst*.34;
+    const hot=level==="wild", burning=!!level;
+    const power = hot ? 1 : burning ? .64 : 0;
+    const pulse=power*(.91+sin(t*11)*.06+sin(t*7.1)*.045+sin(t*23)*.026);
     const danger=c.urgency;
-    atmosphere.animate(t,low || catching || danger !== null,catching,danger !== null,cues.reduced,c.doused);
+    atmosphere.animate(t,danger !== null,cues.reduced,c.doused);
     painting.animate(t,c,cues,pulse);
     // Under reduced motion the canvas is drawn only when something changes; a change still settling keeps it drawing until it has.
     if (cues.reduced && !painting.busy()) app.stop();
@@ -155,10 +153,9 @@ export async function createGrove(fallback: (error: unknown) => void) {
     starsInSky.forEach((s,i)=>s.alpha=.52+.4*sin(i*19+t*(1+i%3*.4)));
     mists.forEach((s,i)=>s.x=-240+i*145+sin(t*.16+i*5)*55);
 
-    // Once the flames die down, keep the light close to the coals.
-    embers.alpha=pulse*(low ? 2.6 : .83);
-    pool.alpha=low ? 0 : pulse*.74;
-    bloom.alpha=low ? 0 : pulse*.44;
+    embers.alpha=pulse*.83;
+    pool.alpha=pulse*.74;
+    bloom.alpha=pulse*.44;
     heat.alpha=pulse*.86;
     bloom.x=195+sin(t*5)*6; heat.y=389-9*pulse;
     // The lit circle widens with the fire and flickers with it; with no fire the moonlit night stays as it was.
@@ -171,7 +168,7 @@ export async function createGrove(fallback: (error: unknown) => void) {
     flames.visible=burning;
     if(burning) {
       const size=.73;
-      flames.scale.set(((hot?1:catching?.5:.71)+burst*.1)*size,((hot?1:catching?.4:.6)+burst*.17)*size);
+      flames.scale.set((hot?1:.71)*size,(hot?1:.6)*size);
       tongues.clear();
       // Bent cubic silhouettes share a base, with independently moving tips.
       for(const [x,w,height,phase,color] of [
@@ -190,10 +187,10 @@ export async function createGrove(fallback: (error: unknown) => void) {
     }
     cinders.forEach((s,i)=>{
       const u=(t*(.4+i%5*.063)+i*.618)%1;
-      s.visible=i<(hot?24:catching?6:burning?10:low?3:0)+burst*12;
+      s.visible=i<(hot?24:burning?10:0);
       if(!s.visible)return;
-      s.position.set(195+sin(i*17)*(20+u*38)+sin(t*3+i)*8,404-u*(low?42:148+i%7*8));
-      s.rotation=.4*sin(t*3+i);s.alpha=sin(PI*u)*(low? .48:.94)*.64;
+      s.position.set(195+sin(i*17)*(20+u*38)+sin(t*3+i)*8,404-u*(148+i%7*8));
+      s.rotation=.4*sin(t*3+i);s.alpha=sin(PI*u)*.6;
     });
     flare.forEach((s,i)=>{
       s.alpha=danger===null ? 0 : (i ? .75 : .9)*(cues.reduced ? 1 : .82+.12*sin(t*3.1+i)+.06*sin(t*8.3));
@@ -238,7 +235,6 @@ export async function createGrove(fallback: (error: unknown) => void) {
   function sync() {
     app.stop();
     if (!visible || !c || destroyed) return;
-    if (cues.reduced) burst = 0;
     frame({deltaMS:0});
     app.render();
     if (!cues.reduced || painting.busy()) app.start();
@@ -288,7 +284,6 @@ export async function createGrove(fallback: (error: unknown) => void) {
       painting.select(c);
       const near = [spirit.x, spirit.y] as const;
       atmosphere.select(glints(c,was,opening?.spell,near),time,blooms(c,opening,near),opening?.spell);
-      burst = was && c.fed > was.fed && (c.fire === "blazing" || c.fire === "kindling") ? 1 : 0;
     },
     survey(sheet: Sheet | null) {
       if (sheet !== survey.sheet) survey.show(sheet);
@@ -447,37 +442,17 @@ function forestChart(chart: Container, addImage: Kit["addImage"], shine: Kit["sh
       (next?.hearths ?? []).forEach(({at:[x,y], stage, urgency, room}, i) => {
         const from = [x+WIND[0]*3,y+WIND[1]*3] as const;
         if (stage === "unknown") {
-          // How it burns was not said: a fire as fires were always shown, neither fed nor failing.
+          // How it burns was not said: a fire as fires were always shown, neither steady nor wild.
           lit(shine(hearths,x,y,51*room,51*room,0xff8f45),.4,7,.2);
           lit(shine(hearths,x,y,19,19,0xffa858),.5,9,.18);
           lit(addImage(hearths,point,x,y,3.3,3.3,0xfff0c4),1,9,.12).blendMode = "add";
           puff(from,4);
-        } else if (stage === "kindling") {
-          // Just caught: light gathered to one point, and one small flame standing up from it. No coals, no pool.
-          lit(shine(hearths,x,y,11,11,0xffe9b8),.6,11,.3);
-          const flame = hearths.addChild(new Graphics());
-          flame.moveTo(x-1.5,y+.9).quadraticCurveTo(x-1.9,y-1.6,x,y-5.4).quadraticCurveTo(x+1.9,y-1.6,x+1.5,y+.9).quadraticCurveTo(x,y+1.9,x-1.5,y+.9).fill(0xfff4cf);
-          flame.moveTo(x-.7,y+.6).quadraticCurveTo(x-.9,y-.8,x,y-3).quadraticCurveTo(x+.9,y-.8,x+.7,y+.6).fill(0xffffff);
-          lit(flame,1,15,.22);
-          puff(from,2);
-        } else if (stage === "blazing" || stage === "burning") {
-          const full = stage === "blazing" ? 1 : .62;
+        } else {
+          const full = stage === "wild" ? 1 : .62;
           lit(shine(hearths,x,y,(34+34*full)*room,(34+34*full)*room,0xff8f45),.3+.2*full,7,.2);
           lit(shine(hearths,x,y,(12+12*full)*Math.max(.6,room),(12+12*full)*Math.max(.6,room),0xffa858),.5,9,.18);
           lit(addImage(hearths,point,x,y,2.6+2*full,2.6+2*full,0xfff0c4),1,9,.12).blendMode = "add";
-          puff(from,stage === "blazing" ? 7 : 4);
-        } else {
-          // Down to coals: nothing standing and no light on the trees. Low separate coals of uneven size, lying apart
-          // among the stones with the dark between them.
-          const coals = hearths.addChild(new Graphics());
-          for (let n = 0; n < 5; n++) {
-            const a = n*1.31+i*.9+chance(i+n)*.5, far = 1.1+chance(i*7+n)*2.5, long = .55+chance(i+n*3)*.6, turn = chance(n*5.1+i)*3;
-            const cx = x+Math.cos(a)*far, cy = y+Math.sin(a)*far*.85;
-            coals.ellipse(cx,cy,long,long*.62).fill(n%3 ? 0xc5300f : 0xf0601f);
-            coals.ellipse(cx+Math.cos(turn)*.2,cy+Math.sin(turn)*.2,long*.4,long*.3).fill(0xffb074);
-          }
-          lit(coals,.95,2.6,.3);
-          puff(from,2);
+          puff(from,stage === "wild" ? 7 : 4);
           if (urgency !== null) {
             // The ground smoulders in patches, just past the stones at first and then outward. It dims only as more
             // crowns catch and show the danger instead, so the warning never looks smaller than it did.
@@ -668,7 +643,7 @@ function campEffects(effects: Container, addImage: Kit["addImage"], shine: Kit["
       });
     },
     release() { for (const {context} of blossoms) context.destroy(); },
-    animate(t: number,smoky: boolean,thick: boolean,heavy: boolean,reduced: boolean,dark: boolean) {
+    animate(t: number,smoky: boolean,reduced: boolean,dark: boolean) {
       if (dark && doused < 0) doused = t; else if (!dark) doused = -1;
       fireflies.forEach(({halo,core,home,phase,speed,rise},i)=>{
         halo.visible = core.visible = dark;
@@ -682,12 +657,12 @@ function campEffects(effects: Container, addImage: Kit["addImage"], shine: Kit["
         halo.alpha = up*blink*.9; core.alpha = up*(.4+blink*.6);
       });
       smoke.forEach((s,i)=>{
-        // A fire about to get loose smokes twice as much, in a taller column that spreads as it climbs.
-        const plumes=heavy?7:3, u=(t/(heavy?3.6:thick?2.6:3.4)+i/plumes)%1, spread=heavy ? 1+1.3*u : 1;
-        s.visible=smoky && i<plumes;
-        s.position.set((heavy ? 195+(i%3-1)*11 : 182+i*13)+Math.sin(5*u)*6*spread,409-(heavy?150:thick?80:55)*u);
+        // A fire about to get loose smokes in a tall column that spreads as it climbs.
+        const u=(t/3.6+i/7)%1, spread=1+1.3*u;
+        s.visible=smoky;
+        s.position.set(195+(i%3-1)*11+Math.sin(5*u)*6*spread,409-150*u);
         s.setSize(40*spread,32*spread);
-        s.alpha=(heavy?.5:thick?.42:.28)*Math.sin(Math.PI*u);
+        s.alpha=.5*Math.sin(Math.PI*u);
       });
       // The plate's unfurl: petals overshoot, then settle as the blossom drifts up and fades.
       const age=t-arrival, u=age/1.8;

@@ -8,11 +8,11 @@ import type { Sprig } from "./contract.ts";
 import type { Prompt } from "./conversation.ts";
 
 // Keep a fixed touch target around the spirit's resting point as it bobs.
-type Home = Pick<Model, "fire" | "things" | "terrain">;
+type Home = Pick<Model, "terrain">;
 export function spiritPosition(c: Home) {
   const view=$("view"), at=camera(), {scale}=at;
   const [x,y]=$("scene").hasAttribute("data-shy") ? lichens(c.terrain, !view.classList.contains("pixi"), at).gather
-    : spiritHome(c, $("scene").matches(".familiar,.learning"));
+    : spiritHome($("scene").matches(".familiar,.learning"));
   const [left,top]=placed(x,y);
   return {scale,left,
     top:view.classList.contains("pixi") ? Math.max(30*scale,top) : top};
@@ -119,10 +119,10 @@ export function echoLight() {
 }
 
 // Every press answers at once, in the forest's own light: embers where something is chosen or sent,
-// spores where the spirit is asked, and motes drawn back in where something is undone.
-type Burst = "ember" | "spore" | "undo" | "star";
+// and spores where the spirit is asked.
+type Burst = "ember" | "spore" | "star";
 const MOTES: Readonly<Record<Burst, readonly [core: string, glow: string]>> = {
-  ember:["#ffe7ad", "#ffb45c"], spore:["#e6fbd0", "#93d9a7"], undo:["#e2edf7", "#9fbad3"], star:["#ffffff", "#a5e1ff"]
+  ember:["#ffe7ad", "#ffb45c"], spore:["#e6fbd0", "#93d9a7"], star:["#ffffff", "#a5e1ff"]
 };
 let bursts = 0;
 export function burst(x: number, y: number, kind: Burst, host: Element = document.body) {
@@ -137,10 +137,8 @@ export function burst(x: number, y: number, kind: Burst, host: Element = documen
     host.append(mote);
     const turn = i / 9 * Math.PI * 2 + rand(seed + i + 9) * .6, reach = 16 + rand(seed + i + 17) * 26;
     const [dx, dy] = [Math.cos(turn) * reach, Math.sin(turn) * reach * .7 - rising];
-    const frames = kind === "undo"
-      ? [{transform:`translate(${dx}px,${dy}px)`, opacity:0}, {opacity:1, offset:.45}, {transform:"translate(0,0) scale(.4)", opacity:0}]
-      : [{transform:"scale(.6)", opacity:1}, {transform:`translate(${dx}px,${dy}px)`, opacity:.9, offset:.55},
-         {transform:`translate(${dx * 1.15}px,${dy * 1.15 - rising}px) scale(.3)`, opacity:0}];
+    const frames = [{transform:"scale(.6)", opacity:1}, {transform:`translate(${dx}px,${dy}px)`, opacity:.9, offset:.55},
+      {transform:`translate(${dx * 1.15}px,${dy * 1.15 - rising}px) scale(.3)`, opacity:0}];
     const flight = mote.animate(frames, {duration:520 + rand(seed + i + 29) * 260, easing:"cubic-bezier(.2,.7,.3,1)"});
     flight.onfinish = flight.oncancel = () => mote.remove();
   }
@@ -153,7 +151,6 @@ function at(e: MouseEvent, target: Element) {
 const PRESSES: readonly (readonly [selector: string, kind: Burst])[] = [
   ["#picks button, #visit, #borrow, #sendWish", "ember"],
   ["#listen", "spore"],
-  ["#undo", "undo"],
 ];
 // Read before the button's own handler runs, which may disable it or take it away.
 document.addEventListener("click", e => {

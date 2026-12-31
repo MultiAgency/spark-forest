@@ -5,8 +5,8 @@ from typing import NamedTuple
 import asyncio
 import hashlib
 import uuid
-from language import concrete, describe, plain
-from world import LICHEN, Change, fire, location, logs
+from language import FIRST, LIGHT, SPARK, concrete, describe, plain
+from world import LICHEN, Change, fire, location
 
 
 def lessons(world):
@@ -61,7 +61,7 @@ def sprigs(history):
 
 
 def witnessed_change(issue):
-    """A lasting effect can be remembered. Refusals, Undo and forest loss have separate outcomes."""
+    """A lasting effect can be remembered. Refusals and forest loss have separate outcomes."""
     if issue.get("status") != "merged" or "stood" in issue or "after" not in issue:
         return None
     return Change.recorded(issue) or None
@@ -84,8 +84,6 @@ def last_telling(world, words):
             where = location(issue) + (" in an earlier forest" if earlier else "")
             if "stood" in issue:
                 return f"Those were the last words {where}. {issue['caught']} The forest fell."
-            if issue["status"] in ("undone", "not like that"):
-                return f"The change {where} was taken back."
             if issue["status"] == "refused":
                 if step := issue.get("blocked_step"):
                     return f"I stopped at step {step} {where}. Nothing changed. " + issue["line"]
@@ -111,12 +109,8 @@ def passage(issue, change=None, *, speaker=None):
         change = Change.recorded(issue)
     lines = []
     speaker = speaker or who(issue)
-    if change.laid:
-        lines.append(f"{speaker} added kindling.")
     if change.sparked:
         lines.append(f"{speaker} sparked the fire.")
-    if change.fed:
-        lines.append(f"{speaker} added a log.")
     if change.doused:
         lines.append(f"{speaker} put out the fire.")
     if change.lichen:
@@ -129,36 +123,21 @@ def passage(issue, change=None, *, speaker=None):
 
 # Tending a fire is told as one sitting: one visitor's fire steps, taken close together, become one line.
 SITTING = 15 * 60
-COUNTS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
 
 
 def tending(issue, change):
     """A turn that only tended the fire, as its steps in order. None for anything else worth its own line."""
     if issue.get("aurora") or change.lichen: return None
-    before, after = issue.get("hearth_before", {}), issue.get("hearth_after", {})
-    added = max(1, after.get("tended", 0) - before.get("tended", 0)) if change.fed else 0
-    steps = ["kindling"] * change.laid + ["spark"] * change.sparked + ["log"] * added + ["douse"] * change.doused
+    steps = ["spark"] * change.sparked + ["douse"] * change.doused
     return steps or None
 
 
 def sitting(speaker, steps):
-    """One sentence for a run of fire steps: “Wren lit the fire, added two logs and put it out.”"""
-    told, lit, at = [], False, 0
-    while at < len(steps):
-        step = steps[at]
-        if step == "kindling" and steps[at + 1:at + 2] == ["spark"]:
-            told.append("lit the fire again" if lit else "lit the fire")
-            lit, at = True, at + 2
-        elif step == "spark":
-            told.append("sparked the fire again" if lit else "sparked the fire")
-            lit, at = True, at + 1
-        elif step == "log":
-            run = next((n for n in range(at, len(steps)) if steps[n] != "log"), len(steps)) - at
-            told.append("added a log" if run == 1 else f"added {COUNTS.get(run, run)} logs")
-            at += run
-        else:
-            told.append("added kindling" if step == "kindling" else "put it out" if told else "put out the fire")
-            at += 1
+    """One sentence for a run of fire steps: “Wren lit the fire, put it out and lit the fire again.”"""
+    told = []
+    for step in steps:
+        if step == "spark": told.append("lit the fire again" if "lit the fire" in told else "lit the fire")
+        else: told.append("put it out" if told else "put out the fire")
     return f"{speaker} {told[0] if len(told) == 1 else ', '.join(told[:-1]) + ' and ' + told[-1]}."
 
 
@@ -181,10 +160,7 @@ def echoes(issues, home_name, mark, since):
                 line = f'At {issue["title"]}, someone {verb} {names} {prep} “{spoken}”.'
                 yield [issue["id"], line, spoken]
                 continue
-            action = "used"
-            if len(issue["steps"]) == 1 and (issue["steps"][0]["tool"], issue["steps"][0]["thing"]) in (("add", "log"), ("add", "logs")):
-                action = "added a log using"
-            yield [issue["id"], f'{who(issue)} {action} {names} {location(issue)}.']
+            yield [issue["id"], f'{who(issue)} used {names} {location(issue)}.']
 
 
 def _arrival_change(issue, effect, trace, weaving=""):
@@ -193,13 +169,12 @@ def _arrival_change(issue, effect, trace, weaving=""):
     if weaving:
         doer += f" {weaving} and"
     if trace == "fire pit":
-        if effect.fed: return f"{doer} fed the fire here."
-        return f"{doer} sparked the fire here." if effect.sparked else f"{doer} laid kindling here."
+        return f"{doer} sparked the fire here."
     return f"{doer} turned my lichen {effect.lichen}."
 
 
 def _visible_trace(place, visible, effect):
-    if "fire pit" in visible and (effect.fed or effect.sparked or effect.laid):
+    if "fire pit" in visible and effect.sparked:
         return "fire pit"
     if "lichen" in visible and effect.lichen == place.get("lichen", "green"):
         return "lichen"
@@ -218,7 +193,7 @@ def _weaving(issue, words, parents):
 
 
 def place_memory(world, place, candidates, *, enduring=False, after=None):
-    """Favor a lit hearth unless a new trace carries an earlier local lesson."""
+    """A greeting recalls the newest change still here, or one that carries on a local lesson. A search favors a lit hearth."""
     history = lessons(world)
     # A mark identifies a campsite, never a speaker. Name the shared words
     # without guessing who taught them. Skip patterns with unbound slots.
@@ -238,23 +213,24 @@ def place_memory(world, place, candidates, *, enduring=False, after=None):
             # Walk backwards through *all* changes. Rebuilding an object or
             # relighting a cold hearth cannot revive credit for its old spell.
             if effect.lichen: visible.discard("lichen")
-            if effect.fed or effect.sparked or effect.laid or effect.doused: visible.discard("fire pit")
+            if effect.sparked or effect.doused: visible.discard("fire pit")
             if not trace: continue
         fresh = enduring and after is not None and issue["id"] > after
         weaving = _weaving(issue, words, parents) if fresh or after is None and enduring else ""
         if fresh and weaving:
             best = words, issue, effect, trace, weaving
             break
-        score = 3 if trace == "fire pit" else 2 if trace else 1
+        # Whoever leaves safely puts the fire out, so words that only did that would hide all the others.
+        left = trace or effect.lichen or effect.sparked
+        score = 4 if enduring or trace == "fire pit" else 3 if trace else 2 if left else 1
         if score > priority:
             best, priority = (words, issue, effect, trace, weaving), score
-        if not fresh and (priority == 3 or (enduring and "fire pit" not in visible)):
+        if not fresh and priority == 4:
             break
     if not best: return None
     words, issue, effect, trace, weaving = best
     sprig = sprigs(history).get(issue["phrase"]["revision"])
     if enduring:
-        # Undo can expose an older cast without changing the latest turn ID.
         # Even a single cast can leave several different traces.
         return {"mark": place["mark"], "words": words, "trace": f"{issue['id']}:{trace}", "who": who(issue),
                 **({"woven": _arrival_change(issue, effect, trace, weaving)} if weaving else {}),
@@ -271,7 +247,8 @@ def book(world, ref, live, example, ending):
         issues = [dict(i) for i in world.issues]
         mine = world.of(ref)
     title = mine and mine.get("title")
-    chapters, pages, known = [], [], {}
+    # Every forest starts with one word, so the book shows how a word is made before anyone has made one.
+    chapters, pages, known = [], [], {FIRST: SPARK}
     uses, revisions = defaultdict(list), defaultdict(list)
     for row in history:
         revisions[row["form"]].append(row)
@@ -315,7 +292,7 @@ def book(world, ref, live, example, ending):
                 pages.append(page)
         if i.get("regrown"):
             number += 1
-            pages, known, chapter = [], {}, {}
+            pages, known, chapter = [], {FIRST: SPARK}, {}
     sealed = {c["number"]: c["words"] for c in chapters}
     for row in history:
         form = row["form"]
@@ -354,6 +331,7 @@ def book(world, ref, live, example, ending):
                     notes.append(f'Woven from “{parent["words"]}”, taught {location(parent)} in Forest {parent["forest"]}.')
         # Report an observed revision change only when the outer phrase stayed
         # the same and both inner lessons were used by it in recorded turns.
+        if form == FIRST: notes.append("This word was here before any of us.")
         seen = set()
         for n, issue in events:
             outer = issue["phrase"].get("revision")
@@ -380,7 +358,7 @@ def book(world, ref, live, example, ending):
                                 meaning=first["meaning"], agent=first["agent"], who=who(first))
         memory = await recall(reader, form, through, editions, art)
         turned = changes(form, through)
-        meaning = turned[-1]["meaning"] if turned else rows[-1]["meaning"] if rows else None
+        meaning = turned[-1]["meaning"] if turned else rows[-1]["meaning"] if rows else LIGHT if form == FIRST else None
         if meaning and "{C}" in form:
             # A pattern was taught with one color, and takes them all.
             meaning = next((meaning.replace(f"turn {c}", "turn any color") for c in sorted(LICHEN, key=len, reverse=True) if f"turn {c}" in meaning), meaning)
@@ -457,7 +435,7 @@ class ForestReader:
 
 def deeds(change):
     """What a turn did, as the who-questions name it."""
-    return [deed for deed, done in (("kindling", change.laid), ("spark", change.sparked), ("log", change.fed),
+    return [deed for deed, done in (("spark", change.sparked),
                                     ("douse", change.doused), ("lichen", change.lichen),
                                     (f"lichen {change.lichen}", change.lichen)) if done]
 
@@ -549,7 +527,7 @@ def _effect(issue):
     change = Change.recorded(issue)
     if not change:
         return "Nothing changed."
-    if change.sparked and not (change.fed or change.doused or change.lichen):
+    if change.sparked and not (change.doused or change.lichen):
         return "A fire came to life."
     # Bound a long ritual to the last two observed changes.
     # The sky's answer happens once; it is no part of what the words do each time.
@@ -586,7 +564,7 @@ def recollection(world, mine, form, words, steps):
         scene = turn.get("scene", {})
         things = set(scene.get("things", turn.get("before", [])))
         similarity = (scene.get("terrain") == mine["terrain"], -len(here ^ things),
-                      scene.get("fire") == heat, scene.get("logs") == logs(mine))
+                      scene.get("fire") == heat)
         examples.append(_Memory(describe(turn["steps"]), _effect(turn), forest, similarity, turn))
     if not examples:
         return "I have no memory of those words being spoken on their own."

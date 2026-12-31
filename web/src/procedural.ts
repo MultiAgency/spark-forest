@@ -2,7 +2,7 @@ import { Filter, GlProgram, type Texture } from "./pixi.min.mjs";
 import { lichenShadow, lichens, moonlit, rosette, sheerInks } from "./campsite-model.ts";
 import type { Model, Stand } from "./campsite-model.ts";
 import { MID, REACH } from "./camera.ts";
-export { campsiteSeed, paperFilter, campsiteWash, campTextures, ribbonWash, raysWash, bloomWash };
+export { campsiteSeed, paperFilter, campsiteWash, fallenLimb, ribbonWash, raysWash, bloomWash };
 
 type Brush = CanvasRenderingContext2D;
 export type Paint = (w: number, h: number, fn: (g: Brush) => void) => Texture;
@@ -271,11 +271,11 @@ function bloomWash(paint: Paint) {
   });
 }
 
-function campTextures(paint: Paint) {
+function fallenLimb(paint: Paint) {
   const r=washRandom(813), {PI,sin}=Math;
   // A heavy limb that fell from a tree, on its side. It is painted in its own colours and tinted by the moon or the
   // fire where it lies. It is drawn tall, since every place that shows it is wider than this paper.
-  const log=paint(110,74,g=>{
+  return paint(110,74,g=>{
     g.lineCap=g.lineJoin="round";
     // Crooked and thinner toward one end, uneven along both edges, and snapped rather than cut.
     const mid=(x: number)=>39+5*sin(x*.034+.5)+1.6*sin(x*.13), half=(x: number)=>28-.08*x+1.7*sin(x*.19)+1.1*sin(x*.47+1);
@@ -312,26 +312,6 @@ function campTextures(paint: Paint) {
     g.fillStyle="#2a182499"; g.beginPath(); g.ellipse(34,43,3.4,5.4,.2,0,2*PI); g.fill();
     g.strokeStyle="#c9a27a66"; g.lineWidth=1; g.beginPath(); g.ellipse(34,43,5.6,8.6,.2,0,2*PI); g.stroke();
   });
-  // Kindling: an armful of thin dry sticks and a few stems of grass, laid loosely across one another.
-  const kindling=paint(110,74,g=>{
-    g.lineCap="round";
-    for(let i=0;i<9;i++){
-      const y=14+i*5.6+r()*5, x=6+r()*16, u=74+r()*30, v=y+(r()-.5)*26, bow=(r()-.5)*12, thick=4.5+r()*5;
-      const stick=()=>{ g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo((x+u)/2,(y+v)/2+bow,u,v); g.stroke(); };
-      g.strokeStyle="#2b1a22c8"; g.lineWidth=thick+2.4; stick();
-      g.strokeStyle=i%3?"#b99672":"#d8bf98"; g.lineWidth=thick; stick();
-      g.strokeStyle="#f4e4c480"; g.lineWidth=thick*.3; g.save(); g.translate(0,-thick*.22); stick(); g.restore();
-      if(i%2) {
-        const fx=x+(u-x)*(.35+r()*.3), fy=y+(v-y)*.5+bow*.5;
-        g.strokeStyle="#a98562"; g.lineWidth=2.6; g.beginPath(); g.moveTo(fx,fy); g.lineTo(fx+10+r()*8,fy-9-r()*8); g.stroke();
-      }
-    }
-    for(let i=0;i<14;i++){
-      const x=10+r()*70, y=12+r()*50;
-      g.strokeStyle="#e3d2a66e"; g.lineWidth=1.1; g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+12,y+(r()-.5)*14,x+20+r()*14,y+(r()-.5)*18); g.stroke();
-    }
-  });
-  return {log,kindling};
 }
 
 // These washes become local Pixi textures. All curves and lettering are drawn
@@ -751,19 +731,11 @@ export function warmth(paint: Paint,c: Model,seed: number,{half,lean}: Stand) {
     else if(c.terrain==="river") riverWarmth(g,seed);
     else if(c.terrain==="ridge") rocks(g,seed,true,lean);
     else if(c.terrain==="meadow") meadow(g,seed,true);
-    if(c.things.includes("fire pit")) stones(g,seed,false,true);
+    stones(g,seed,false,true);
   });
 }
 
 function furnish(g: Brush,c: Model,seed: number) {
-  const has=(thing: string)=>c.things.includes(thing);
-  const {shape,oval}=brushes(g);
-  if(c.tended) {
-    const wear=Math.min(16,c.tended), r=washRandom(seed+7);
-    if(has("fire pit")) {
-      oval(195,420,39+wear,13+wear*.6,"#170f19ad");
-      for(let i=0;i<wear*3;i++) oval(195+Math.cos(i*2.4)*(40+r()*17),420+Math.sin(i*2.4)*(14+r()*8),1+r()*3,1.7,"#201321bd");
-    }
-  }
-  if(has("fire pit")) stones(g,seed,false,false);
+  const {oval}=brushes(g);
+  stones(g,seed,false,false);
 }

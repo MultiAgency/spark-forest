@@ -22,7 +22,6 @@
         "fern.sky": [],
         "fern.text": "",
         "fern.threads": "",
-        "fern.undo": false,
         "fern.visitor": null,
         "forest.fires": 0,
         "forest.over": null,
@@ -40,19 +39,28 @@
       } },
     { "do":"say", "as":"fern", "text":"Mosslight",
       "see": {
-        "fern.focus": "text",
-        "fern.job": "The pine campsite",
-        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "fern.focus": "pit",
+        "fern.line": "",
         "fern.mode": "say",
         "fern.placard": "Mosslight",
-        "fern.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.send": "Ask",
+        "fern.scene": "Mosslight. The old trees are still. Here: nothing yet. The spirit keeps to the trees.",
+        "fern.send": "",
         "fern.posts": ["enter"]
       } },
-    { "do":"say", "as":"fern", "text":"dewbell means add kindling, then spark",
+    { "do":"say", "as":"fern", "text":"spark",
+      "see": {
+        "fern.focus": "text",
+        "fern.job": "The fire is burning.",
+        "fern.line": "“spark”\nlight a fire\nWhat word should put it out?",
+        "fern.scene": "Mosslight. The old trees are still. The fire burns steadily. Here: fire pit.",
+        "fern.send": "Ask",
+        "forest.fires": 1,
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"dewbell means turn gold",
       "see": {
         "fern.job": "Nothing saved yet.",
-        "fern.line": "“dewbell” means add kindling, then spark. Shall I remember it for the whole forest and try it here?",
+        "fern.line": "“dewbell” means turn gold. Shall I remember it for the whole forest and try it here?",
         "fern.mode": "confirm",
         "fern.picks": ["Yes","No thanks"],
         "fern.send": "Reply",
@@ -61,14 +69,13 @@
     { "do":"press", "as":"fern", "button":"Yes",
       "see": {
         "fern.focus": "body",
-        "fern.job": "The kindling is catching.",
-        "fern.line": "I learned “dewbell”\nadd kindling, then spark\nI added kindling. I sparked the fire.\nI can come out by firelight.\nI’m a lichen spirit. Wherever I grow, I remember the same words.",
+        "fern.job": "The fire is burning.",
+        "fern.line": "I learned “dewbell”\nturn gold\nThe lichen turned gold.",
         "fern.mode": "say",
         "fern.picks": [],
-        "fern.scene": "Mosslight. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "fern.scene": "Mosslight. The old trees are still. The spirit glows gold. The fire burns steadily. Here: fire pit.",
         "fern.send": "Ask",
-        "fern.undo": true,
-        "forest.fires": 1,
+        "fern.threads": "gold",
         "fern.posts": ["confirm"]
       } },
     { "do":"reload", "as":"fern",
@@ -81,7 +88,7 @@
         "fern.placard": "",
         "fern.scene": "A campsite in the forest.",
         "fern.send": "Enter",
-        "fern.undo": false
+        "fern.threads": ""
       } }
   ]
 }

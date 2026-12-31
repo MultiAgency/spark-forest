@@ -35,7 +35,7 @@ await withForest({}, async ({url}) => {
       page.on("pageerror", error => errors.push(error.message));
       const at = (state: string) => rules(page, `${screen.name}: ${state}`);
       // A pressed button may vanish. Focus then moves to the reply or the field, never nowhere.
-      const kept = async (when: string) => assert.match(await focused(page), /^(text|line)$/, `focus is kept ${when}`);
+      const kept = async (when: string) => assert.match(await focused(page), /^(text|line|pit)$/, `focus is kept ${when}`);
       const title = screen.name === "phone" ? "Fern" : "Moss";
 
       await page.goto(url);
@@ -66,13 +66,11 @@ await withForest({}, async ({url}) => {
       await ready(page, "say");
 
       const before = await said(page);
-      await page.locator("#text").focus();
-      await page.keyboard.type("add kindling");
+      await page.locator("#pit").focus();
       await page.keyboard.press("Enter");
-      await page.locator("#undo:not([hidden])").waitFor();
+      await ready(page, "say");
       await at("after a change");
       assert.notEqual(await said(page), before, "the reply is written where it is announced");
-      assert.ok(await page.locator("#undo").getAttribute("title"), "Undo says what it will undo");
 
       await speak(page, "dewbell means turn yellow", "confirm");
       await at("reviewing a lesson");

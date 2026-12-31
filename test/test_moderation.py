@@ -16,17 +16,17 @@ class Withdrawal(unittest.TestCase):
         self.assertTrue(moderation.update("hide", "Blue   moon", self.path))
         self.assertFalse(moderation.update("hide", "blue moon", self.path))
         rule = moderation.load(self.path)
-        data = dict(campsites=[dict(title="Blue Moon", aliases=["blue moon"])],
-                    arrival_memory={"words":"Blue moon", "change":"Someone fed the fire here."},
+        data = dict(campsites=[dict(title="Blue Moon")],
+                    arrival_memory={"words":"Blue moon", "change":"Someone lit the fire here."},
                     memory={"words":"Blue moon"}, words=[{"words":"blue moon"},{"words":"moonlight"}],
-                    sprigs={"Blue Moon":[1,2],"moonlight":[3,4]}, sequence="blue moon, then make fire",
+                    sprigs={"Blue Moon":[1,2],"moonlight":[3,4]}, definition="blue moon, then make fire",
                     echoes=[[3,"They said Blue Moon","Blue Moon"]], last={"line":"Blue moon!"},
                     chapters=[{"words":[{"words":"Blue Moon"}]}], pages=[{"line":"Blue moon","words":"blue moon"}])
         public = moderation.public(rule,data)
         self.assertNotIn("blue moon",json.dumps(public).lower())
         self.assertIsNone(public["memory"])
         self.assertIsNone(public["arrival_memory"])
-        self.assertIsNone(public["sequence"])
+        self.assertEqual(public["definition"],"[withdrawn], then make fire")
         self.assertEqual(public["sprigs"],{"moonlight":[3,4]})
         self.assertEqual(public["words"],[{"words":"moonlight"}])
         self.assertEqual(len(public["echoes"][0]),2)

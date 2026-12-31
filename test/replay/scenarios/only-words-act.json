@@ -1,0 +1,207 @@
+{
+  "version": 1,
+  "name": "only-words-act",
+  "about": "The forest starts with one word. A meaning does nothing until someone names it, and then anyone's word does it. The first word cannot be changed.",
+  "steps": [
+    { "do":"open", "as":"fern",
+      "see": {
+        "fern.busy": false,
+        "fern.dialog": null,
+        "fern.draft": null,
+        "fern.focus": "body",
+        "fern.job": "",
+        "fern.line": "Type a name to start a campsite, or return to one you know.",
+        "fern.map": "",
+        "fern.mode": "enter",
+        "fern.news": "",
+        "fern.picks": [],
+        "fern.placard": "",
+        "fern.reconnecting": false,
+        "fern.scene": "A campsite in the forest.",
+        "fern.send": "Enter",
+        "fern.sky": [],
+        "fern.text": "",
+        "fern.threads": "",
+        "fern.visitor": null,
+        "forest.fires": 0,
+        "forest.over": null,
+        "forest.rings": 0
+      } },
+    { "do":"say", "as":"fern", "text":"Fernwood",
+      "see": {
+        "fern.focus": "pit",
+        "fern.line": "",
+        "fern.mode": "say",
+        "fern.placard": "Fernwood",
+        "fern.scene": "Fernwood. The old trees are still. Here: nothing yet. The spirit keeps to the trees.",
+        "fern.send": "",
+        "forest.Fernwood.fire": null,
+        "forest.Fernwood.last": null,
+        "forest.Fernwood.look": "The old trees are still.",
+        "forest.Fernwood.things": [],
+        "fern.posts": ["enter"]
+      } },
+    { "do":"say", "as":"fern", "text":"spark",
+      "see": {
+        "fern.focus": "text",
+        "fern.job": "The fire is burning.",
+        "fern.line": "“spark”\nlight a fire\nWhat word should put it out?",
+        "fern.scene": "Fernwood. The old trees are still. The fire burns steadily. Here: fire pit.",
+        "fern.send": "Ask",
+        "forest.Fernwood.fire": "burning",
+        "forest.Fernwood.last": {"id":1,"status":"merged","line":"What word should put it out?"},
+        "forest.Fernwood.look": "The old trees are still. The fire burns steadily.",
+        "forest.Fernwood.things": ["fire pit"],
+        "forest.fires": 1,
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"light a fire",
+      "see": {
+        "fern.line": "There’s a word for that: “spark”.",
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"make it blue",
+      "see": {
+        "fern.draft": {"mode":"name","value":"","definition":"turn blue","approved":false},
+        "fern.job": "A new spell",
+        "fern.line": "I know what that is, but not the word for it. What should we call it?",
+        "fern.mode": "name",
+        "fern.picks": ["Cancel"],
+        "fern.send": "Next",
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"No",
+      "see": {
+        "fern.draft": {"mode":"teach","value":"turn blue","definition":"turn blue","approved":false},
+        "fern.job": "Nothing saved yet.",
+        "fern.line": "“no” means turn blue. Shall I remember it for the whole forest and try it here?",
+        "fern.mode": "confirm",
+        "fern.picks": ["Yes","No thanks"],
+        "fern.send": "Reply",
+        "fern.posts": ["invent","teach"]
+      } },
+    { "do":"press", "as":"fern", "button":"No thanks",
+      "see": {
+        "fern.draft": null,
+        "fern.focus": "line",
+        "fern.job": "The fire is burning.",
+        "fern.line": "I’ll be here.",
+        "fern.mode": "say",
+        "fern.picks": [],
+        "fern.send": "Ask"
+      } },
+    { "do":"say", "as":"fern", "text":"Turn silver.",
+      "see": {
+        "fern.draft": {"mode":"name","value":"","definition":"turn silver","approved":false},
+        "fern.focus": "text",
+        "fern.job": "A new spell",
+        "fern.line": "I know what that is, but not the word for it. What should we call it?",
+        "fern.mode": "name",
+        "fern.picks": ["Cancel"],
+        "fern.send": "Next",
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"moonrise",
+      "see": {
+        "fern.draft": {"mode":"teach","value":"turn silver","definition":"turn silver","approved":false},
+        "fern.job": "Nothing saved yet.",
+        "fern.line": "“moonrise” means turn silver. Shall I remember it for the whole forest and try it here?",
+        "fern.mode": "confirm",
+        "fern.picks": ["Yes","No thanks"],
+        "fern.send": "Reply",
+        "fern.posts": ["invent","teach"]
+      } },
+    { "do":"press", "as":"fern", "button":"Yes",
+      "see": {
+        "fern.draft": null,
+        "fern.focus": "body",
+        "fern.job": "The fire is burning.",
+        "fern.line": "I learned “moonrise”\nturn silver\nThe lichen turned silver.",
+        "fern.mode": "say",
+        "fern.picks": [],
+        "fern.scene": "Fernwood. The old trees are still. The spirit glows silver. The fire burns steadily. Here: fire pit.",
+        "fern.send": "Ask",
+        "fern.threads": "silver",
+        "forest.Fernwood.last": {"id":2,"status":"merged","line":"The lichen turned silver."},
+        "forest.Fernwood.look": "The old trees are still. The spirit glows silver. The fire burns steadily.",
+        "fern.posts": ["confirm"]
+      } },
+    { "do":"say", "as":"fern", "text":"turn silver",
+      "see": {
+        "fern.focus": "text",
+        "fern.line": "There’s a word for that: “moonrise”.",
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"spark means put out the fire",
+      "see": {
+        "fern.draft": {"mode":"name","value":"","definition":"put out the fire","approved":false},
+        "fern.job": "A new spell",
+        "fern.line": "I kept your meaning. Those words already mean something to me. What else could we call it?",
+        "fern.mode": "name",
+        "fern.picks": ["Cancel"],
+        "fern.send": "Next",
+        "fern.posts": ["say"]
+      } },
+    { "do":"press", "as":"fern", "button":"Cancel",
+      "see": {
+        "fern.draft": null,
+        "fern.focus": "line",
+        "fern.job": "The fire is burning.",
+        "fern.line": "I’ll be here.",
+        "fern.mode": "say",
+        "fern.picks": [],
+        "fern.send": "Ask"
+      } },
+    { "do":"say", "as":"fern", "text":"What words do you know?",
+      "see": {
+        "fern.focus": "text",
+        "fern.line": "Here I’ve heard “moonrise” and “spark”.",
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"who made moonrise?",
+      "see": {
+        "fern.line": "I learned those words at Fernwood.",
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"campfire means spark, then moonrise",
+      "see": {
+        "fern.draft": {"mode":"teach","value":"spark, then moonrise","definition":"spark, then moonrise","approved":false},
+        "fern.job": "Nothing saved yet.",
+        "fern.line": "“campfire” means light a fire, then turn silver. This is woven from “spark”, “moonrise”. Shall I remember it for the whole forest and try it here?",
+        "fern.mode": "confirm",
+        "fern.picks": ["Yes","No thanks"],
+        "fern.send": "Reply",
+        "fern.posts": ["say"]
+      } },
+    { "do":"press", "as":"fern", "button":"Yes",
+      "see": {
+        "fern.draft": null,
+        "fern.focus": "body",
+        "fern.job": "The fire is burning.",
+        "fern.line": "I learned “campfire”. It's like that already.",
+        "fern.mode": "say",
+        "fern.picks": [],
+        "fern.send": "Ask",
+        "forest.Fernwood.last": {"id":3,"status":"merged","line":"I learned “campfire”. It's like that already."},
+        "fern.posts": ["confirm"]
+      } },
+    { "do":"say", "as":"fern", "text":"campfire",
+      "see": {
+        "fern.focus": "text",
+        "fern.line": "It's like that already.",
+        "forest.Fernwood.last": {"id":4,"status":"merged","line":"It's like that already."},
+        "fern.posts": ["say"]
+      } },
+    { "do":"press", "as":"fern", "button":"Living Chronicle",
+      "see": {
+        "fern.dialog": {"id":"book","text":"Fernwood\n\nWhat was done here, and the words that did it.\n\n“moonrise”\n\nThe lichen turned silver.\n\n“spark”\n\nSomeone sparked the fire."},
+        "fern.focus": "shut",
+        "fern.posts": ["book"]
+      } },
+    { "do":"press", "as":"fern", "button":"Spells",
+      "see": {
+        "fern.dialog": {"id":"book","text":"Spells taught or cast here\n\nFire takes the trees. It has never taken a word.\n\n“spark”\n\nlight a fire\n\nFernwood\n\nSomeone spoke “spark”. They sparked the fire.\n\nFollow these words\n“moonrise”\n\nturn silver\n\nFernwood\n\nSomeone spoke “moonrise”. The lichen turned silver.\n\nFollow these words\n“campfire”\n\nlight a fire, then turn silver\n\nFollow these words"},
+        "fern.focus": "button"
+      } }
+  ]
+}

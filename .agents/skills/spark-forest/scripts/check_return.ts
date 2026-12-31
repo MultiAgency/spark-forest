@@ -1,7 +1,7 @@
 // Exercise the working tree in a disposable forest. No URL or existing save is accepted.
 import assert from "node:assert/strict";
 import type { Browser, Page } from "playwright";
-import { acquainted, arrive, ready, submit, unfamiliar, withForest } from "../../../../test/browser.ts";
+import { acquainted, arrive, ready, submit, withForest, WORDS } from "../../../../test/browser.ts";
 import type { ForestHandle } from "../../../../test/browser.ts";
 import type { Fire, Forest, Volume } from "../../../../web/src/contract.ts";
 
@@ -27,7 +27,7 @@ async function playScene(fern: Page, url: string, mode: string) {
       await page.locator('#form[data-mode="enter"][aria-busy="false"]').waitFor();
       assert.equal(await page.inputValue("#query"), "");
     } else {
-      await page.locator('#scene[data-fire="cold"]').waitFor({state:"attached"});
+      await page.locator('#scene[data-fire="burning"]').waitFor({state:"attached"});
       assert(!await page.locator("#news button").isVisible(), "Expected a return after the notice");
     }
     console.log("Ready for play. The game clock is paused. Close the tab to discard this forest.");
@@ -45,7 +45,7 @@ async function exercise(browser: Browser, url: string, advance: ForestHandle["ad
     await submit(p, text);
     await ready(p);
   }
-  async function join(name: string, width=390, height=844, light=true) {
+  async function join(name: string, width=390, height=844) {
     const p = await browser.newPage({viewport:{width,height}, hasTouch:true, reducedMotion:"reduce"});
     await acquainted(p);
     p.setDefaultTimeout(12000);
@@ -55,12 +55,8 @@ async function exercise(browser: Browser, url: string, advance: ForestHandle["ad
     await p.waitForSelector("#line:not(:empty)");
     await ready(p, "enter");
     await arrive(p, name);
-    if (!light) return p;
-    // Kindling and a spark are free; the log burns one of the three lying around.
-    await say(p, "add kindling, then spark, then add log");
-    await p.locator('#scene[data-fire="kindling"]').waitFor();
-    const {home} = await saved(p);
-    assert.equal(stock(home), 2);
+    await say(p, "spark");
+    await p.locator('#scene[data-fire="burning"]').waitFor();
     return p;
   }
   // Read a fresh server snapshot, independent of the page's cached state.
@@ -70,14 +66,12 @@ async function exercise(browser: Browser, url: string, advance: ForestHandle["ad
     assert(res.ok());
     return res.json();
   }
-  // The dry wood lying around the campsite.
-  const stock = (home: {readonly logs?: number | null}) => home.logs ?? 0;
   async function saved(p: Page) {
     const {campsites, you, last} = await snapshot(p);
     const home = campsites.find(c => c.name===you)!;
     return {home, turn:last?.id};
   }
-  async function returnTo(p: Page, stage: Fire) {
+  async function returnTo(p: Page, stage: Fire | "") {
     await p.reload();
     await ready(p, "say");
     await p.locator('#scene[data-fire="'+stage+'"]').waitFor();
@@ -107,39 +101,33 @@ async function exercise(browser: Browser, url: string, advance: ForestHandle["ad
     await button(p, "Spells").click();
     await p.locator("#paper .word").first().waitFor();
   }
-  async function teach(p: Page, definition: string) {
-    await ready(p,"teach");
-    await say(p, definition);
-    await ready(p,"confirm");
-    await say(p, "Yes, try it");
-    await ready(p,"say");
-    assert.equal((await snapshot(p)).last?.status, "merged");
-  }
 
   async function dialogue() {
     const ash = await join("Ash");
-    // Embers come with time. Cold comes only from putting the fire out: a fire left to go cold takes the forest.
-    for (const [stage, words, lit] of [
-      ["embers", "add log", "blazing"], ["cold", "add kindling, then spark", "kindling"]
-    ] as const) {
-      if (stage === "embers") advance(2800);
-      else await say(ash, "put out the fire");
-      await returnTo(ash, stage);
-      const before = await saved(ash);
-      await ash.tap("#listen");
-      await ready(ash, "say");
-      assert.deepEqual(await observe(ash, stage), []);
-      assert.match(await ash.innerText("#line"), stage === "cold" ? /cold/ : /Sparks are drifting out past the fire pit/);
-      assert.deepEqual(await saved(ash), before, "Listening spent a turn");
-      await ash.tap("#listen");
-      await ready(ash, "say");
-      await say(ash, words);
-      const after = await saved(ash);
-      assert.equal(after.turn, before.turn! + 1);
-      assert.equal(after.home.fire, lit);
-      // Only a log burns wood; kindling and a spark are free.
-      assert.equal(stock(after.home), stock(before.home) - (words === "add log" ? 1 : 0));
-    }
+    // Hours in, sparks drift. A touch settles the fire, spends no turn and says nothing of itself in the Chronicle.
+    advance(18 * 3600);
+    await returnTo(ash, "wild");
+    const before = await saved(ash);
+    await ash.tap("#listen");
+    await ready(ash, "say");
+    assert.deepEqual(await observe(ash, "wild"), []);
+    assert.match(await ash.innerText("#line"), /Sparks are drifting out past the fire pit/);
+    assert.deepEqual(await saved(ash), before, "Listening spent a turn");
+    await ash.tap("#pit");
+    await ash.locator('#scene[data-fire="burning"]').waitFor();
+    await ready(ash, "say");
+    assert.equal((await saved(ash)).turn, before.turn, "Touching the fire spent a turn");
+    // A fire goes out when someone's words put it out. Then only the dead campfire is there, and touching it is a spark.
+    await say(ash, "snuff");
+    await returnTo(ash, "");
+    const out = await saved(ash);
+    assert.equal(out.turn, before.turn! + 1);
+    assert(await ash.locator("#listen").isHidden() && await ash.locator("#form").isHidden(), "Nobody is there without a fire");
+    assert.equal(await ash.innerText("#line"), "");
+    await ash.tap("#pit");
+    await ash.locator('#scene[data-fire="burning"]').waitFor();
+    await ready(ash, "say");
+    assert.equal((await saved(ash)).turn, out.turn! + 1);
     await ash.close();
   }
 
@@ -156,28 +144,20 @@ async function exercise(browser: Browser, url: string, advance: ForestHandle["ad
   }
 
   async function transfer() {
-    // Start each use cold, with wood lying around and green lichen. The inherited steps
-    // light kindling, which burns no wood. The new step also turns the lichen yellow.
-    const fern = await join("Fern");
+    // Start each use by a fire, with green lichen. The inherited step turns the lichen
+    // silver. The new one goes on to turn it yellow.
+    const fern = await join("Cinder Vale");
     const parent = "wake the coals", child = "welcome home";
-    await say(fern, "name this campsite Cinder Vale");
-    await button(fern, "Rename").click();
+    await say(fern, parent+" means turn silver");
+    await ready(fern, "confirm");
+    await say(fern, "Yes, try it");
     await ready(fern, "say");
-    await say(fern, "put out the fire");
-    await returnTo(fern, "cold");
-    await unfamiliar(fern, parent);
-    await teach(fern, "add kindling, then spark");
     const first = await saved(fern);
-    assert.equal(first.home.fire, "kindling");
-    assert.equal(stock(first.home), 2);
-    assert.equal(first.home.lichen ?? "green", "green");
-    // Leave it cold again for the return.
-    await say(fern, "put out the fire");
+    assert.equal(first.home.fire, "burning");
+    assert.equal(first.home.lichen, "silver");
     const left = await saved(fern);
     await fern.goto("about:blank");
     const moss = await join("Moss", 1280, 720);
-    await say(moss, "put out the fire");
-    await returnTo(moss, "cold");
     const second = await saved(moss);
     assert(!(await snapshot(moss)).phrases.includes(parent));
     await borrow(moss,"Cinder Vale",parent);
@@ -188,21 +168,17 @@ async function exercise(browser: Browser, url: string, advance: ForestHandle["ad
     await say(moss, "Yes, try it");
     await ready(moss, "say");
     const woven = await saved(moss);
-    assert.equal(woven.home.fire, "kindling");
+    assert.equal(woven.home.fire, "burning");
     assert.equal(woven.home.lichen, "yellow");
-    assert.equal(stock(woven.home), stock(second.home));
     await moss.close();
     advance(1200);
     if (interactive === "--play-guest") return playScene(fern, url, interactive);
     // A return opens inside the campsite, with the notice of what changed.
     await fern.goto(url);
     await ready(fern, "say");
-    await fern.locator('#scene[data-fire="cold"]').waitFor();
+    await fern.locator('#scene[data-fire="burning"]').waitFor();
     const before = await saved(fern);
-    // The fireflies fade after ten minutes. Everything else at home stays put.
-    const {doused, ...home} = left.home;
-    assert.equal(doused, true);
-    assert.deepEqual(before.home, home);
+    assert.deepEqual(before.home, left.home, "Home changed while nobody was there");
     const personal = fern.locator("#news.personal");
     const news = await personal.waitFor({timeout:5000}).then(() => personal.innerText(), () => "");
     console.log("Teacher on return", news);
@@ -217,17 +193,16 @@ async function exercise(browser: Browser, url: string, advance: ForestHandle["ad
 
     // A later visit has the same need, but the personal notice was already shown.
     // Keep the clock still and leave the new words unused.
-    await returnTo(fern, "cold");
+    await returnTo(fern, "burning");
     check(!await notice.isVisible(), "The same notice offered its preview again after reload");
     const original = await observe(fern, "reload before asking");
     assert(!original.includes(child) && !original.includes(parent));
-    assert(await fern.locator("#undo").isHidden(), "Reload cannot inherit a turn receipt");
     assert.deepEqual(await saved(fern), before, "Reading a notice or reloading changed the campsite");
     if (interactive) return playScene(fern, url, interactive);
 
     // Another visitor knows only the place name. The map opens once they have taken a path of their own,
     // and from there looking a campsite up sends nothing and changes nothing.
-    const guest = await join("Birch", 375, 812, false);
+    const guest = await join("Birch", 375, 812);
     const posts: string[] = [];
     guest.on("request", r=>{ if (r.method()==="POST") posts.push(r.url()); });
     await guest.tap("#where");
@@ -236,9 +211,9 @@ async function exercise(browser: Browser, url: string, advance: ForestHandle["ad
     await guest.locator("#memory").waitFor();
     assert.equal(await guest.innerText("#memoryWords"), "“wake the coals”");
     const witnessed = await guest.innerText("#memoryUse");
-    assert.equal(witnessed, "Someone added kindling. Someone sparked the fire.");
+    assert.equal(witnessed, "The lichen turned silver.");
     assert(!(await guest.innerText("#mapNotes")).includes(child));
-    // Having a campsite of their own, the guest may preview the words there.
+    // By a fire of their own, the guest may preview the words there.
     assert(await guest.locator("#borrow").isVisible());
     console.log("Guest location", await guest.innerText("#result"));
     const notes = guest.locator("#mapNotes");
@@ -265,12 +240,12 @@ async function exercise(browser: Browser, url: string, advance: ForestHandle["ad
     await spells(fern);
     await fern.locator("#paper .word").filter({hasText:parent}).first().click();
     await ready(fern,"preview");
-    assert.match(await fern.innerText("#line"), /add kindling, then spark/);
+    assert.match(await fern.innerText("#line"), /turn silver/);
     assert.doesNotMatch(await fern.innerText("#line"), /yellow/);
     await button(fern,"Cancel").click();
     await fern.tap("#listen");
     await ready(fern,"say");
-    assert.deepEqual(await observe(fern,"cold after listening"), []);
+    assert.deepEqual(await observe(fern,"after listening"), []);
     await borrow(fern,"Moss",child);
     assert.match(await fern.innerText("#line"), /yellow/);
     await button(fern,"Cast").waitFor();
@@ -284,13 +259,12 @@ async function exercise(browser: Browser, url: string, advance: ForestHandle["ad
     assert.equal(source, "map");
     console.log("Scripted reuse via", source);
     await ready(fern);
-    await fern.locator('#scene[data-fire="kindling"]').waitFor();
+    await fern.locator('#scene[data-lichen="yellow"]').waitFor();
     const after = await saved(fern);
-    assert.equal(after.turn, woven.turn!+1, "Expected a single new turn after the second lesson");
-    assert.equal(after.home.fire, "kindling");
-    assert.equal(stock(after.home), stock(before.home));
+    assert.equal(after.turn, woven.turn!+2, "Expected only the guest's spark and this cast after the second lesson");
+    assert.equal(after.home.fire, "burning");
     assert(after.home.lichen === "yellow" && (before.home.lichen ?? "green") !== "yellow");
-    console.log("Original lit kindling. Variation lit kindling and turned the lichen yellow. Neither burned wood.");
+    console.log("Original turned the lichen silver. Variation went on to yellow.");
 
     // Compare the Chronicle's evidence with the two real turns and the displayed entry.
     const [response] = await Promise.all([
@@ -338,7 +312,8 @@ async function run() {
     throw Error(usage);
   }
   const { chromium } = await import("playwright");
-  await withForest({}, async ({url, advance}) => {
+  // Words spoken at three campsites bring the aurora, so Ash has its own for putting a fire out.
+  await withForest({words:{...WORDS, snuff:WORDS.hush}}, async ({url, advance}) => {
     const browser = await chromium.launch();
     try {
       await exercise(browser, url, advance, args[0], interactive);

@@ -49,7 +49,7 @@ Open only the guides that bear on the decision. These are independent starting p
 | Did an implementation improve the choice? | [Game loop](references/game-loop.md) for baseline, replay and selective rollback |
 | Can someone perceive, reach and decline the choice? | [Game UI and interaction](references/game-ui-ux.md) for layout, focus and feedback |
 | What did the spirit understand and which approval still applies? | [Dialogue systems](references/dialogue-systems.md) for branching, lessons and corrections |
-| What survives a return, interruption or undo? | [Save systems](references/save-systems.md) for recovery, locality and Chronicle evidence |
+| What survives a return or interruption? | [Save systems](references/save-systems.md) for recovery, locality and Chronicle evidence |
 
 These guides draw on Game Loop and task routing from [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) by Abhishek Barali and contributors.
 
@@ -66,7 +66,7 @@ Follow the intention through the relevant stages.
 3. What does the spirit interpret?
 4. What options, effects and costs does the preview show?
 5. What does the player approve, decline or revise?
-6. What actually changes or costs something? What survives reload and undo?
+6. What actually changes or costs something? What survives reload?
 7. What will the Chronicle remember?
 
 Look for the first mismatch between these stages.
@@ -91,21 +91,21 @@ Read a new lesson back in a second campsite. Compare the reviewed steps with wha
 
 ### What stays local?
 
-A spell becomes familiar here through teaching or a direct cast with a lasting effect. Looking up a name, hearing about a variation or previewing it leaves that record untouched. A borrowed spell keeps the local terrain and the spirit’s shape. If it adds a log, it uses wood from this campsite.
+A spell becomes familiar here through teaching or a direct cast with a lasting effect. Looking up a name, hearing about a variation or previewing it leaves that record untouched. A borrowed spell keeps the local terrain and the spirit’s shape.
 
-Test reload and undo with “One phrase, two campsites” in the [playtest guide](references/playtest.md).
+Test reload with “One phrase, two campsites” in the [playtest guide](references/playtest.md).
 
-A gesture while typing leaves the campsite untouched. Preview spends nothing. At review, “yes” agrees to exactly what the spirit asks, and the question says what that is. A new definition is remembered for the whole forest and tried here. “Just remember it” saves the definition without trying it. A color pattern asks to remember and try together. Naming a demonstration never repeats it. Play the whole exchange through speech before testing shortcuts.
+A gesture while typing leaves the campsite untouched. Preview spends nothing. At review, “yes” agrees to exactly what the spirit asks, and the question says what that is. A new definition is remembered for the whole forest and tried here. “Just remember it” saves the definition without trying it. A color pattern asks to remember and try together. Play the whole exchange through speech before testing shortcuts.
 
 Check the first view before clicking. On the map, tap where the painting shows the campsite before and after a lookup. A test that clicks a button by name can pass even when it has drifted away from its marker.
 
-Repeat a visitor’s question after someone elsewhere teaches the words it contains. A “Can you …?” request for a learned spell shows the reading first. Compare advice, preview, cancellation and direct casting against the actual wood supply. See the [arrival journey](../../../test/arrival.ts).
+Repeat a visitor’s question after someone elsewhere teaches the words it contains. A “Can you …?” request for a learned spell shows the reading first. Compare advice, preview, cancellation and direct casting against what changed. See the [arrival journey](../../../test/arrival.ts).
 
 ### What endures?
 
 Distinguish a witnessed use from today's possibilities.
 
-Light two fires and add a log to just one. The kindling alone should go out safely after five minutes. On any terrain, the other fire should burn the forest one hour after the last log. Repeat with a fresh forest to check that adding another log restarts the hour and putting out the fire removes the danger.
+Light two fires and touch just one a few hours later. On any terrain, the other should throw sparks after eighteen hours and burn the forest after a day. Repeat with a fresh forest to check that touching it starts the day over and putting it out removes the danger. A touch takes no turn and leaves no record.
 
 After a fire spreads, check that the Chronicle records neglect separately from the original spell and that the spirit remembers shared words after regrowth.
 
@@ -117,7 +117,7 @@ Compare the receipt, the spirit’s line and the Chronicle against the same turn
 
 Keep the campsite quiet. Let players type, decline or invent. Give the spirit short lines. Reserve golden threads for memory.
 
-Leave forest loss out of unsolicited hints. Let the embers and drifting sparks show the danger. The spirit gives no warning before a spell. A preview explains what the words mean. When the spirit reviews a new definition, **Yes** teaches it and tries it here.
+Leave forest loss out of unsolicited hints. Let the high flames and drifting sparks show the danger. The spirit gives no warning before a spell. A preview explains what the words mean. When the spirit reviews a new definition, **Yes** teaches it and tries it here.
 
 Preserve touch, keyboard, silence and reduced motion. Don't make animation, sound, visual effects or social participation prerequisites for understanding or acting.
 

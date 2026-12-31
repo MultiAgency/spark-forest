@@ -30,8 +30,6 @@ export const Proposal = Text.pipe(Schema.brand("Proposal"));
 export type Proposal = typeof Proposal.Type;
 export const Reading = Text.pipe(Schema.brand("Reading"));
 export type Reading = typeof Reading.Type;
-export const UndoProof = Text.pipe(Schema.brand("UndoProof"));
-export type UndoProof = typeof UndoProof.Type;
 
 // A spell's stem and flower.
 export const Sprig = Schema.Tuple([Count, Count]);
@@ -46,7 +44,7 @@ export type Withdrawn = typeof Withdrawn.Type;
 
 export const Terrain = Schema.Literals(["pines", "birch", "meadow", "ridge", "river", "barn"]);
 export type Terrain = typeof Terrain.Type;
-export const Fire = Schema.Literals(["kindling", "blazing", "burning", "embers", "cold"]);
+export const Fire = Schema.Literals(["burning", "wild"]);
 export type Fire = typeof Fire.Type;
 
 // Unclaimed ground, drawn before anyone arrives.
@@ -61,10 +59,8 @@ export const Campsite = Struct({
   ...Plot.fields,
   title: maybe(Text), mark: maybe(Mark),
   look: Text, fire: NullOr(Schema.Union([Fire, Withdrawn])), lit: Flag, burned: Flag,
-  // logs: the dry wood lying around, which only adding a log burns. laid: kindling waiting for a spark.
-  fed: maybe(Count), logs: maybe(Count), gathered: maybe(Count), tended: maybe(Count), live: maybe(Flag),
-  laid: maybe(Flag), kindled: maybe(Count), out: maybe(Count),
-  // sparks: an unfed fire is heading for the trees. urgency: how near it is, from 0 to 1.
+  kindled: maybe(Count), tended: maybe(Count), out: maybe(Count),
+  // sparks: a neglected fire is heading for the trees. urgency: how near it is, from 0 to 1.
   sparks: maybe(Flag), urgency: maybe(Count), doused: maybe(Flag), spot: maybe(Spot),
   // aurora: the colour of the sky's answer while it lasts, after a spell is spoken at a third campsite.
   lichen: maybe(Text), aurora: maybe(Text)
@@ -73,7 +69,7 @@ export type Campsite = typeof Campsite.Type;
 
 // The latest change to a campsite, as every visitor is told it.
 const Turn = Struct({
-  id: TurnId, status: Text, line: NullOr(Text), undoable: NullOr(TurnId), composed: Flag, change: Text
+  id: TurnId, status: Text, line: NullOr(Text), composed: Flag, change: Text
 });
 export type Turn = typeof Turn.Type;
 
@@ -99,17 +95,17 @@ export type ArrivalMemory = typeof ArrivalMemory.Type;
 const Echo = Schema.Tuple([TurnId, Text, maybe(Text)]);
 
 export const Forest = Struct({
-  you: NullOr(Text), mark: NullOr(Mark), last: NullOr(Turn), sequence: NullOr(Text), receipt: NullOr(Receipt),
+  you: NullOr(Text), mark: NullOr(Mark), last: NullOr(Turn), receipt: NullOr(Receipt),
   campsites: List(Campsite), match: NullOr(Text), memory: NullOr(PlaceMemory), arrival_memory: NullOr(ArrivalMemory),
   echoes: List(Echo), free: List(Plot), fires: Count, rings: Count, over: NullOr(Ending),
   past: List(Count), age: NullOr(Count), glades: List(Flag), doused: maybe(List(Flag)), skies: List(NullOr(Text)),
   spots: List(NullOr(Spot)),
-  // How each fire in glades burns, and how near an unfed one is to the trees, from 0 to 1. An older keeper sends neither.
-  stages: maybe(List(NullOr(Schema.Union([Schema.Literals(["kindling", "blazing", "burning", "embers"]), Withdrawn])))), urgencies: maybe(List(NullOr(Schema.Number))),
+  // How each fire in glades burns, and how near a neglected one is to the trees, from 0 to 1. An older keeper sends neither.
+  stages: maybe(List(NullOr(Schema.Union([Fire, Withdrawn])))), urgencies: maybe(List(NullOr(Schema.Number))),
   // A light for each campsite whose fire is burning now or has fireflies over it, in the order of glades. An older keeper sends none.
   lights: maybe(List(NullOr(Light))),
   record: NullOr(Text), standing: NullOr(Text), remembers: Flag,
-  phrases: List(Text), ideas: List(Text), asks: List(Text)
+  phrases: List(Text)
 });
 export type Forest = typeof Forest.Type;
 
@@ -117,7 +113,7 @@ export type Forest = typeof Forest.Type;
 const kept = [Schema.Record(Text, Schema.Unknown)] as const;
 export const Question = Schema.StructWithRest(Struct({
   words: Text, mark: Mark, request: maybe(Text), inventing: maybe(Flag), revising: maybe(Flag),
-  color_pattern: maybe(Flag), memory: maybe(Count)
+  color_pattern: maybe(Flag)
 }), kept);
 export type Question = typeof Question.Type;
 
@@ -129,24 +125,18 @@ export const Demonstration = Schema.StructWithRest(Struct({
 }), kept);
 export type Demonstration = typeof Demonstration.Type;
 
-// Opening time, heat, last log, stock, tends and (on newer readings) laid kindling.
-export const Hearth = Schema.Tuple([NullOr(Count), Campsite.fields.fire, NullOr(Count), Count, Count, maybe(Flag)]);
-export type Hearth = typeof Hearth.Type;
-
 // Every spoken answer. The keeper sets only the fields a reply needs.
 export const Reply = Struct({
   reply: Text, failed: maybe(Flag), stale: maybe(Flag), lookup: maybe(Flag),
   about: maybe(Text), arrival: maybe(Trace), cue: maybe(Text),
   // A lesson under way.
-  ask: maybe(Flag), confirm: maybe(Flag), guess: maybe(Flag), flicker: maybe(Text), name_needed: maybe(Flag), learned: maybe(Flag),
+  ask: maybe(Flag), confirm: maybe(Flag), flicker: maybe(Text), name_needed: maybe(Flag), unnamed: maybe(Flag), learned: maybe(Flag),
   question: maybe(Schema.Union([Question, Withheld])), proposal: maybe(Proposal), definition: maybe(Text), demonstration: maybe(Demonstration),
   // A spell read before it is cast.
-  reading: maybe(Reading), words: maybe(NullOr(Text)), origin: maybe(NullOr(Text)), hearth: maybe(Hearth),
+  reading: maybe(Reading), words: maybe(NullOr(Text)), origin: maybe(NullOr(Text)),
   command: maybe(Text),
-  // A turn begun, and the proof that takes it back.
-  issue: maybe(TurnId), undo: maybe(UndoProof), sprig: maybe(NullOr(Sprig)),
-  // A campsite's name.
-  naming: maybe(Text), previous: maybe(NullOr(Text)), title: maybe(Text)
+  // A turn begun.
+  issue: maybe(TurnId), sprig: maybe(NullOr(Sprig))
 });
 export type Reply = typeof Reply.Type;
 

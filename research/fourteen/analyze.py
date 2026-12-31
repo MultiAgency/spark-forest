@@ -4,8 +4,7 @@ from collections import Counter
 import json
 from pathlib import Path
 
-from research.twelve.analyze import validate_attempts
-from world import FIRE_TEXT, PILE
+from research.twelve.analyze import PILE, STAGES, validate_attempts
 
 
 def score(visit):
@@ -40,8 +39,8 @@ def validate(data, *, opening=False):
     for v in visits:
         for state in [v["initial"], *(e["after"] for e in v["events"] if "after" in e)]:
             fire, logs, things = state["fire"], state["logs"], state["things"]
-            burning = fire in FIRE_TEXT and fire != "cold"
-            if ((fire is not None and fire not in FIRE_TEXT) or
+            burning = fire in STAGES and fire != "cold"
+            if ((fire is not None and fire not in STAGES) or
                     (fire is not None) != ("fire pit" in things) or state.get("lit") is not burning):
                 raise ValueError("Fire disagrees with campsite")
             if (type(logs) is not int or not 0 <= logs <= PILE or

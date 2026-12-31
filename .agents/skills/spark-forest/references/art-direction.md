@@ -1,14 +1,14 @@
 # Art direction in play
 
 Start with a moment that makes the player's question visible. Can a returning
-visitor see that someone turned the lichen silver? Can they tell how many
-logs are left? Does the spirit come out of its tree when a fire is lit?
+visitor see that someone turned the lichen silver? Can they tell a steady
+fire from a wild one? Does the spirit come out of its tree when a fire is lit?
 
 ## A handmade watercolor forest
 
 Let darker trunks and the ground show through translucent washes. Use soft
 pigment edges, fine paper tooth and slight offsets between layers. Keep enough
-hard edges to describe the ring of stones, the ends of logs and the
+hard edges to describe the ring of stones and the
 spirit's face. Avoid pure black contours, neon gradients and grain that crawls
 as the view changes size. Carry the palette into the reply area while keeping
 letterforms clean.
@@ -22,12 +22,11 @@ disappears mid-turn.
 
 Give each light a job. If several compete, quiet the background first.
 
-1. **Hearth fire** anchors the campsite. Kindling alone fades to cold ash
-   after five minutes. With a log, follow the blaze through steady burning
-   to embers. Pull the warm pool in as the flame shrinks. Keep the last
-   embers distinct from cold ash. Fireflies appear briefly after dousing.
-2. **Fire pit, fallen wood and local spells** show what happened here. The
-   stone ring, the logs lying on their sides and a change to silver or copper
+1. **Hearth fire** anchors the campsite. It is out, burning steadily or wild.
+   A dead campfire keeps one glowing coal. A wild fire stands taller, widens its
+   warm pool and throws sparks toward the trees. Fireflies appear briefly after dousing.
+2. **Fire pit and local spells** show what happened here. The
+   stone ring and a change to silver or copper
    lichen should each have a recognizable shape or surface without needing
    another halo. When a spell creates a fire pit, its Chronicle blossom opens
    on the ground in front of the pit. When it changes the lichen, the blossom
@@ -44,8 +43,7 @@ Give each light a job. If several compete, quiet the background first.
    gold, orange and red.
 
 View the same frame in grayscale. Find the hearth, the spirit and each surviving
-spell trace by value and silhouette. Compare with the sky clear. If a fallen log
-blends into a trunk, check the value of the wood against its background.
+spell trace by value and silhouette. Compare with the sky clear.
 
 ## Calm presence
 
@@ -57,13 +55,13 @@ visually distinct from the spirit's short burst of recall spores.
 
 - **Foreground** framing trunks and low foliage overlap the edge of the view.
   Keep their silhouettes clear of the player's work.
-- **Midground** ground the fire pit and fallen wood at
+- **Midground** ground the fire pit at
   compatible scales. Keep their contact shadows and pools of light on the ground.
 - **Distance** soften the trees and ridges with atmospheric wash. Leave room
   for the aurora above the canopy.
 
 Compare a clear sky with the aurora. Look for a pale veil over
-the spirit, fire or fallen wood. Check the tallest tree and longest arrival
+the spirit or fire. Check the tallest tree and longest arrival
 greeting against the UI bar before scrolling. Measure reply text against the
 brightest background directly behind it with the sky lit and clear. Aim for at
 least 4.5:1 contrast throughout.

@@ -3,8 +3,8 @@
 // and other visitors change the place.
 //
 // The model below is a list of promises, not a second conversation. It knows
-// which request may still answer, which review is on screen, and which change
-// this visit may take back. Everything else is the conversation's business.
+// which request may still answer, which review is on screen, and which turn
+// is still pending. Everything else is the conversation's business.
 //
 // A failure prints its seed, path and the shortest sequence that still fails.
 // Run a failure again with the SEED, SHRINK and STEPS it printed: see replay.ts.
@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import * as fc from "fast-check";
 import { run, steps as replayed } from "./replay.ts";
 import { Conversation, type Lesson, type Request } from "../../web/src/conversation.ts";
-import { Mark, Proposal, Reading, TurnId, UndoProof, type Reply, type Question } from "../../web/src/contract.ts";
+import { Mark, Proposal, Reading, TurnId, type Reply, type Question } from "../../web/src/contract.ts";
 
 const HERE = Mark.make("here");
 const asked: Question = {words:"dewbell", mark:HERE};
@@ -23,10 +23,9 @@ const WORDS = ["", "plant flowers", "dewbell", "hang a lantern instead", "no tha
 type Model = {
   answering: Request | null;                               // the only request whose reply may land
   review: { proposal: Proposal } | null;    // the review on screen
-  mine: { issue: TurnId; proof: boolean; trial: boolean } | null;  // this visit's own pending turn
-  undo: TurnId | null;                                     // the one change this visit may take back
+  mine: TurnId | null;  // this visit's own pending turn
   turns: number;                                           // turns the campsite has seen, anyone's
-  standing: number | null;                                 // the latest change, which the keeper would take back
+  standing: number | null;                                 // the latest change
   tokens: number;
 };
 type Real = { c: Conversation; readonly s: fc.Scheduler; saved: string | null; faults: unknown[] };
@@ -43,11 +42,7 @@ function check(m: Model, r: Real) {
   if (r.saved) {
     const kept = JSON.parse(r.saved);
     assert.ok(["teach", "name"].includes(kept.mode), "only a lesson's words are saved");
-    for (const key of ["proposal", "demonstration", "reading", "undo"]) assert.ok(!(key in kept), `${key} is never saved`);
-  }
-  for (let id = 0; id <= m.turns + 1; id++) {
-    const offered = r.c.canUndo({id:TurnId.make(id), status:"merged", line:"", undoable:TurnId.make(id), composed:false, change:""});
-    if (offered) assert.equal(id, m.undo, "Undo is offered only for this visit's own change");
+    for (const key of ["proposal", "demonstration", "reading"]) assert.ok(!(key in kept), `${key} is never saved`);
   }
   if (r.faults.length) throw r.faults[0];
 }
@@ -61,9 +56,9 @@ const replies = {
   review: (m: Model): Reply => ({reply:"Shall I remember it?", confirm:true, question:asked,
     proposal:Proposal.make(`p${++m.tokens}`), definition:"plant flowers"}),
   reading: (): Reply => ({reply:"“dewbell” means plant flowers.", reading:Reading.make("r"), words:"dewbell", origin:"Fern"}),
-  cast: (m: Model, proof = true): Reply => ({reply:"", issue:TurnId.make(++m.turns), ...(proof && {undo:UndoProof.make(`u${m.turns}`)})}),
+  cast: (m: Model): Reply => ({reply:"", issue:TurnId.make(++m.turns)}),
   learned: (): Reply => ({reply:"I’ll remember “dewbell”.", learned:true}),
-  trial: (m: Model): Reply => ({reply:"", learned:true, issue:TurnId.make(++m.turns), undo:UndoProof.make(`u${m.turns}`)})
+  trial: (m: Model): Reply => ({reply:"", learned:true, issue:TurnId.make(++m.turns)})
 };
 type Kind = keyof typeof replies;
 
@@ -79,26 +74,22 @@ const step = (name: string, run: (m: Model, r: Real) => void | Promise<void>, wh
 
 // Send a request. Its reply arrives whenever the scheduler says, perhaps
 // after the player has moved on.
-const send = (m: Model, r: Real, request: Request, kind: Kind, proof = true) => {
+const send = (m: Model, r: Real, request: Request, kind: Kind) => {
   const sentTo = r.c;
   m.answering = request;
-  const reply = kind === "review" ? replies.review(m) : kind === "cast" ? replies.cast(m, proof) : replies[kind](m);
+  const reply = replies[kind](m);
   r.s.schedule(Promise.resolve(reply), `${request.action} → ${kind}`).then(() => {
     if (sentTo !== r.c) return;  // The reply reached a tab that is gone.
     const expected = m.answering === request;
-    const before = JSON.stringify(r.c.prompt), couldUndo = m.undo;
+    const before = JSON.stringify(r.c.prompt);
     const accepted = sentTo.receive(request, reply);
     assert.equal(accepted, expected, "only the newest request may answer");
     if (!accepted) return assert.equal(JSON.stringify(r.c.prompt), before, "a superseded reply changes nothing");
     m.answering = null;
     if (request.action === "listen") return;
-    if (request.action === "undo") { m.undo = null; return; }
-    const trial = request.action === "confirm" && request.extra.try_now;
     if (reply.failed) { m.review = null; return; }
     m.review = reply.confirm && reply.proposal ? {proposal:reply.proposal} : null;
-    if (trial && reply.learned) m.undo = null;
-    else assert.equal(m.undo, couldUndo);
-    if (reply.issue) m.mine = {issue:reply.issue, proof:!!reply.undo, trial:!!trial};
+    if (reply.issue) m.mine = reply.issue;
     check(m, r);
   }).catch(fault => r.faults.push(fault));
 };
@@ -111,10 +102,10 @@ const all = [
     // Typing over a reading returns to the player's own words.
     if (!busy && mode !== "confirm") m.review = null;
   })),
-  fc.tuple(fc.constantFrom(...WORDS.slice(1)), fc.constantFrom<Kind>("review", "review", "ask", "cast", "cast", "reading", "plain", "failed"), fc.boolean())
-    .map(([text, kind, proof]) => step(`say ${JSON.stringify(text)} → ${kind}${proof ? "" : " (no undo)"}`, (m, r) => {
+  fc.tuple(fc.constantFrom(...WORDS.slice(1)), fc.constantFrom<Kind>("review", "review", "ask", "cast", "cast", "reading", "plain", "failed"))
+    .map(([text, kind]) => step(`say ${JSON.stringify(text)} → ${kind}`, (m, r) => {
       const request = r.c.begin("say", text);
-      if (request) send(m, r, request, kind, proof);
+      if (request) send(m, r, request, kind);
     })),
   fc.constantFrom<Kind>("plain", "reading", "failed").map(kind => step(`preview → ${kind}`, (m, r) => {
     const request = r.c.begin("preview", "dewbell", "book");
@@ -150,45 +141,33 @@ const all = [
     if (r.c.prompt !== before) m.review = null;
     else assert.ok(busy || ["enter", "arriving", "say"].includes(before.mode));
   })),
-  fc.constant(step("press Undo", (m, r) => {
-    const request = r.c.begin("undo");
-    if (!request || request.action !== "undo") return;
-    assert.equal(request.extra.issue, m.undo, "Undo names this visit's own change");
-    send(m, r, request, "plain");
-  }, m => free(m) && m.undo !== null)),
   fc.constantFrom("merged", "merged", "merged", "blocked", "blocked", "overtaken", "elsewhere").map(outcome => step(`the campsite reports: ${outcome}`, (m, r) => {
     const before = JSON.stringify(r.c.prompt);
-    const turn = (id: number, undoable: number | null, status = "merged") =>
-      ({id:TurnId.make(id), status, line:"It is done.", undoable:undoable === null ? null : TurnId.make(undoable), composed:false, change:""});
+    const turn = (id: number, status = "merged") => ({id:TurnId.make(id), status, line:"It is done.", composed:false, change:""});
     if (!m.mine && outcome !== "elsewhere") {
       // A quiet poll: nothing has happened since the last one.
-      if (m.standing !== null) r.c.complete(null, turn(m.standing, m.standing));
+      if (m.standing !== null) r.c.complete(null, turn(m.standing));
     } else if (outcome === "elsewhere") {
-      // Another visitor's turn. It is theirs to take back.
+      // Another visitor's turn.
       const theirs = ++m.turns;
-      r.c.complete(null, turn(theirs, theirs));
-      m.undo = null;
+      r.c.complete(null, turn(theirs));
       m.standing = theirs;
     } else {
-      const {issue, proof} = m.mine!;
+      const issue = m.mine!;
       m.mine = null;
       // Another visitor may have acted after our turn began. Then theirs is the latest change.
       const overtaken = m.standing !== null && m.standing > issue;
       if (outcome === "merged") {
-        const last = overtaken ? turn(m.standing!, m.standing) : turn(issue, issue);
+        const last = turn(overtaken ? m.standing! : issue);
         assert.ok(r.c.complete({id:issue, status:"merged", line:"I planted flowers.", changed:true}, last));
-        m.undo = proof && !overtaken ? issue : null;
         if (!overtaken) m.standing = issue;
       } else if (outcome === "blocked") {
-        // Nothing changed, so the keeper still names the earlier change, if any.
-        const last = overtaken ? turn(m.standing!, m.standing) : turn(issue, m.standing, "refused");
+        const last = overtaken ? turn(m.standing!) : turn(issue, "refused");
         assert.ok(r.c.complete({id:issue, status:"refused", line:"I stopped at step 2. Nothing changed."}, last));
-        if (m.undo !== m.standing) m.undo = null;
       } else {
         const later = ++m.turns;
-        const settled = r.c.complete({id:TurnId.make(later), status:"merged", line:"Someone added a bench.", changed:true}, turn(later, later));
+        const settled = r.c.complete({id:TurnId.make(later), status:"merged", line:"Someone added a bench.", changed:true}, turn(later));
         assert.deepEqual(settled, {line:"The campsite changed again. Check the Chronicle."});
-        m.undo = null;
         m.standing = later;
       }
     }
@@ -199,29 +178,27 @@ const all = [
     r.c = fresh(r);
     r.c.reset();
     const resumed = r.c.resumeLesson(HERE, kept && JSON.parse(kept));
-    Object.assign(m, {answering:null, review:null, mine:null, undo:null});
+    Object.assign(m, {answering:null, review:null, mine:null});
     assert.equal(resumed, !!kept, "a saved lesson comes back");
     assert.ok(!r.c.canApprove && r.c.prompt.mode !== "confirm", "a reload never restores an approval");
     assert.equal(r.c.begin("confirm", "", "button"), null);
-    assert.equal(r.c.begin("undo"), null, "a new visit holds no Undo");
   })),
   fc.constant(step("arrive again", (m, r) => {
     r.c.reset();
-    Object.assign(m, {answering:null, review:null, mine:null, undo:null});
-    assert.equal(r.c.begin("undo"), null, "a new visit holds no Undo");
+    Object.assign(m, {answering:null, review:null, mine:null});
     assert.deepEqual(r.c.prompt, {mode:"say", value:""});
   }))
 ];
 
 // Lessons, approvals and the campsite's news are where the promises live, so
 // they come up most. Leaving ends everything, so it comes up least.
-const [type, say, preview, listen, teach, yes, edit, dismiss, undo, news, reload, arrive] = all as Required<typeof all>;
+const [type, say, preview, listen, teach, yes, edit, dismiss, news, reload, arrive] = all as Required<typeof all>;
 const steps = [type, preview, listen, edit, dismiss, reload, arrive,
-  ...[say, teach, undo].flatMap(often => Array(4).fill(often)), ...[yes, news].flatMap(often => Array(8).fill(often))];
+  ...[say, teach].flatMap(often => Array(4).fill(often)), ...[yes, news].flatMap(often => Array(8).fill(often))];
 
 test("no order of typing, replies, reloads and other visitors breaks a promise", async () => {
   await fc.assert(fc.property(fc.scheduler(), fc.commands(steps, {size:"max", maxCommands:60, ...(replayed && {replayPath:replayed})}), async (s, commands) => {
-    const model: Model = {answering:null, review:null, mine:null, undo:null, turns:0, standing:null, tokens:0};
+    const model: Model = {answering:null, review:null, mine:null, turns:0, standing:null, tokens:0};
     const real: Real = {c:new Conversation(), s, saved:null, faults:[]};
     real.c = fresh(real);
     real.c.reset();

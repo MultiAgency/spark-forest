@@ -2,6 +2,9 @@
   "version": 1,
   "name": "private-wish",
   "about": "A wish sent during a lesson reaches the private inbox once, even when its first reply is lost. The draft, the campsite and the other visitor never show it.",
+  "words": {
+    "hush": "put out the fire"
+  },
   "steps": [
     { "do":"open", "as":"fern",
       "see": {
@@ -22,7 +25,6 @@
         "fern.sky": [],
         "fern.text": "",
         "fern.threads": "",
-        "fern.undo": false,
         "fern.visitor": null,
         "forest.fires": 0,
         "forest.over": null,
@@ -30,18 +32,15 @@
       } },
     { "do":"say", "as":"fern", "text":"Mosslight",
       "see": {
-        "fern.focus": "text",
-        "fern.job": "The pine campsite",
-        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "fern.focus": "pit",
+        "fern.line": "",
         "fern.mode": "say",
         "fern.placard": "Mosslight",
-        "fern.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.send": "Ask",
+        "fern.scene": "Mosslight. The old trees are still. Here: nothing yet. The spirit keeps to the trees.",
+        "fern.send": "",
         "forest.Mosslight.fire": null,
         "forest.Mosslight.last": null,
-        "forest.Mosslight.logs": 3,
-        "forest.Mosslight.look": "The old pines are still.",
-        "forest.Mosslight.sequence": null,
+        "forest.Mosslight.look": "The old trees are still.",
         "forest.Mosslight.things": [],
         "fern.posts": ["enter"]
       } },
@@ -64,34 +63,51 @@
         "moss.sky": [],
         "moss.text": "",
         "moss.threads": "",
-        "moss.undo": false,
         "moss.visitor": null
       } },
     { "do":"say", "as":"moss", "text":"Mosslight",
       "see": {
-        "moss.focus": "text",
-        "moss.job": "The pine campsite",
-        "moss.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "moss.focus": "pit",
+        "moss.line": "",
         "moss.mode": "say",
         "moss.placard": "Mosslight",
-        "moss.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "moss.send": "Ask",
+        "moss.scene": "Mosslight. The old trees are still. Here: nothing yet. The spirit keeps to the trees.",
+        "moss.send": "",
         "moss.posts": ["enter"]
+      } },
+    { "do":"say", "as":"fern", "text":"spark",
+      "see": {
+        "fern.focus": "text",
+        "fern.job": "The fire is burning.",
+        "fern.line": "“spark”\nlight a fire\nWhat word should put it out? The forest knows “hush”.",
+        "fern.scene": "Mosslight. The old trees are still. The fire burns steadily. Here: fire pit.",
+        "fern.send": "Ask",
+        "forest.Mosslight.fire": "burning",
+        "forest.Mosslight.last": {"id":1,"status":"merged","line":"What word should put it out? The forest knows “hush”."},
+        "forest.Mosslight.look": "The old trees are still. The fire burns steadily.",
+        "forest.Mosslight.things": ["fire pit"],
+        "forest.fires": 1,
+        "moss.focus": "text",
+        "moss.job": "The fire is burning.",
+        "moss.line": "Someone sparked the fire.",
+        "moss.scene": "Mosslight. The old trees are still. The fire burns steadily. Here: fire pit.",
+        "moss.send": "Ask",
+        "fern.posts": ["say"]
       } },
     { "do":"say", "as":"fern", "text":"moonlichen",
       "see": {
-        "fern.draft": {"mode":"teach","value":"add kindling","definition":"add kindling","approved":false},
-        "fern.job": "The spirit’s guess · Nothing saved yet.",
-        "fern.line": "Let me imagine it. “moonlichen” means add kindling. Shall I remember it for the whole forest and try it here?",
+        "fern.draft": {"mode":"teach","value":"put out the fire","definition":"put out the fire","approved":false},
+        "fern.job": "Nothing saved yet.",
+        "fern.line": "Shall “moonlichen” put out fires for everyone?",
         "fern.mode": "confirm",
-        "fern.picks": ["Yes","Something else","No thanks"],
+        "fern.picks": ["Yes","No thanks"],
         "fern.send": "Reply",
-        "fern.posts": ["say","guess"]
+        "fern.posts": ["say"]
       } },
     { "do":"type", "as":"fern", "text":"turn silver",
       "see": {
-        "fern.draft": {"mode":"teach","value":"turn silver","definition":"add kindling","approved":false},
-        "fern.picks": ["Yes (disabled)","Something else","No thanks"],
+        "fern.draft": {"mode":"teach","value":"turn silver","definition":"put out the fire","approved":false},
+        "fern.picks": ["Yes (disabled)","No thanks"],
         "fern.text": "turn silver"
       } },
     { "do":"press", "as":"fern", "button":"Wish",
@@ -129,7 +145,7 @@
       } },
     { "do":"press", "as":"moss", "button":"Living Chronicle",
       "see": {
-        "moss.dialog": {"id":"book","text":"Mosslight\n\nWhat was done here, and the words that did it.\n\nNothing has been done here yet."},
+        "moss.dialog": {"id":"book","text":"Mosslight\n\nWhat was done here, and the words that did it.\n\n“spark”\n\nSomeone sparked the fire."},
         "moss.focus": "shut",
         "moss.posts": ["book"]
       } }

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   campsiteModel as drawnModel, memoryModel as keptMemory,
-  spiritHome, carryPose, rosette, spellNotes, changed, glints, blooms, blossom
+  spiritHome, rosette, spellNotes, changed, glints, blooms, blossom
 } from "../web/src/campsite-model.ts";
 import type { Model, Opening } from "../web/src/campsite-model.ts";
 import type { Forest } from "../web/src/contract.ts";
@@ -21,22 +21,19 @@ const read = (from: unknown, key: string) => (from as Loose)[key];
 // The same drawing, to a test that scribbles on it.
 const own = (c: Model) => c as Model & { things: string[] };
 
-const home = {name:"ridge", terrain:"ridge", mark:"Fern", things:["fire pit"], logs:3,
-  lit:true, fire:"embers", title:"Night moss", aurora:"gold"};
+const home = {name:"ridge", terrain:"ridge", mark:"Fern", things:["fire pit"],
+  lit:true, fire:"wild", title:"Night moss", aurora:"gold"};
 const forest = {you:home.name, campsites:[home, {name:"barn",lit:true}, {name:"river",lit:false}]};
 
 test("a ridge shows only other visible fires, and the drawing owns no saved data", () => {
   const c = campsiteModel({...forest, fires:99, familiar:["welcome home"]});
   assert.equal(c.distant,1);
-  assert.equal(c.logs,3);
   assert.equal(c.aurora,"gold");
   assert.equal(c.lichen,"green");
   assert.equal(read(c, "familiar"),undefined);
   own(c).things.pop();
   assert(home.things.includes("fire pit"));
-  // Wood lies around a campsite whether or not anyone has made fire there.
-  assert.equal(campsiteModel({you:"bare", campsites:[{name:"bare", things:[], logs:2}]}).logs,2);
-  assert.equal(campsiteModel({campsites:[], free:[{name:"meadow",terrain:"meadow",things:[]}]}).logs,0);
+  assert.equal(campsiteModel({campsites:[], free:[{name:"meadow",terrain:"meadow",things:[]}]}).lit,false);
 });
 
 test("new vocabulary can change memory without rebuilding the place", () => {
@@ -55,29 +52,17 @@ test("color changes preserve the spirit's outline", () => {
   assert(!scene(renamed).includes("<pines>"));
 });
 
-test("the spirit brings a log from the edge of the trees to the fire and returns", () => {
-  const before = {...campsiteModel(forest),logs:1};
-  const after = {...before,things:["fire pit"],fire:"blazing" as const,logs:0};
-  const pose = (t: number) => carryPose(before,after,t);
-  assert.deepEqual(pose(0).spirit,spiritHome(before));
-  assert.equal(pose(.2).held,false);
-  assert.equal(pose(.4).held,true);
-  assert.deepEqual(pose(.4).log,pose(.4).spirit);
-  assert.deepEqual(pose(1).log,[195,390]);
-  assert.deepEqual(pose(1).spirit,spiritHome(after));
-});
-
 test("a demonstration paints only the reviewed campsite over the latest live snapshot", () => {
   const review = {mode:"confirm", question:{mark:home.mark},
-    demonstration:{lichen:"silver", logs:0, things:[], fire:"cold"}};
+    demonstration:{lichen:"silver", things:[], fire:null}};
   const painted = campsiteModel(forest, review);
   // A review imagines a color, never makes it: the spirit tries it on its threads while its body keeps the living one.
   // The sky is only ever the forest's answer, so a review leaves it as it is.
   assert.deepEqual(painted, {...campsiteModel(forest), threads:"silver"});
   assert.equal(painted.lichen, "green");
   assert.equal(painted.aurora, "gold");
-  const next = {...forest, campsites:[{...home, lichen:"copper", logs:1}]};
-  assert.equal(campsiteModel(next, review).logs, 1);
+  const next = {...forest, campsites:[{...home, lichen:"copper", fire:"burning"}]};
+  assert.equal(campsiteModel(next, review).fire, "burning");
   assert.equal(campsiteModel(next).lichen,"copper");
   for (const prompt of [{...review, mode:"teach"}, {...review, question:{mark:"elsewhere"}}]) {
     assert.deepEqual(campsiteModel(next, prompt), campsiteModel(next));
@@ -201,7 +186,7 @@ test("an unfed fire smoulders in its pit first, then creeps out, and reaches the
   for (const {x, y, flame} of creep(1, "river")) if (x < 195 && flame) assert.ok(y-tallest*flame > water, "a flame stands in the river");
 });
 
-test("the vector drawing shows danger from the first embers, without a flame until the grass has smouldered", () => {
+test("the vector drawing shows danger from the first sparks, without a flame until the grass has smouldered", () => {
   const drawn = (urgency?: number) => scene(campsiteModel({you:home.name, campsites:[{...home, ...(urgency === undefined ? {} : {sparks:true, urgency})}]}));
   const count = (svg: string, of: RegExp) => (svg.match(of) ?? []).length;
   const calm = drawn();
@@ -215,7 +200,7 @@ test("the vector drawing shows danger from the first embers, without a flame unt
 });
 
 test("the spirit unfurls from above its place at the fire, outward to both sides, and stays in the sky", () => {
-  const [sx, sy] = spiritHome({fire:"burning", things:[]});
+  const [sx, sy] = spiritHome();
   const tall = (line: ReturnType<typeof unfurled>[number]) => line.map(([, y, , tipY]) => y-tipY);
   // Unopened, nothing stands.
   for (const line of unfurled(0, 0)) assert.ok(Math.max(...tall(line)) < 1);
@@ -257,15 +242,18 @@ test("the sky opens once for whoever is there, and is found as it is by whoever 
     assert.equal(unfurling(found, 1200, false), 1);
     assert.equal(surge(found, 1), 0);
   }
-  // Undone part-way, it folds from where it had got to, and then it is gone.
-  const undone = skyAfter(cast, undefined, true, 3600, false)!;
-  assert.deepEqual([undone.color, undone.lit], ["gold", false]);
-  assert.deepEqual([0, 450, 900, 5000].map(after => unfurling(undone, 3600+after, false)), [.5, .25, 0, 0]);
-  assert.equal(skyAfter(undone, undefined, true, 3700, false), undone, "a second snapshot does not restart the fold");
-  assert.equal(skyAfter(undone, undefined, true, 4600, false), null);
+  // Ended part-way (its hour is up, or the forest burns), it folds from where it had got to, and then it is gone.
+  const ended = skyAfter(cast, undefined, true, 3600, false)!;
+  assert.deepEqual([ended.color, ended.lit], ["gold", false]);
+  assert.deepEqual([0, 450, 900, 5000].map(after => unfurling(ended, 3600+after, false)), [.5, .25, 0, 0]);
+  assert.equal(skyAfter(ended, undefined, true, 3700, false), ended, "a second snapshot does not restart the fold");
+  assert.equal(skyAfter(ended, undefined, true, 4600, false), null);
+  // Whoever is watching when its hour ends sees all of it fold away.
+  const hour = skyAfter(cast, undefined, true, 9000, false)!;
+  assert.deepEqual([0, 900, 1800].map(after => unfurling(hour, 9000+after, false)), [1, .5, 0]);
   // Cast again while folding, it opens from where it is.
-  assert.equal(unfurling(skyAfter(undone, "gold", true, 4050, false), 4050, false), .25);
-  // Expired or undone while nobody was here, it is simply not there. So is one in a campsite just arrived at.
+  assert.equal(unfurling(skyAfter(ended, "gold", true, 4050, false), 4050, false), .25);
+  // Ended while nobody was here, it is simply not there. So is one in a campsite just arrived at.
   assert.equal(skyAfter(cast, undefined, false, 9000, false), null);
   assert.equal(skyAfter(null, undefined, true, 9000, false), null);
   // Another spell's answer opens in its own colour from nothing.

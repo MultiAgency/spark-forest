@@ -28,7 +28,7 @@ Our bet is that **one person's invention can expand another person's choices**. 
 
 | Moment | Choice worth protecting | How to tell it matters |
 | --- | --- | --- |
-| Make a home | Tend a fire, name the campsite or change its character in ordinary words. | The first player can create a place worth revisiting in an empty forest. |
+| Make a home | Name a campsite, look after its fire or change its character with a word. | The first player can create a place worth revisiting in an empty forest. |
 | Invent | Give a repeated action, a look or a personal ritual a name. | The name earns a second use when the occasion returns. |
 | Discover | Follow a place name or a trace in the Living Chronicle. | Someone can say what happened there and what they might try at home. |
 | Adapt | Borrow a phrase, weave in another step or give a different meaning its own name. | Both versions still work. A visitor can preserve a detail someone else left. |
@@ -50,9 +50,8 @@ solitude possible, though a name may travel through the Chronicle. A visitor
 can keep the fire going without signing up. They can also turn the lichen gold
 when someone else loved it silver.
 
-**Undo is local to a visit.** Only the tab that made the latest change can
-restore the campsite. The words still worked. Changing your mind about the
-color leaves the lesson and the spirit’s confidence in it intact. To adapt a
+**Only words change things.** A touch lights the first fire and looks after it. There is no Undo. Changing your mind about a
+color means asking for another, and the lesson stays intact. To adapt a
 ritual, give the variation a name and let both versions travel.
 
 Language gives a player a second way to preserve an idea. If someone loves a
@@ -77,7 +76,7 @@ Compare agent decisions, model requests and tokens per completed goal with and w
 
 ### 2. Make teaching feel like conversation
 
-A visitor speaks unfamiliar words. The spirit asks what they mean. The visitor answers in their own words or picks familiar actions. Keep the option to name something that just worked. Let players stumble upon weaving by using a spell inside another lesson.
+A visitor speaks unfamiliar words. The spirit asks what they mean. The visitor answers in their own words or picks familiar actions. Let players stumble upon weaving by using a spell inside another lesson.
 
 Test one change against the current review. For a harmless visual lesson, the spirit asks *Like this?* and briefly shows the effect. Then it asks *Shall I remember?* Render the demonstration privately on a copy. Dismissing it must leave the world, Chronicle, shared grammar and standing untouched. Keep a verbal review for effects that cannot be safely demonstrated. Preserve explicit confirmation, a clear distinction between saving and casting, and a fresh review if a meaning changes.
 
@@ -93,7 +92,7 @@ Run the [gift comparison](roadmap.md#the-next-decision). Compare a change at hom
 
 ### 4. Preserve the circumstances
 
-Use the settled game record to reconstruct the place, time, visible starting scene, exact construction revision and dependencies, intended steps, actual effects and subsequent events. Preserve what stayed unchanged when only part of a routine helped. Keep refusals, no effect, undo, loss and recovery distinct. A later correction must leave the original reading intact.
+Use the settled game record to reconstruct the place, time, visible starting scene, exact construction revision and dependencies, intended steps, actual effects and subsequent events. Preserve what stayed unchanged when only part of a routine helped. Keep refusals, no effect, loss and recovery distinct. A later correction must leave the original reading intact.
 
 Use Memory Kernel to resolve the language and retrieve evidence. Let the game determine physical outcomes. Keep private drafts and intentions outside public memory. Let the Chronicle tell a short factual story. Leave the cause for visitors to discover.
 
@@ -124,16 +123,16 @@ Track later retention, recovery after loss, repeated mistakes, useful adaptation
 
 ### 6. Let play shape the grammar
 
-Collect recurring examples where visitors expect a known expression to work in a new form. Every spell is a fixed phrase today, with no blanks to fill. Test a proposed extension on unseen examples, near misses and old spells. Replay corrections through dependent expressions.
+Collect recurring examples where visitors expect a known expression to work in a new form. A spell is a fixed phrase today, with one blank for a color. Test a proposed extension on unseen examples, near misses and old spells. Replay corrections through dependent expressions.
 
 **Decision.** Expand only when a recurring player intention becomes easier to express, unrelated words keep their meanings and visitors can understand and correct the result. Otherwise leave the grammar alone.
 
 ## Decisions we intend to keep
 
 - **Open, quiet woods.** Anyone with the link can create or enter a campsite. A light shows the way there. A name shows the way back. Leave room for solitude without visitor characters or public rankings. Make public teaching and the places words came from legible. Plan for [reporting and recovery](roadmap.md#open-play).
-- **Care without obligation.** Kindling alone gives five minutes of firelight and goes out safely. Adding a log keeps the fire going. Unless someone puts it out, the forest burns an hour after the last log. Let the fire show time passing without a countdown. Keep tending voluntary, without streaks or automatic upkeep. Let deeper consequences unfold through play.
+- **Care without obligation.** A fire burns until someone puts it out. Touching it looks after it for another day. A day after anyone last did, the forest burns. Let the fire show time passing without a countdown. Keep tending voluntary, without streaks or automatic upkeep. Let deeper consequences unfold through play.
 - **A shared language with a history.** Keep drafts private. Confirm a lesson deliberately. Anyone may give a phrase a new meaning, after seeing which spells would change with it. The kernel carries it into every phrase woven from it, and the book keeps who changed it and what it meant. A past use keeps its own meaning in the Chronicle. Shared language survives regrowth.
-- **Personal by design.** Share the actions a phrase names. Each campsite keeps its terrain, the shape of its spirit and its own supply of wood. Check [what travels](../.agents/skills/spark-forest/references/playtest.md#one-phrase-two-campsites) before adding customization controls.
+- **Personal by design.** Share the actions a phrase names. Each campsite keeps its terrain, the shape of its spirit and its own fire. Check [what travels](../.agents/skills/spark-forest/references/playtest.md#one-phrase-two-campsites) before adding customization controls.
 - **A place to linger.** Let the watercolor landscape, amber firelight, floating lichen spirit and worn ground carry meaning. Reserve golden threads for memory. Support touch and keyboard, silence and reduced motion, on phone and desktop. Keep the campsite playable through both PixiJS and the [SVG fallback](../web/src/art.ts).
 
 ## How we will judge progress

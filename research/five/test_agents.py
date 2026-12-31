@@ -23,7 +23,7 @@ class Residents(unittest.TestCase):
             def observe(url, body=None):
                 if url.endswith("/api/enter"):
                     return {"mark": "x", "title": "Home"}
-                return {"campsite": "pines", "neighbours": []}
+                return {"campsite": "pines", "neighbours": [], "phrases": []}
 
             def decide(messages):
                 seen.append(json.loads(messages[-1]["content"])["memory"])
@@ -40,10 +40,10 @@ class Residents(unittest.TestCase):
             self.assertEqual(seen, ["", "", "note 1"])
 
     def test_lookup_is_exact_and_entry_uses_the_returned_mark(self):
-        look = {"campsite": "pine campsite"}
+        look = {"campsite": "pine campsite", "phrases": []}
         # An agent enters only a campsite the lookup found; it never makes one by going somewhere.
         found = {"mark": "y", "title": "A & B", "created": False}
-        calls = [{"mark": "x"}, look, {"neighbours": []}, look, {"match": "birch campsite"}, found, {"campsite": "birch campsite"}]
+        calls = [{"mark": "x"}, look, {"neighbours": []}, look, {"match": "birch campsite"}, found, {"campsite": "birch campsite", "phrases": []}]
         moves = [({"move": m, "text": "A & B"}, {}) for m in ("find", "enter")]
         with patch.object(agents, "call", side_effect=calls) as call, patch.object(
             agents, "ask", side_effect=moves

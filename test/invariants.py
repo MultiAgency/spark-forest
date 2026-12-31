@@ -1,6 +1,6 @@
 """Generated forests. Run with python3 test/invariants.py after installing requirements-dev.txt.
 
-Hypothesis writes whole afternoons of joining, building, tending, undoing,
+Hypothesis writes whole afternoons of joining, building, tending,
 crashing and reopening, and checks what must hold after every step. Each forest
 lives in its own temporary directory. Add --kernel in the game image to include
 lessons with the real spirit.
@@ -20,13 +20,12 @@ from hypothesis.stateful import Bundle, RuleBasedStateMachine, invariant, precon
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import actions
 import world
-from world import BUILT, CannotTend, FIRE_TEXT, LICHEN, PILE, World
+from world import BUILT, CannotTend, FIRE_TEXT, LICHEN, LOOSE_SECONDS, World
 
 TITLES = st.sampled_from(["Ana", "Bo", "Cy", "Dee", "Eli", "Fen", "Straße", "Moon Bend"])
 STEP = st.one_of(
     # Older forests built and cleared things, the aurora among them. No step does now.
     st.tuples(st.sampled_from(["build", "clear"]), st.sampled_from(sorted({*BUILT, "aurora"}))),
-    st.tuples(st.just("add"), st.sampled_from(["kindling", "log", "logs"])),
     st.tuples(st.just("spark"), st.just("fire")),
     st.tuples(st.just("douse"), st.just("fire")),
     st.tuples(st.just("tint"), st.sampled_from(sorted(LICHEN))),
@@ -43,7 +42,6 @@ def physical(campsite):
 class Forest(RuleBasedStateMachine):
     """The save, driven the way the worker drives it: queue a turn, build its draft, install it."""
     places = Bundle("places")
-    turns = Bundle("turns")
 
     def __init__(self):
         super().__init__()
@@ -57,11 +55,8 @@ class Forest(RuleBasedStateMachine):
         self.actions = patch.object(actions, "time", world.time)
         self.actions.start()
         self.world = World(self.root)
-        # The model: who is where, and how often each has changed. Wood is counted through each turn.
+        # The model: who is where.
         self.identity = {}    # title, casefolded -> the place's permanent name
-        self.changes = {}     # place -> how many turns have changed it
-        self.merged = {}      # turn id -> (place, its count of changes after the turn, what was there before)
-        self.fed = 0          # logs burned in this forest's whole life
 
     def teardown(self):
         self.actions.stop()
@@ -75,25 +70,22 @@ class Forest(RuleBasedStateMachine):
     def over(self): return self.world.over() is not None
     def settled(self): return not self.world.failed and not self.over()
 
-    def expect_logs(self, name, steps):
-        """Count the wood lying around through a plan. None when the plan asks for wood that is not there."""
+    def expect(self, name, steps):
+        """Whether a plan leaves the fire lit, and the lichen's color. None when it asks for something nobody can do."""
         here = self.held(name)
-        left = world.logs(here, self.now)
-        burning, laid = world.lit(here, self.now), bool(here.get("laid"))
+        burning, color = world.lit(here, self.now), here.get("lichen", "green")
         for step in steps:
             tool, thing = step["tool"], step["thing"]
             if tool in ("build", "clear"): return None
             if tool == "douse": burning = False
-            elif (tool, thing) == ("add", "kindling"): laid = laid or not burning
-            elif tool == "spark" and not burning:
-                # Kindling, and only kindling, catches a spark.
-                if not laid: return None
-                laid, burning = False, True
-            elif tool == "add":
-                # A log needs a fire, and the wood lying around.
-                if not left or not burning: return None
-                left -= 1
-        return left
+            elif tool == "spark": burning = True
+            elif not burning: return None  # Colors need firelight.
+            else: color = thing
+        return burning, color
+
+    def left(self, name):
+        here = self.held(name)
+        return world.lit(here, self.now), here.get("lichen", "green")
 
     def turn(self, name, steps, apply=actions.apply):
         """One visitor's turn, as the worker runs it. Returns the turn and whether it was blocked."""
@@ -106,11 +98,10 @@ class Forest(RuleBasedStateMachine):
         if problems: self.world.update(issue, status="refused", line="That went wrong.")
         return issue, bool(problems)
 
-    def record(self, name, issue, before):
-        """Bring the model up to date with a turn that was installed."""
-        if physical(self.world.held[name]) != physical(before):
-            self.changes[name] += 1
-        self.merged[issue["id"]] = (name, self.changes[name], physical(before))
+    def told(self, issue, before, after):
+        """The Chronicle, receipts and echoes all rest on what a turn kept of its campsite."""
+        assert (issue["before"], issue["hearth_before"]) == physical(before), "a turn keeps what it found"
+        assert (issue["after"], issue["hearth_after"]) == physical(after), "a turn keeps what it left"
 
     # Rules
 
@@ -127,58 +118,31 @@ class Forest(RuleBasedStateMachine):
             assert here["name"] not in before, "a new name opens a new place"
             assert {n: c for n, c in self.world.held.items() if n != here["name"]} == before
             self.identity[title.casefold()] = here["name"]
-            assert world.logs(here, self.now) == PILE, "a new campsite has wood lying around"
-            self.changes[here["name"]] = 0
+            assert not world.lit(here, self.now), "a new campsite has no fire"
         return here["name"]
 
-    @rule(name=places, title=TITLES)
-    @precondition(lambda self: self.settled())
-    def rename(self, name, title):
-        if name not in self.world.held: return
-        before, others = self.held(name), self.others(name)
-        ref, taken = before["ref"], self.identity.get(title.casefold())
-        try:
-            self.world.name_campsite(ref, title)
-        except ValueError:
-            assert taken and taken != name, "only another place's name is refused"
-            assert self.held(name) == before
-        else:
-            assert not taken or taken == name
-            self.identity[title.casefold()] = name
-            after = self.held(name)
-            for key in ("name", "ref", "at", "terrain", "since", "generation"):
-                assert after[key] == before[key], f"a new name keeps the place's {key}"
-            assert physical(after) == physical(before), "a new name moves nothing"
-        assert self.others(name) == others
-        for known, place in self.identity.items():
-            assert self.world.find(known)["name"] == place, "every name it ever had still leads there"
-
-    @rule(target=turns, name=places, steps=STEPS)
+    @rule(name=places, steps=STEPS)
     @precondition(lambda self: self.settled())
     def act(self, name, steps):
-        if name not in self.world.held: return None
-        before, others, expected = self.held(name), self.others(name), self.expect_logs(name, steps)
+        if name not in self.world.held: return
+        before, others, expected = self.held(name), self.others(name), self.expect(name, steps)
         issue, blocked = self.turn(name, steps)
         after = self.held(name)
         assert self.others(name) == others, "a turn touches one campsite"
-        if expected is None: assert blocked, "there was no wood to burn, no kindling to spark, or a pit to build"
+        assert blocked == (expected is None), "only a color in the dark or a retired step is refused"
         if blocked:
             assert after == before, "a blocked plan leaves the whole campsite as it was"
             assert issue["status"] == "refused"
-            return None
+            return
         assert issue["status"] == "merged"
-        if physical(after) != physical(before):
-            # A plan that changed something ran to its end, so the logs add up.
-            assert world.logs(after, self.now) == expected, "logs are spent one at a time"
-            self.fed += after.get("tended", 0) - before.get("tended", 0)
-        self.record(name, issue, before)
-        return issue["id"]
+        assert self.left(name) == expected, "the plan ran to its end, in order"
+        self.told(issue, before, after)
 
-    @rule(target=turns, name=places, first=STEPS, second=STEPS)
+    @rule(name=places, first=STEPS, second=STEPS)
     @precondition(lambda self: self.settled())
     def two_visitors(self, name, first, second):
         """A second visitor's turn lands while the first one's draft is being built."""
-        if name not in self.world.held: return None
+        if name not in self.world.held: return
         before, others, landed = self.held(name), self.others(name), {}
 
         def interrupted(issue, draft):
@@ -186,7 +150,7 @@ class Forest(RuleBasedStateMachine):
             landed["after"] = self.held(name)
             return actions.apply(issue, draft)
 
-        expected = self.expect_logs(name, second)
+        expected = self.expect(name, second)
         slow, refused = self.turn(name, first, interrupted)
         quick, after = landed["issue"], self.held(name)
         assert self.others(name) == others
@@ -195,53 +159,37 @@ class Forest(RuleBasedStateMachine):
             assert after == landed["after"], "the later turn is what stands"
         if after == landed["after"]:
             if not landed["blocked"]:
-                if physical(after) != physical(before):
-                    assert world.logs(after, self.now) == expected
-                    self.fed += after.get("tended", 0) - before.get("tended", 0)
-                self.record(name, quick, before)
-            return quick["id"] if not landed["blocked"] else None
+                assert self.left(name) == expected
+                self.told(quick, before, after)
+            return
         # The quick turn changed nothing, so the slow one went ahead from the same campsite.
         assert not refused and landed["after"] == before
-        if not landed["blocked"]: self.record(name, quick, before)
-        self.fed += after.get("tended", 0) - before.get("tended", 0)
-        self.record(name, slow, before)
-        return slow["id"]
+        if not landed["blocked"]: self.told(quick, before, landed["after"])
+        self.told(slow, before, after)
 
-    @rule(turn=turns)
-    @precondition(lambda self: self.settled())
-    def undo(self, turn):
-        issue = next((i for i in self.world.current() if i["id"] == turn), None)
-        if not issue or issue["status"] != "merged": return
-        name, count, was = self.merged[turn]
-        before, others = self.held(name), self.others(name)
-        taken_back = self.world.undo(issue)
-        after = self.held(name)
-        assert self.others(name) == others
-        old = was[1]
-        expired = old.get("live") and self.now >= old["fed"] + world.COLD_SECONDS
-        if expired:
-            assert not taken_back, "Undo must not restore an expired live fire"
-        elif self.changes[name] == count:
-            assert taken_back, "the latest change can be taken back"
-        if taken_back:
-            assert physical(after) == was, "Undo puts back exactly what was there"
-            assert issue["status"] == "undone"
-            if physical(after) != physical(before):
-                self.changes[name] += 1
-            self.fed -= before.get("tended", 0) - after.get("tended", 0)
-        else:
-            assert expired or self.changes[name] > count, "Undo requires an unexpired, unchanged hearth"
-            assert after == before and issue["status"] == "merged", "a refused Undo changes nothing"
-
-    @rule(seconds=st.sampled_from([1, 60, 299, 301, 1801, 2701, 3599, 3601, 7200, 6 * 3600]))
+    @rule(seconds=st.sampled_from([1, 60, 6 * 3600, 18 * 3600, LOOSE_SECONDS - 1, LOOSE_SECONDS, LOOSE_SECONDS + 1]))
     def wait(self, seconds):
-        before = copy.deepcopy(self.world.held)
+        before, standing = copy.deepcopy(self.world.held), self.settled()
         self.now += seconds
         assert self.world.held == before, "time alone writes nothing"
-        # The next look accounts for what the clock did: a fire left to burn out ends the forest
+        # The next look accounts for what the clock did: a fire left alone for a day ends the forest
         # and changes nothing in any campsite.
         self.world.settle()
         assert self.world.held == before, "a fire left alone burns the forest, not a campsite"
+        if standing:
+            alone = [self.now - max(c["kindled"], c.get("tended", 0)) for c in before.values() if "kindled" in c and "out" not in c]
+            assert self.over() == any(t >= LOOSE_SECONDS for t in alone), "a day alone, and nothing sooner, loses the forest"
+
+    @rule(name=places)
+    @precondition(lambda self: self.settled())
+    def touch(self, name):
+        """A touch looks after a lit fire. It is not a turn, and does nothing to a dead one."""
+        if name not in self.world.held: return
+        before, others, turns = self.held(name), self.others(name), copy.deepcopy(self.world.issues)
+        lit = world.lit(before, self.now)
+        assert self.world.touch(before["ref"]) == lit
+        assert self.held(name) == (dict(before, tended=self.now) if lit else before)
+        assert self.others(name) == others and self.world.issues == turns
 
     @rule()
     @precondition(lambda self: not self.world.failed)
@@ -257,7 +205,7 @@ class Forest(RuleBasedStateMachine):
         """The save is interrupted during a turn. The forest is reopened, twice."""
         if name not in self.world.held: return
         before, others, count = self.held(name), self.others(name), len(self.world.issues)
-        replace, finish = self.world._replace, self.world._finish
+        replace = self.world._replace
 
         def fail(path, value):
             journaled = self.world.journal.exists()
@@ -292,9 +240,7 @@ class Forest(RuleBasedStateMachine):
         else:
             assert after == intended and issue["status"] == decided, "a journaled decision is finished, once"
         if issue["status"] == "merged":
-            assert after.get("tended", 0) - before.get("tended", 0) <= sum(s["tool"] == "add" and s["thing"] != "kindling" for s in steps)
-            self.fed += after.get("tended", 0) - before.get("tended", 0)
-            self.record(name, issue, before)
+            self.told(issue, before, after)
         else:
             assert after == before, "a refused turn leaves the campsite as it was"
 
@@ -306,8 +252,7 @@ class Forest(RuleBasedStateMachine):
         assert not self.world.held and not self.world.current() and not self.over()
         assert len(self.world.issues) == issues, "the lost forest keeps its history"
         assert not list((self.root / "campsites").glob("*.json"))
-        self.identity.clear(); self.changes.clear(); self.merged.clear()
-        self.fed = 0
+        self.identity.clear()
 
     # What always holds
 
@@ -317,14 +262,10 @@ class Forest(RuleBasedStateMachine):
             things = c["things"]
             assert len(things) == len(set(things)) and set(things) <= BUILT
             assert world.check(c, c) == [], world.check(c, c)
-            assert 0 <= world.logs(c, self.now) <= PILE and "logs" not in c
-            assert ("fed" in c) <= ("fire pit" in things) and c.get("fed", 0) <= self.now
+            assert ("kindled" in c) <= ("fire pit" in things) and c.get("kindled", 0) <= self.now
+            assert c.get("tended", 0) <= self.now and not {"fed", "live", "logs", "gathered"} & c.keys()
             assert world.fire(c, self.now) in (None, *FIRE_TEXT)
             assert c.get("lichen", "green") in LICHEN
-
-    @invariant()
-    def every_log_burned_was_counted(self):
-        assert sum(c.get("tended", 0) for c in self.world.held.values()) == self.fed
 
     @invariant()
     def places_keep_their_names(self):

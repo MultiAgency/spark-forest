@@ -23,8 +23,8 @@ when storage is available. It keeps no list of places you’ve found.
 A light shows you the way there, and its name shows you the way back. The name is over the trees and in the page’s
 address, so note it if you’d like to return: following another light replaces the campsite the browser remembers.
 
-The map shows how each fire burns: a small upright flame when it has just caught, a wide warm pool when it is fed, and
-separate coals when it is down to embers. Orange spreading outward from a fire means it is getting loose. Fireflies in a
+The map shows how each fire burns: a warm pool for a steady one, and a taller flame with sparks blowing off it for one
+that has gone wild. Orange spreading outward from a fire means it is getting loose. Fireflies in a
 dark opening mean someone put a fire out a little while ago. The pale ring of lichen at the centre marks where the first
 spark fell. It isn’t a fire.
 Place names can appear in the Chronicle and in the spirit’s answers. Choose
@@ -43,10 +43,8 @@ change it whenever you take a path.
 - A flower marks words that actually changed
   this place. That use may have happened long ago.
 - Choose **Enter** to go there. To try a memory where you already are, choose
-  **Preview** instead. A preview spends no wood. Finish or dismiss a draft
+  **Preview** instead. Finish or dismiss a draft
   before moving to another campsite.
-- Tap the name over the trees to rename the campsite. Earlier names still lead
-  here. The Chronicle keeps the name in use at the time of each event.
 
 Your browser can recognize a return to a campsite it has visited, even if no one
 has used its words elsewhere. A different browser can still find the same place by name.
@@ -57,31 +55,29 @@ regrowth, old names are available for new places and the forest remembers its wo
 
 ## Keep a fire
 
-Fire is the one thing anyone makes here, in four sentences. “Add kindling” lays
-kindling in the pit; there is always enough. “Spark” sets it alight. “Add log”
-puts a log on a burning fire, which the spirit fetches from the trees. “Put out the fire”
-ends it. One log falls near each campsite every two hours, up to three. Any other
-way of asking for a fire is yours to teach.
+A campfire is lit or it is out. While it is out, nobody answers and there is nowhere to
+write. Touch the campfire: that is the spark. The fire lights, the spirit comes out,
+and you can speak to it. When the fire goes out, the spirit goes back to the trees.
 
-Ask “How do I start a fire?” for advice about the hearth. If you ask
-“Can you start a fire?” before anyone has taught those words, the spirit
-also suggests a next step. Once it knows the spell, you see a preview instead.
-Read the steps, including any logs, then choose **Cast** or **Cancel**.
+Only words act. The forest starts with one, “spark”, which means “light a fire”.
+It was here before anyone, and nobody can change it. There are two more things a word can do:
+“put out the fire”, and “turn” with any color. Say one of those and the spirit asks what
+to call it, or tells you the word someone already made.
 
-This works for other learned spells too. “Could you moonlichen?” shows the
-meaning. “Moonlichen” and “please moonlichen” cast it. The four basic fire
-actions still work as polite requests, so “Can you put out the fire?” douses it.
+Ask “How do I start a fire?” for advice about the hearth.
+“Could you moonlichen?” shows what a learned spell means.
+Choose **Cast** or **Cancel**. “Moonlichen” and “please moonlichen” cast it.
 
-Kindling alone gives you five minutes of firelight for the spirit’s magic.
-Then it goes out safely. It can never spread.
+A fire burns until someone’s words put it out. Left alone, it burns steadily for eighteen hours. Then it
+burns high, and sparks drift past the fire pit. A day after anyone last looked after it, the fire spreads
+and burns the whole forest down. The words are remembered.
 
-Add a log to keep the fire going. Once the kindling catches, the fire blazes
-until 30 minutes after the last log, burns steadily until 45 minutes, then
-fades to embers. For the last quarter of an hour, sparks drift past the fire
-pit. An hour after the last log, the fire spreads and burns the whole forest down.
-Each new log restarts that hour.
+Touch a fire to look after it. It settles, and its day starts over. Anyone can do it, as often as
+they like, and nothing is written down. A fire can burn for as long as people keep coming back to it.
 
-To leave a log fire safely, say “put out the fire”. Fireflies rise from the ashes.
+To leave a fire safely, put it out. Whenever a fire is lit, the spirit asks what word should do that
+and tells you words the forest knows. Use one of those, or say anything else to offer it as another.
+Any number of words can put out a fire. Fireflies rise from the ashes.
 
 The forest’s record is how long it stood, and how many campsites it held.
 
@@ -102,29 +98,14 @@ You can simply carry on. Nothing in that request has changed the campsite.
 
 ## Give a look or a ritual a name
 
-After a single change, try “Let’s call that hello”. Even a greeting can
-become a spell. Ask “What does hello mean?” to listen without casting it.
+By firelight, say “turn silver”. The spirit knows any color you name, “rust” and “midnight” too,
+but it has no word for turning that color. Give it one, perhaps “moonlichen”. Even a greeting can
+become a spell. Ask “What does moonlichen mean?” to listen without casting it.
 
-By firelight the spirit takes any colour you name: “turn yellow”, “turn rust”,
-“turn midnight”. Try “turn silver”. When you like what you see,
-speak a new word of your own, perhaps “moonlichen”. For a longer name,
-try “Let’s call it silver dusk”. The spirit guesses from what you just did
-and checks with you. If it guessed wrong, tell it the steps you meant.
+Say “yes” to share the word and try it here, or “no, thanks” to let the idea go. To change the meaning, try
+“just the silver” or give a new definition.
 
-Say “yes” to remember those steps without repeating them. Say “no, thanks”
-to let the idea go. To change the meaning, try “just the silver” or give a
-new definition. If someone changes the campsite while you’re naming a spell,
-the spirit asks again about your original steps.
-
-Sometimes the spirit recognizes a familiar routine. You can give it a name
-or simply carry on.
-
-The memory belongs to the campsite. Another visitor may have helped.
-Once the spirit learns a name here, it starts remembering afresh.
-Open **Living Chronicle → Spells** to review recent steps. Give them a name by speaking to the spirit.
-
-You can also start with a definition such as “Moonlichen means add kindling, then spark, then turn silver”,
-or say the steps and name them at once: “Add kindling, then spark, then turn silver. Let’s call that moonlichen.”
+You can also start with a definition such as “Moonlichen means spark, then turn silver”.
 Once the spirit checks the meaning, it asks to remember it for the whole forest and try it here.
 **Yes** does both. Say “just remember it” to skip the trial.
 If the trial is blocked, the spirit still remembers the spell. Your earlier change stays in place.
@@ -134,23 +115,24 @@ Someone who learns the words from another player can speak them anywhere.
 
 Want to build on someone’s spell? There are two ways to teach the same thing.
 
-- **Follow the original.** Say “Silver dusk means moonlichen, then add log”. The book shows that it was woven from “moonlichen”, and its flower keeps the same stem.
-- **Keep your version.** Say “Silver dusk means add kindling, then spark, then turn silver, then add log”. It does the same thing, with no link to “moonlichen”.
+- **Follow the original.** Say “Silver dusk means moonlichen, then turn copper”. The book shows that it was woven from “moonlichen”, and its flower keeps the same stem.
+- **Keep your version.** Say “Silver dusk means spark, then turn silver, then turn copper”. It does the same thing, with no link to “moonlichen”.
 
 Try a spell you know with another color on the end, such as “moonlichen teal”. Agree once, and every color works.
 
 You can also give a phrase a new meaning. Say “Moonlichen means …” again. The spirit tells you what the words mean now and which spells would change with them. The book remembers who changed them.
 
 Both choices keep the original available. The new phrase is shared too.
-The same pattern works with useful routines such as “add kindling, then spark, then add log”.
+The same pattern works with useful routines such as “spark, then turn gold”.
 
 ## Listen to the lichen spirit
 
 The lichen spirit keeps to a tree until a fire is lit, then comes out beside it.
 Tap it to hear what it sees. Listening spends nothing.
 Ask “Is there a fire here?” or “What do you see?” The answer follows the campsite.
-Stuck? Ask “What can we do?” for one hint.
-When the spirit asks what a spell means, say the steps in order, such as “add kindling, then spark”.
+Stuck? Ask “What can we do?” for one hint, or “What words do you know?” for the
+words people have taught the forest.
+When the spirit asks what a spell means, say the steps in order, such as “spark, then turn gold”.
 You can include a spell you know by its name.
 
 Each recorded expression grows a little flower in **Spells**. A woven phrase

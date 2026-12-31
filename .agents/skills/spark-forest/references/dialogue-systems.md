@@ -6,10 +6,9 @@ Start with the exact utterance in a disposable scene. Record the active question
 
 | Change one condition | Check |
 | --- | --- |
-| Another campsite teaches the words in a question | Compare “Can you start a fire?” with a direct cast, with “I’m cold.” first, and with “How do I start a fire?”. Keep the hearth fixed. A preview should carry the exact words, reading and applicable hearth state without recording a turn. |
+| Another campsite teaches the words in a question | Compare “Can you start a fire?” with a direct cast, with “I’m cold.” first, and with “How do I start a fire?”. Keep the hearth fixed. A preview should carry the exact words, and reading without recording a turn. |
 | Ask the spirit what it sees, then start typing | An observation describes the campsite and spends nothing. Ordinary words such as “yes” retain their own meaning. |
-| Open a lesson review, edit it, then submit the old approval | Trace `teach` and `confirm`. A stale proposal cannot publish the edited meaning. Cancellation and renaming should preserve the right draft. |
-| Have another visitor act while a demonstration is being named | The original name and steps survive. The first “yes” brings them back for review. A fresh “yes” remembers them without replay. |
+| Open a lesson review, edit it, then submit the old approval | Trace `teach` and `confirm`. A stale proposal cannot publish the edited meaning. Cancellation and choosing another name should preserve the right draft. |
 | Change a nested lesson while review is open | Compare with an unrelated correction. Identify which proposal needs fresh approval, even if the nested meaning changed back. |
 | Confirm when the action cannot succeed | Inspect the published meaning and attempted turn separately. A failed action alone says nothing about whether the lesson was learned. |
 

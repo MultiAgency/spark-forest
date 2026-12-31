@@ -6,24 +6,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import * as Schema from "effect/Schema";
-import { Fire, Forest, Hearth, Reply, Terrain } from "../web/src/contract.ts";
+import { Fire, Forest, Reply, Terrain } from "../web/src/contract.ts";
 import { contract, filed, type Heard } from "./contracts/shapes.ts";
 
 const corpus: Heard[] = JSON.parse(fs.readFileSync(new URL("./contracts/corpus.json", import.meta.url), "utf8"));
 const read = (endpoint: string, status = 200) => Schema.decodeUnknownSync(contract({ endpoint, status }));
-
-test("the browser reads the keeper's hearth with and without waiting kindling", () => {
-  const snapshots: unknown[][] = JSON.parse(execFileSync("python3", ["-B", "-c",
-    "import actions, json; print(json.dumps([actions.hearth(dict(since=1, things=['fire pit'], laid=v), 2) for v in (False, True)]))",
-  ], {encoding:"utf8"}));
-  const decode = Schema.decodeUnknownSync(Hearth);
-  assert.deepEqual(snapshots.map(snapshot => decode(snapshot)[5]), [false, true]);
-  const legacy = snapshots[0]!.slice(0, 5);
-  assert.deepEqual(decode(legacy), legacy);
-  assert.equal(decode([1, "[withdrawn]", 1, 2, 1, false])[1], "[withdrawn]");
-  assert.throws(() => decode([1, "unknown", 1, 2, 1, false]));
-  assert.throws(() => decode([...legacy, "false"]));
-});
 
 test("every reply the forest gave is one the browser can read", () => {
   assert.ok(corpus.length > 50);
@@ -44,7 +31,7 @@ test("the forest keeps its record across regrowth and one map position per glade
     assert.deepEqual(f.lights?.map(Boolean), f.glades.map((lit, i) => !f.over && (lit || !!f.doused?.[i])),
       "only fires and fireflies in a living forest can be followed, in map order");
     assert.deepEqual(f.stages?.map(Boolean), f.glades.map(lit => !f.over && lit), "every burning fire says how it burns");
-    f.urgencies?.forEach((near, i) => near === null || assert.equal(f.stages![i], "embers", "only embers near the trees"));
+    f.urgencies?.forEach((near, i) => near === null || assert.equal(f.stages![i], "wild", "only a neglected fire nears the trees"));
   }
 });
 
@@ -64,14 +51,14 @@ test("a refusal is read as a refusal, and an answer is not read as one", () => {
 
 test("the corpus covers each kind of answer", () => {
   const heard = new Set(corpus.map(reply => reply.endpoint));
-  for (const endpoint of ["forest", "enter", "say", "command", "teach", "invent", "confirm", "preview", "undo", "name", "listen", "book", "feedback"]) {
+  for (const endpoint of ["forest", "enter", "say", "command", "teach", "invent", "confirm", "preview", "touch", "listen", "book", "feedback"]) {
     assert.ok(heard.has(endpoint), endpoint);
   }
   const fields = new Set(corpus.flatMap(reply => Object.keys(reply.body as object)));
   const homes = corpus.flatMap(reply => (reply.body as { campsites?: Record<string, unknown>[] }).campsites ?? []);
   assert.ok(homes.some(home => home.fire === null) && homes.some(home => home.fire), "a fire, and none");
-  for (const field of ["receipt", "arrival_memory", "memory", "echoes", "question", "proposal", "reading", "hearth",
-    "undo", "issue", "stale", "lookup", "name_needed", "provenance", "pages"]) {
+  for (const field of ["receipt", "arrival_memory", "memory", "echoes", "question", "proposal", "reading",
+    "issue", "stale", "lookup", "name_needed", "provenance", "pages"]) {
     assert.ok(fields.has(field), field);
   }
 });

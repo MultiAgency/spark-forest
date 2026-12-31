@@ -5,9 +5,9 @@ Use generated fixtures and a temporary world root. Never interrupt a real save t
 | Boundary | Compare before and after |
 | --- | --- |
 | Reload this tab, then open another browser | Compare [tab state](../../../../web/src/session.ts) and [conversation](../../../../web/src/conversation.ts). Restored wording needs a valid review. A second visitor may share the place without inheriting the draft or approval. |
-| Reopen the world | Compare campsite fields, supplies at a fixed time, issue IDs and statuses, confirmed words and revisions. Reopen again to catch duplicate effects. |
-| Correct a lesson elsewhere | Run “One phrase, two campsites” in the [playtest guide](playtest.md). Compare a dependent phrase with an independent definition on the next use. Check the fire, wood supply and lichen at each campsite. Preserve the earlier witnessed use. |
-| Undo or return after regrowth | Compare the targeted turn, later changes, place reference and chapter. Inspect the issue status and the [Chronicle](../../../../chronicle.py) separately. A reused title cannot establish personal credit. |
+| Reopen the world | Compare campsite fields, the fire at a fixed time, issue IDs and statuses, confirmed words and revisions. Reopen again to catch duplicate effects. |
+| Correct a lesson elsewhere | Run “One phrase, two campsites” in the [playtest guide](playtest.md). Compare a dependent phrase with an independent definition on the next use. Check the fire and lichen at each campsite. Preserve the earlier witnessed use. |
+| Return after regrowth | Compare the turn, later changes, place reference and chapter. Inspect the issue status and the [Chronicle](../../../../chronicle.py) separately. A reused title cannot establish personal credit. |
 
 ## Exercise recovery
 
@@ -19,7 +19,7 @@ Run from the repository root.
 
 ~~~sh
 python3 -B test.py Recovery
-python3 -B test.py Forest.test_campsite_title_survives_build_undo_and_restart Forest.test_undo
+python3 -B test.py Forest.test_campsite_title_survives_build_and_restart
 ~~~
 
 For coupled lesson and world changes, also run `python -B test.py --kernel Spirit.test_recover_grammar_and_change_together` in the kernel environment. Compare [grammar](../../../../spark.py), the issue and the campsite after restart. A successful browser refresh alone cannot demonstrate crash recovery.
@@ -27,5 +27,3 @@ For coupled lesson and world changes, also run `python -B test.py --kernel Spiri
 ## If the format changes
 
 Identify existing readers, writers and legacy defaults first. Persist stable data and references. Test an older fixture through load, save and a second load. For incompatible formats, define how versions are recognized, migrated or refused before overwriting anything. Preserve the original fixture. Interrupt installation in a disposable test and check for missing fields, duplicate turns and invented history.
-
-**Gotcha — undo after another visit.** Compare `World.undo` with the target the player actually saw. Test a later change in the same campsite. A refusal can protect that later work. Report what remains in the issue history separately from what is visible today.

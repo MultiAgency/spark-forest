@@ -1,4 +1,5 @@
-import { heard, renderCampsite, spiritCue } from "./campsite.ts";
+import { renderCampsite, spiritCue } from "./campsite.ts";
+import { camera, placed } from "./camera.ts";
 import { APPROVAL, familiar } from "./conversation.ts";
 import { $ } from "./dom.ts";
 import { spiritPosition, wakeLichen } from "./effects.ts";
@@ -11,7 +12,6 @@ import type { ForestMap } from "./map.ts";
 type Moves = {
   readonly act: (action: Action, text?: string, source?: Source) => unknown;
   readonly tell: (line: string) => void;
-  readonly namePlace: (proposal?: string) => void;
   readonly approve: (proposal: Proposal | undefined) => unknown;
   readonly dismiss: () => void;
 };
@@ -19,42 +19,56 @@ type Moves = {
 
 export function fireLine(c: Campsite | undefined, prompt: Prompt | Drawing) {
   const {mode} = prompt;
-  if (prompt.mode === "confirm" && "guessed" in prompt && prompt.guessed) return "The spirit’s guess · Nothing saved yet.";
   if (prompt.mode === "confirm" && prompt.demonstration) return "Private preview · Nothing saved yet.";
-  if (mode === "place") return "Earlier names will still lead here.";
   if (mode === "confirm") return "Nothing saved yet.";
   if (mode === "teach") return "";
   if (mode === "name") return "A new spell";
   if (mode === "preview") return "Spell preview · Nothing cast yet";
-  const stages: Record<string, string> = { kindling: "The kindling is catching.", blazing: "The fire is blazing.", burning: "The fire is burning.", embers: "The embers are glowing.", cold: "The fire has gone out." };
   // What is going wrong outranks how the fire is doing.
-  const status = (c?.sparks && "Sparks are drifting past the fire pit.")
-    || (c?.laid && !c.lit && "Kindling waits in the pit.")
-    || (c?.fire && stages[c.fire])
-    || (c?.lit ? "The fire is burning." : c ? "The " + c.name : "");
-  return status;
+  return c?.sparks ? "Sparks are drifting past the fire pit." : c?.lit ? "The fire is burning." : "";
 }
 
-export function createControls(conversation: Conversation, map: Pick<ForestMap, "near" | "findPlace">, {act, tell, namePlace, approve, dismiss}: Moves) {
+export function createControls(conversation: Conversation, map: Pick<ForestMap, "near" | "findPlace">, {act, tell, approve, dismiss}: Moves) {
   const field = $("text");
   let approvals: HTMLButtonElement[] = [], cancel: HTMLButtonElement | null = null;
   function showTitle() {
-    const button=$("placard"), c=mine();
-    const title=conversation.prompt.mode==="place" ? field.value.trim() : c?.title;
-    button.hidden=!title || !c || !!data?.over;
-    if (button.hidden) return;
-    button.disabled=!conversation.idle;
-    button.querySelector("span")!.textContent=title!;
-    button.dataset.long=String([...title!].length>30 ? 2 : [...title!].length>13 ? 1 : 0);
-    button.setAttribute("aria-label",button.disabled ? title! : "Rename "+title);
+    const sign=$("placard"), title=mine()?.title;
+    sign.hidden=!title || !!data?.over;
+    if (!title) return;
+    sign.querySelector("span")!.textContent=title;
+    sign.dataset.long=String([...title].length>13 ? 1 : 0);
   }
-  $("placard").onclick=()=>namePlace();
-  $("undo").onclick=()=>act("undo");
+
+  // There is nobody to speak to where the fire is out. Touching the dead campfire is the spark. Touching a fire that
+  // burns settles it.
+  const unlit = () => !!data && !data.over && !!mine() && !mine()!.fire;
+  function placePit() {
+    const button=$("pit");
+    button.hidden=!data || !!data.over || !mine() || $("scene").matches(".emerging") || !conversation.canTouch || !$("connection").hidden;
+    if (button.hidden) return;
+    const name=unlit() ? "Dead campfire" : "Campfire";
+    button.dataset.lit=unlit() ? "" : "lit";
+    button.title=name;
+    button.setAttribute("aria-label",name);
+    const {scale}=camera(), [left,top]=placed(195,414);
+    button.style.width=Math.max(60,128*scale)+"px";
+    button.style.height=Math.max(52,72*scale)+"px";
+    button.style.left=left+"px";
+    button.style.top=top+"px";
+  }
+  $("pit").onclick=e=>{
+    if (!map.near) return;
+    // A touch leaves no keyboard focus behind. Only the keyboard's own follows the reply.
+    if (e.detail) $("pit").blur();
+    if (unlit()) act("say","spark","button");
+    else act("touch","","button");
+  };
 
   function placeListener() {
+    placePit();
     const button=$("listen"), c=mine();
-    // Before a fire the spirit is only lichen on the trees, with nothing to ask, until it has come down to the fire.
-    button.hidden=!!(!c || data?.over || !conversation.idle || $("scene").matches(".learning,.carrying,.emerging,[data-shy]"));
+    // Without a fire the spirit is only lichen on the trees, until it has come down to one.
+    button.hidden=!!(!c?.fire || data?.over || !conversation.idle || $("scene").matches(".learning,.emerging,[data-shy]"));
     if (button.hidden || !c) return;
     const {scale,left,top}=spiritPosition(c), size=Math.max(60,104*scale);
     button.hidden=top<0 || $("view").clientHeight<52;
@@ -67,8 +81,7 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
   $("listen").onclick=()=>{
     if ($("listen").hidden || !map.near) return;
     wakeLichen(mine()!);
-    if (!mine()?.fire) tell("The lichen glows a little brighter.");
-    else act("listen","","spirit");
+    act("listen","","spirit");
   };
   new MutationObserver(placeListener).observe($("scene"), {childList:true, attributes:true, attributeFilter:["class","data-shy"]});
 
@@ -106,8 +119,6 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
     field.disabled = !data;
     field.readOnly = conversation.locked;
     $("send").disabled = busy || !$("connection").hidden;
-    $("undo").hidden = !conversation.canUndo(data?.last);
-    $("undo").disabled = busy;
     $("where").disabled = busy || !(prompt.mode === "enter" || conversation.canSpeak);
     // What a visitor goes by can be changed only on the way in.
     $("going").hidden = prompt.mode !== "enter";
@@ -127,6 +138,9 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
       renderCampsite(data, map.near, conversation.castingPreview || p);
     }
     $("form").dataset.mode = mode;
+    const appears = $("form").hidden;
+    $("form").hidden = unlit() && mode === "say";
+    if (appears && !$("form").hidden && document.activeElement === document.body && matchMedia("(hover:hover)").matches) queueMicrotask(() => field.focus({preventScroll:true}));
     const c = mine();
     spiritCue({mood:mode === "teach" || mode === "confirm" ? "unsure" : c?.burned ? "sorry" : c?.lit ? "pleased" : ""});
     const picks: HTMLButtonElement[] = [];
@@ -145,14 +159,12 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
     const labels: Record<Mode, readonly [placeholder: string, send: string, limit?: number]> = {
       enter: ["Campsite name", "Enter", 56],
       arriving: ["Finding the campsite", "Enter", 56],
-      place: ["Campsite name", c?.title ? "Rename" : "Name it", 56],
       name: ["Name your spell", "Next", 120],
-      // Until a fire brings the spirit out, a visitor does not know who is listening.
-      say: [c && !c.fire ? "Say something" : "Speak to the spirit", "Ask"],
+      say: ["Speak to the spirit", "Ask"],
       preview: ["Speak to the spirit", p.mode === "preview" && p.command ? "Use lesson" : "Cast"],
       // An example shows the shape of an answer, and only where it could be tried.
-      teach: [c?.lit ? "Like “turn gold, then add log”" : "Teach me…", "Review"],
-      confirm: [p.mode === "confirm" && p.guessed ? "Yes, or say it your way" : "Yes, no, or new steps", "Reply"]
+      teach: [c?.lit ? "Like “turn gold”" : "Teach me…", "Review"],
+      confirm: ["Yes, no, or new steps", "Reply"]
     };
     const [placeholder, send, limit] = labels[mode];
     field.placeholder = placeholder;
@@ -169,7 +181,7 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
       tell(c && !ending ? `We’re still at ${c.title}.` : "Which campsite shall we find?");
       panel();
     });
-    if (mode === "name" || mode === "place") cancel = pick("Cancel", dismiss);
+    if (mode === "name") cancel = pick("Cancel", dismiss);
     if (p.mode === "say" && p.resume) pick("Back to draft", () => {
       dismiss();
       field.focus();
@@ -182,7 +194,6 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
       yes.setAttribute("aria-describedby", "line");
       yes.className = "yes";
       approvals.push(yes);
-      if (p.guessed) pick("Something else", () => act("guess", "", "button"));
       pick(APPROVAL.no, dismiss);
     }
     if (p.mode === "preview" && p.command) {
@@ -209,7 +220,6 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
   function editInput(value: string) {
     const mode: Mode = conversation.prompt.mode, wasBusy = conversation.busy;
     conversation.type(value);
-    heard();
     if (mode === "preview" && conversation.prompt.mode === "say") tell("I’m listening.");
     if (mode !== conversation.prompt.mode) return panel();
     if (wasBusy) pending();
@@ -217,7 +227,7 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
   }
 
   field.addEventListener("input", () => editInput(field.value));
-  // Escape takes the way out a naming or preview detour shows as Cancel.
+  // Escape takes the way out a spell-naming or preview detour shows as Cancel.
   // Leaving a lesson discards its draft, so that stays a deliberate choice.
   function escape() {
     if (!cancel || cancel.disabled) return false;

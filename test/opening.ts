@@ -1,10 +1,10 @@
 // The way in: who meets the cover, who is only asked for a name, and who goes straight back to their campsite.
 import assert from "node:assert/strict";
 import { chromium, type Browser, type BrowserContextOptions } from "playwright";
-import { ready, shots, submit, withForest } from "./browser.ts";
+import { ready, shots, submit, withForest, WORDS } from "./browser.ts";
 
 const shoot = shots(process.argv[2]);
-const LIGHT = 'game.enter("Alder")\nfor words in ("add kindling", "spark", "add log"): game.Dialogue("Alder").respond("say", {"text": words})\ngame.PENDING.join()';
+const LIGHT = 'game.enter("Alder")\nfor words in ("spark", "frost"): game.Dialogue("Alder").respond("say", {"text": words})\ngame.PENDING.join()';
 const errors: string[] = [];
 async function newcomer(browser: Browser, options: BrowserContextOptions = {}) {
   const context = await browser.newContext({viewport:{width:390, height:844}, reducedMotion:"reduce", ...options});
@@ -50,7 +50,8 @@ await withForest({}, async ({url}) => {
     await submit(p, "Fernhollow");
     await ready(p, "say");
     assert.equal(await p.innerText("#placard span"), "Fernhollow");
-    await p.waitForFunction(() => document.activeElement?.id === "text");
+    // There is nowhere to write until the campfire is touched, so the keyboard is at the campfire.
+    await p.waitForFunction(() => document.activeElement?.id === "pit");
     assert.equal(JSON.parse(posts[0]!).visitor, "Fern");
     await p.reload();
     await ready(p, "say");
@@ -102,7 +103,7 @@ await withForest({}, async ({url}) => {
   } finally { await browser.close(); }
 });
 
-await withForest({setup:LIGHT}, async ({url}) => {
+await withForest({setup:LIGHT, words:WORDS}, async ({url}) => {
   const browser = await chromium.launch({args:["--enable-unsafe-swiftshader"]});
   try {
     const p = await newcomer(browser);

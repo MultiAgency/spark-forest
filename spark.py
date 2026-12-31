@@ -9,6 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from kernel_runtime import start_engine
+from language import FIRST, LIGHT
 from memory_kernel.runtime.api import Runtime, default_registry
 from memory_kernel.runtime.catalogue import parse_catalogue
 from memory_kernel.runtime.constructions import STAND_IN, CxnSpec, Standing  # STAND_IN: where a lesson is learned
@@ -20,32 +21,23 @@ from memory_kernel.serve.runtime import EmptyReader
 
 
 FOREST = "spark"
+PLACE = {"place": {"type": "string", "description": "which campsite"}}
+
+
+def effect(name, description, meaning, **thing):
+    """Something that can happen here, and the plain words for it. Those are only a meaning until someone names it."""
+    return {"name": name, "description": description,
+            "input_schema": {"type": "object", "properties": {**thing, **PLACE}, "required": [*thing, "place"]},
+            "x-args": {**{key: {"role": "theme"} for key in thing}, "place": {"role": "location"}}, "x-side-effect": True,
+            "x-consent": "speaker_turn", "x-forms": [meaning + " at {place}"]}
+
+
 CATALOGUE = {"schema_version": "kernel-catalogue/v1", "tools": [
-    {"name": "tint", "description": "Change the lichen spirit's color.",
-     "input_schema": {"type": "object", "properties": {"thing": {"type": "string", "description": "a color"},
-                                                       "place": {"type": "string", "description": "which campsite"}},
-                      "required": ["thing", "place"]},
-     "x-args": {"thing": {"role": "theme"}, "place": {"role": "location"}}, "x-side-effect": True,
-     "x-consent": "speaker_turn", "x-forms": ["turn {thing} at {place}", "wear {thing} at {place}"]},
-    {"name": "add", "description": "Add kindling or a log to the fire in a campsite.",
-     "input_schema": {"type": "object", "properties": {"thing": {"type": "string", "description": "kindling or a log"},
-                                                       "place": {"type": "string", "description": "which campsite"}},
-                      "required": ["thing", "place"]},
-     "x-args": {"thing": {"role": "theme"}, "place": {"role": "location"}}, "x-side-effect": True,
-     "x-consent": "speaker_turn", "x-forms": ["add {thing} at {place}"]},
-    {"name": "spark", "description": "Strike a spark into the kindling in a campsite.",
-     "input_schema": {"type": "object", "properties": {"place": {"type": "string", "description": "which campsite"}},
-                      "required": ["place"]},
-     "x-args": {"place": {"role": "location"}}, "x-side-effect": True,
-     "x-consent": "speaker_turn", "x-forms": ["spark at {place}"]},
-    {"name": "douse", "description": "Put out the fire in a campsite, keeping the pit and the wood.",
-     "input_schema": {"type": "object", "properties": {"thing": {"type": "string", "description": "a fire"},
-                                                       "place": {"type": "string", "description": "which campsite"}},
-                      "required": ["thing", "place"]},
-     "x-args": {"thing": {"role": "theme"}, "place": {"role": "location"}}, "x-side-effect": True,
-     "x-consent": "speaker_turn", "x-forms": ["put out {thing} at {place}"]}]}
-# A spark strikes the fire. It names nothing else.
-SPARKED = "fire"
+    effect("spark", "Light a fire in a campsite.", LIGHT),
+    effect("douse", "Put out the fire in a campsite, keeping the pit.", "put out the fire"),
+    effect("tint", "Change the lichen spirit's color.", "turn {thing}", thing={"type": "string", "description": "a color"})]}
+# What each effect changes, where its meaning names only one thing.
+THING = {"spark": "fire", "douse": "fire"}
 
 
 LOCK = threading.RLock()  # the lock: one use of the engine at a time
@@ -94,6 +86,9 @@ class Spark:
         self.grammar = grammar
         rows = json.loads(grammar.read_text()) if grammar.exists() else []
         self._load_rows(rows)
+        if not any(self.phrase(row.id)["form"] == FIRST for row in self.rows()):
+            draft = self.draft(FIRST, [LIGHT + " at {P}"], FOREST)
+            confirm(self.store, self.engine, draft.draft_id, by=FOREST)
 
     def _load_rows(self, rows):
         cat = parse_catalogue(json.dumps(CATALOGUE).encode(), f"{FOREST}-catalogue")
@@ -113,7 +108,7 @@ class Spark:
             while plan.status == "needs_tools":
                 rows = []
                 for step in plan.tool_steps:
-                    ok = apply(step); steps.append({"tool": step["tool"], **({"thing": SPARKED} if step["tool"] == "spark" else {}), **step["args"]})
+                    ok = apply(step); steps.append({"tool": step["tool"], **({"thing": THING[step["tool"]]} if step["tool"] in THING else {}), **step["args"]})
                     rows.append({"step_id": step["step_id"], "tool": step["tool"], "args": step["args"],
                                  "verdict": "committed" if ok else "precondition_failed", "value": None, "detail": None if ok else "not possible"})
                 plan = await self.rt.resume(plan.plan_id, rows)
@@ -140,7 +135,11 @@ class Spark:
 
     def rows(self): return [row for row in self.store.live() if row.kind == "taught"]
 
-    def known(self): return [self.phrase(row.id) for row in self.rows()]
+    def known(self):
+        """What visitors have taught. The forest's first word was here before them."""
+        return [p for p in self.words() if p["form"] != FIRST]
+
+    def words(self): return [self.phrase(row.id) for row in self.rows()]
 
     def record(self, used, outcome, player):
         """Score only the invoked routine, never its ingredients independently."""

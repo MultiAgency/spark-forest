@@ -47,7 +47,8 @@ export type Step = { see?: Seen; note?: string } & (
   | { do: "jam" | "break" }
   // The first campsite's file as a save from before campsites had titles.
   // A request no page would send, straight to the keeper.
-  | { do: "send"; method?: "GET" | "POST"; path: string; body?: Json; raw?: string; type?: string; site?: string }
+  // With as, the request comes from the campsite where that visitor is.
+  | { do: "send"; as?: string; method?: "GET" | "POST"; path: string; body?: Json; raw?: string; type?: string; site?: string }
   | { do: "crash"; during: "save" | "build" }
   // The operator withdraws reported wording from public view, or restores it.
   | { do: "withdraw" | "restore"; text: string }
@@ -57,6 +58,8 @@ export interface Scenario {
   version: number;
   name: string;
   about: string;
+  // Words the forest already knows when the scenario begins, and what each means.
+  words?: Record<string, string>;
   steps: Step[];
 }
 
@@ -149,7 +152,7 @@ function view() {
       line: text($("line")), job: text($("job")), news: text($("news")),
       text: field.value, send: shown(send) ? send.innerText.trim() + (send.disabled ? " (disabled)" : "") : "",
       picks: [...$("picks").children].filter(shown).map(b => text(b) + ((b as HTMLButtonElement).disabled ? " (disabled)" : "")),
-      undo: shown($("undo")), reconnecting: shown($("connection")), placard: text($("placard")),
+      reconnecting: shown($("connection")), placard: text($("placard")),
       visitor: shown($("going")) ? text($("going")) : null,
       scene: $("scene").getAttribute("aria-label") ?? "", map: text($("result")) && text($("mapNotes")),
       // The sky answering a spell, by its colour.
@@ -199,7 +202,7 @@ async function play(browser: Browser, scenario: Scenario, capture: boolean) {
     if (fault) faults.add(fault);
   };
   const unreadable = () => `web/src/contract.ts cannot read what the keeper said\n  ${[...faults].sort().join("\n  ")}`;
-  await withForest({ setup, serve: "server.serve(Replay)", disk: true }, async forest => {
+  await withForest({ setup, words: scenario.words ?? {}, serve: "server.serve(Replay)", disk: true }, async forest => {
     const { dir, advance, restart, inspect } = forest;
     const actors = new Map<string, Actor>();
     const flag = (name: string, on: boolean) =>
@@ -308,8 +311,8 @@ async function play(browser: Browser, scenario: Scenario, capture: boolean) {
         if (!c || !c.title) continue;
         const last = c.last as Record<string, Json> | null;
         flatten({
-          things: c.here!, fire: c.fire!, logs: c.logs!, look: c.look!, sequence: c.sequence ?? null,
-          last: last && { id: last.id!, status: last.status!, line: last.line ?? null, undoable: last.undoable ?? null }
+          things: c.here!, fire: c.fire!, look: c.look!,
+          last: last && { id: last.id!, status: last.status!, line: last.line ?? null }
         }, `forest.${c.title}`, seen);
       }
       return seen;
@@ -338,6 +341,7 @@ async function play(browser: Browser, scenario: Scenario, capture: boolean) {
         }
         case "say": {
           const { page } = actor(step.as);
+          if (step.text === "spark" && await page.locator("#form").isHidden()) return page.locator("#pit").click();
           await page.fill("#text", step.text);
           await page.press("#text", "Enter");
           return;
@@ -390,10 +394,11 @@ async function play(browser: Browser, scenario: Scenario, capture: boolean) {
           return;
         case "jam": case "break": flag(step.do, true); return;
         case "send": {
+          const body = step.as ? { at: (await actor(step.as).page.evaluate(view)).here, ...step.body as Record<string, Json> } : step.body ?? {};
           const answer = await fetch(forest.url + step.path, {
             method: step.method ?? "POST", signal: AbortSignal.timeout(20000),
             headers: { "Content-Type": step.type ?? "application/json", ...(step.site ? { "Sec-Fetch-Site": step.site } : {}) },
-            ...((step.method ?? "POST") === "POST" ? { body: step.raw ?? JSON.stringify(step.body ?? {}) } : {})
+            ...((step.method ?? "POST") === "POST" ? { body: step.raw ?? JSON.stringify(body) } : {})
           });
           const text = await answer.text();
           heard(new URL(forest.url + step.path).pathname.replace("/api/", ""), answer.status, text);

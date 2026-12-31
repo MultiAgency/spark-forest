@@ -12,29 +12,26 @@ await withForest({}, async ({url}) => {
     await p.goto(url);
     await ready(p,"enter");
     await arrive(p,"Bluebell Bend");
-    assert.match(await speak(p,"how do I teach a spell?"), /dewbell means turn yellow/);
-    // Magic wakes only by firelight.
+    // Nobody answers before the first fire, and magic wakes only by firelight.
     await light(p);
+    assert.match(await speak(p,"how do I teach a spell?"), /spark means light a fire/);
     await speak(p,"dewbell means turn yellow","confirm");
     await button("Yes").click();
     await ready(p,"say");
-    await button("Undo").waitFor();
     const before = await scene.getAttribute("aria-label");
     assert.match(before!,/The spirit glows yellow\./);
     const hearth = await p.innerText("#job");
-    assert.equal(await p.locator('[data-logs="3"]').count(), 1);
 
-    // The third log runs out of dry wood. Neither earlier log may be added.
-    await speak(p,"ashfall means add log, then add log, then add log, then add log","confirm");
-    assert.equal(await speak(p,"Yes, try it"), "I learned “ashfall”. There's no dry wood left near here. More will fall in time.");
+    // Its own words put the fire out before the color. The fire must go on burning all the same.
+    await speak(p,"ashfall means put out the fire, then turn silver","confirm");
+    assert.equal(await speak(p,"Yes, try it"), "I learned “ashfall”. It’s too dark to see it here. A fire would help.");
     assert.equal(await scene.getAttribute("aria-label"),before);
     assert.equal(await p.innerText("#job"),hearth);
-    assert.equal(await p.locator('[data-logs="3"]').count(), 1);
-    assert(await p.locator("#undo").isHidden());
+    assert.equal(await scene.getAttribute("data-fire"), "burning");
     await button("Living Chronicle").click();
     await button("Spells").click();
     for (const words of ["dewbell","ashfall"]) await button("Follow these words: "+words).waitFor();
-    console.log("Blocked trial kept the yellow lichen, dry wood and both spells, with no stale Undo.");
+    console.log("Blocked trial kept the yellow lichen, the fire and both spells.");
   } finally {
     await browser.close();
   }

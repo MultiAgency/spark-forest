@@ -63,12 +63,12 @@ jobs:
       - name: Check the forest exchange on three terrains
         run: |
           docker run --rm --network none -v "$PWD/research:/forest/research:ro" \
-            -e CHALLENGE=1 -e WORDS="first glow" -e DEFINITION="add kindling then spark then add log" \
+            -e CHALLENGE=1 -e WORDS="first glow" -e DEFINITION="light a fire then turn gold" \
             "$SPARK_TEST_IMAGE" python -B -m research.exchange > "$RUNNER_TEMP/spell.md"
           grep -Fx '### Birch · changed' "$RUNNER_TEMP/spell.md"
           grep -Fx '### Pines · changed' "$RUNNER_TEMP/spell.md"
           grep -Fx '### Barn · changed' "$RUNNER_TEMP/spell.md"
-          test "$(grep -Fxc '    An agent added kindling. An agent sparked the fire. An agent added a log.' "$RUNNER_TEMP/spell.md")" = 3
+          test "$(grep -Fxc '    An agent sparked the fire. The lichen turned gold.' "$RUNNER_TEMP/spell.md")" = 3
   lessons:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

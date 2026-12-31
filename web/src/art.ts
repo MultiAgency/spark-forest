@@ -1,8 +1,8 @@
 // Vector fallback, map and Chronicle illustrations.
 import type { Sprig } from "./contract.ts";
 import type { Model, Opening } from "./campsite-model.ts";
-import { CROWN, RAYS, RIBBONS, aglow, carried, creep, edgeGlow, lichenShadow, lichens, moonlit, hasFlames, freshFire, filament, blooms, blossom, glints, hue, petalPath, rand, rosette, sheerInks, spiritHome, unfurled } from "./campsite-model.ts";
-export {esc, tree, flame, coals, many, scene, sprig};
+import { CROWN, RAYS, RIBBONS, aglow, carried, creep, edgeGlow, lichenShadow, lichens, moonlit, filament, blooms, blossom, glints, hue, petalPath, rand, rosette, sheerInks, spiritHome, unfurled } from "./campsite-model.ts";
+export {esc, tree, flame, many, scene, sprig};
 
 type Place = Model & { readonly burned?: boolean };
 const esc = (s: string) => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -112,19 +112,11 @@ function curtains(color: string) {
     }).join("");
 }
 
-function coals(x: number, y: number, scale: number, warm: boolean, closeUp = false) {
-  // Keep the high-value map symbols. Up close, let a few soft cores carry the heat.
-  const map = warm ? ["#ac351d","#ff702a","#ffca62"] : ["#41444b","#727374","#949293"];
-  const ash = warm ? ["#4c2824","#823c26","#a34826"] : ["#27242c","#48444a","#605a59"];
-  const palette = closeUp ? ash : map;
-  const cores = closeUp && warm ? [[-14,-5],[0,3],[14,0]].map(([cx,cy]) =>
-    `<ellipse cx="${cx}" cy="${cy}" rx="10" ry="6" fill="url(#light)"/>`).join("") : "";
-  const smoke = many(3, i => `<circle class="smoke" style="animation-delay:-${i*1.12}s" cx="${i*13-13}" cy="-8" r="16" fill="url(#smoke)"/>`);
-  return `<g transform="translate(${x} ${y}) scale(${scale})">
+// What a dead campfire is: cold ash and a few charred ends.
+function ashes(x: number, y: number) {
+  return `<g transform="translate(${x} ${y})">
     <ellipse rx="46" ry="13" fill="#0c1620"/>
-    ${warm ? `<ellipse class="glow" rx="${closeUp ? 72 : 93}" ry="${closeUp ? 26 : 42}" fill="url(#light)"/>${smoke}` : ""}
-    ${many(17,i => `<ellipse cx="${rand(i+76)*72-36}" cy="${rand(i+4)*16-8}" rx="${4+rand(i)*6}" ry="4" fill="${palette[i%3]}"/>`)}
-    ${cores}
+    ${many(17,i => `<ellipse cx="${rand(i+76)*72-36}" cy="${rand(i+4)*16-8}" rx="${4+rand(i)*6}" ry="4" fill="${["#27242c","#48444a","#605a59"][i%3]}"/>`)}
     </g>`;
 }
 
@@ -133,11 +125,11 @@ export const limb = (transform: string, warm = true) => `<g transform="${transfo
   <path d="M-24 -2Q-6 -5 12 -1M-15 3Q3 2 21 4" fill="none" stroke="${warm ? "#5a3219" : "#2c1e14"}" stroke-width="2" stroke-linecap="round"/><path d="M34 -3l3 1M33 2h5M-34 -1h-4M-34 4l-3 1" stroke="${warm ? "#e8b67c" : "#8a6a4c"}" stroke-width="2.4" stroke-linecap="round"/></g>`;
 
 function scene(c: Place, was?: Model | null, opening?: Opening | null) {
-  const lit = hasFlames(c), ash = c.burned, has = (t: string) => c.things.includes(t), t = c.terrain, pick = (dark: string, warm: string, burnt?: string) => ash ? burnt || "#17171a" : lit ? warm : dark;
+  const lit = c.lit, ash = c.burned, has = (t: string) => c.things.includes(t), t = c.terrain, pick = (dark: string, warm: string, burnt?: string) => ash ? burnt || "#17171a" : lit ? warm : dark;
   // The woods are drawn by moonlight. What a fire can reach is drawn again in its warm colours, fading with distance.
   const woods = (draw: (pick: (dark: string, warm: string, burnt?: string) => string) => string) =>
     draw((dark, _, burnt) => ash ? burnt || "#17171a" : dark) + (lit ? `<g class="once" mask="url(#reach)">${draw((_, warm) => warm)}</g>` : "");
-  const range = c.fire === "kindling" ? 150 : c.fire === "burning" ? 200 : 265;
+  const range = c.fire === "burning" ? 200 : 265;
   const reach = lit ? `<defs><radialGradient id="warmth" gradientUnits="userSpaceOnUse" cx="195" cy="405" r="${range}"><stop stop-color="#fff"/><stop offset=".35" stop-color="#fff" stop-opacity=".72"/><stop offset=".7" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <mask id="reach" maskUnits="userSpaceOnUse" x="-10" y="-10" width="410" height="500"><path fill="url(#warmth)" d="M-10-10h410v500H-10z"/></mask></defs>` : "";
   const open = t === "meadow" || t === "ridge", horizon = t === "ridge" ? 318 : 300;
@@ -175,25 +167,15 @@ function scene(c: Place, was?: Model | null, opening?: Opening | null) {
     </g>`).join("") : "";
   const stumps = t === "birch" ? woods(pick => ([[112, 342], [268, 338], [306, 362]] as const).map(([x, y]) => `<path fill="${pick("#2a2a24", "#5b4430")}" d="M${x - 15} ${y}l-4 24h38l-4-24z"/><ellipse cx="${x}" cy="${y}" rx="15" ry="5" fill="${pick("#4a493d", "#a5835a")}"/><path fill="${pick("#10241f", "#5d4a2b")}" d="M${x - 4} ${y - 3}q6 9 12 0l-2 18q-5 3-8-1z"/>`).join("")) : "";
   // A fire pit is a ring of stones: the far ones behind the fire, the near ones in front of it.
-  const stones = (front: boolean) => has("fire pit") ? (front ? [[137, 424], [163, 435], [195, 439], [228, 435], [254, 424]] as const : [[142, 402], [170, 393], [221, 393], [249, 402]] as const).map(([x, y], i) => rock(x, y + 6, 13 * [1, .82, 1.12, .9, 1.04][i]!, pick("#3b474c", "#6b5546"), pick("#59686e", "#e6a66c"))).join("") : "";
-  // Each log leaves a little charcoal and wears a trail to the woodpile.
-  const wear = Math.min(c.tended || 0, 16);
-  const history = !wear ? "" : `<g class="worn">
-    ${has("fire pit") ? `<ellipse cx="195" cy="420" rx="${39+wear}" ry="${13+wear*.6}" fill="#1d120f" opacity=".62"/>
-    ${many(wear*3,i => `<ellipse cx="${195+Math.cos(i*2.4)*(40+rand(i)*17)}" cy="${420+Math.sin(i*2.4)*(14+rand(i)*8)}" rx="${1+rand(i)*3}" ry="1.7" fill="#231512" opacity=".7"/>`)}` : ""}
-  </g>`;
-  const pit = c.fire === "embers" || c.fire === "cold" ? coals(195,418,1,c.fire === "embers",true) : has("fire pit") ? `${limb("translate(195 416) rotate(-17)", lit)}${limb("translate(195 416) scale(-1 1) rotate(-17)", lit)}` : "";
-  // Kindling laid and waiting: a small cone of pale twigs over the pit, for a spark.
-  const laid = c.laid && !c.fire ? `<g stroke="#a98f78" stroke-width="3" stroke-linecap="round">${many(7, i => { const a = (i/7)*Math.PI*2, x = 195+Math.cos(a)*15, y = 421+Math.sin(a)*5; return `<path d="M${x.toFixed(1)} ${y.toFixed(1)}L${(195+Math.cos(a)*2).toFixed(1)} 396"/>`; })}</g>` : "";
-  // A fire just lit is small and smoky: low flames on a few twigs, catching.
-  const steady = c.fire === "burning", catching = c.fire === "kindling";
-  const pool = lit ? `<ellipse cx="195" cy="408" rx="${catching ? 98 : steady ? 126 : 185}" ry="${catching ? 34 : steady ? 44 : 62}" fill="url(#light)"/>` : "";
-  const smoke = catching ? many(5, i => `<circle class="smoke" style="animation-delay:-${i*.68}s" cx="${183+i*6}" cy="392" r="${15+i%3*4}" fill="url(#smoke)"/>`) : "";
-  const fire = lit ? `${smoke}<g class="landscape" transform="translate(195 418) scale(${catching ? .3 : steady ? .42 : .68}) translate(-195 -418)"><ellipse cx="195" cy="429" rx="53" ry="8" fill="#291914" opacity=".5"/>
-    <circle class="glow" cx="195" cy="388" r="99" fill="url(#light)"/>${flame(174, 416, 2.1)}${flame(219, 417, 1.9)}${flame(195, 418, 3.5)}${many(catching ? 5 : steady ? 2 : 12, i => `<circle class="ember" style="animation-delay:${-i * .7}s;--x:${rand(i) * 80 - 40}px" cx="${178 + rand(i + 4) * 34}" cy="360" r="1.8" fill="#ffcf7a"/>`)}</g>` : "";
+  const stones = (front: boolean) => (front ? [[137, 424], [163, 435], [195, 439], [228, 435], [254, 424]] as const : [[142, 402], [170, 393], [221, 393], [249, 402]] as const).map(([x, y], i) => rock(x, y + 6, 13 * [1, .82, 1.12, .9, 1.04][i]!, pick("#3b474c", "#6b5546"), pick("#59686e", "#e6a66c"))).join("");
+  const pit = !lit ? ashes(195,418) : `${limb("translate(195 416) rotate(-17)")}${limb("translate(195 416) scale(-1 1) rotate(-17)")}`;
+  const steady = c.fire === "burning";
+  const pool = lit ? `<ellipse cx="195" cy="408" rx="${steady ? 126 : 185}" ry="${steady ? 44 : 62}" fill="url(#light)"/>` : "";
+  const fire = lit ? `<g class="landscape" transform="translate(195 418) scale(${steady ? .42 : .68}) translate(-195 -418)"><ellipse cx="195" cy="429" rx="53" ry="8" fill="#291914" opacity=".5"/>
+    <circle class="glow" cx="195" cy="388" r="99" fill="url(#light)"/>${flame(174, 416, 2.1)}${flame(219, 417, 1.9)}${flame(195, 418, 3.5)}${many(steady ? 2 : 12, i => `<circle class="ember" style="animation-delay:${-i * .7}s;--x:${rand(i) * 80 - 40}px" cx="${178 + rand(i + 4) * 34}" cy="360" r="1.8" fill="#ffcf7a"/>`)}</g>` : "";
   const burnt = ash ? many(26, i => `<path stroke="#0c0c0e" stroke-width="2" d="M${rand(i) * 390} ${352 + rand(i + 12) * 120}l${rand(i + 5) * 8 - 4} -${6 + rand(i + 8) * 14}"/>`) + many(12, i => `<circle cx="${30 + rand(i + 3) * 330}" cy="${360 + rand(i + 33) * 100}" r="1.8" fill="#f0592b" opacity=".8"/>`) + `<g transform="translate(195 400) scale(3.4)">${[-32, 2, 34].map((x, i) => `<circle class="smoke" style="animation-delay:${i * 1.1}s" cx="${x}" r="18" fill="url(#smoke)"/>`).join("")}</g>` : "";
   const layer = (name: string, art: string) => art ? `<g data-layer="${name}">${art}</g>` : "";
-  // An unfed fire's warning: its coals flare and smoke, and sparks blow out of the pit, farther as the escape nears, until
+  // A neglected fire's warning: it flares and smokes, and sparks blow out of the pit, farther as the escape nears, until
   // their glow catches the forest's edge. The fire leaves along the ground, a smouldering line with flames following it out.
   const danger = c.urgency === null ? "" : `<defs><radialGradient id="embers"><stop stop-color="#ff7a24" stop-opacity=".75"/><stop offset=".45" stop-color="#ff5a10" stop-opacity=".3"/><stop offset="1" stop-color="#ff5a10" stop-opacity="0"/></radialGradient></defs><g class="flare"><ellipse cx="195" cy="414" rx="82" ry="33" fill="url(#embers)"/><ellipse cx="195" cy="408" rx="46" ry="26" fill="url(#light)"/></g>${many(6, i => `<circle class="plume" style="animation-delay:-${(i*.7).toFixed(1)}s" cx="${184+i%3*11}" cy="398" r="${15+i%3*3}" fill="url(#smoke)"/>`)}${[-1,1].map(side => `<ellipse cx="${195+side*168}" cy="372" rx="85" ry="48" fill="url(#embers)" opacity="${(.84*edgeGlow(c.urgency!)).toFixed(2)}"/>`).join("")}${creep(c.urgency, t).map(({x, y, heat, flame:size}, i) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><ellipse rx="12" ry="4" fill="#090608" opacity=".6"/><g class="smoulder" style="animation-delay:-${(i%7*.3).toFixed(1)}s"><ellipse rx="15" ry="6" fill="url(#embers)" opacity="${heat.toFixed(2)}"/><ellipse rx="4.5" ry="1.2" fill="#ffb14a" opacity="${heat.toFixed(2)}"/></g>${size ? flame(0, 1, size*.62) : ""}</g>`).join("")}${many(Math.round(16+18*c.urgency!), i => {
     const side = i%2 ? 1 : -1;
@@ -205,14 +187,13 @@ function scene(c: Place, was?: Model | null, opening?: Opening | null) {
   return `${reach}<g class="wings"><use href="#backdrop" transform="scale(-1 1)"/><use href="#backdrop" transform="translate(780) scale(-1 1)"/></g><g id="backdrop" class="backdrop">
     <g class="landscape"><rect width="390" height="480" fill="url(#night)"/><g class="once">${stars}<g data-layer="sky">${c.aurora && !ash ? curtains(c.aurora) : ""}</g></g>${sky}${far}</g>
     ${layer("trees", t === "river" || t === "ridge" ? "" : back)}<g class="landscape">${ground}</g>${layer("terrain", (t === "river" || t === "ridge" ? back : "") + canopy + stumps)}<g class="landscape once">${motes}</g></g>
-    ${pool}${lit ? `<circle class="landscape" cx="195" cy="372" r="${steady ? 124 : 170}" fill="url(#light)" opacity="${catching ? .38 : steady ? .5 : .7}"/>` : ""}
-    <g class="${lit && was && freshFire(c, was) ? "new" : ""}">${layer("trail", history)}
-      ${layer("stones", stones(false))}${layer("pit", pit + laid)}${fire}${layer("rim", stones(true))}
+    ${pool}${lit ? `<circle class="landscape" cx="195" cy="372" r="${steady ? 124 : 170}" fill="url(#light)" opacity="${steady ? .5 : .7}"/>` : ""}
+    <g class="${lit && was && !was.lit ? "new" : ""}">${layer("stones", stones(false))}${layer("pit", pit)}${fire}${layer("rim", stones(true))}
       ${lit ? `<g transform="translate(195 392) scale(2.4)">${[-34, -14, 6, 22, 38].map(x => `<circle class="spark" style="--x:${x}px" cy="-12" r="2" fill="#ffd98a"/>`).join("")}</g>` : ""}</g>
     ${layer("danger", danger)}${layer("fireflies", fireflies)}<g data-layer="foreground">${burnt}
     </g><g data-layer="fronds">${[0,390].map(x => `<path style="translate:calc(var(--tuck, 0)*${x?1:-1}px)" transform="translate(${x} 480) scale(${x?-1:1} 1)" fill="#06151a" d="M0 0v-76q17 15 16 39 5-29 26-32-3 23-17 36 23-12 36-9-6 16-25 23 24-6 45 1-14 6-22 7L102 0Z"/>`).join("")}</g>
     ${blooms(c,opening,null).map(([x,y]) => `<g class="arrival" transform="translate(${x} ${y}) scale(.75) rotate(${blossom(opening!.spell).turn})">${petalRing(opening!.spell, 0)}</g>`).join("")}
-    ${glints(c,was,opening?.spell,spiritHome(c)).map(([x,y,r,delay,color="#c9f7a0"]) => `<circle class="glint" style="animation-delay:${delay}s" cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`).join("")}${!c.fire || was && was.mark === c.mark && !was.fire ? patches(c, !!c.fire) : ""}${lichen(c.name, c.lichen, c.threads, was && was.mark === c.mark && was.lichen !== c.lichen ? was.lichen : undefined,
+    ${glints(c,was,opening?.spell,spiritHome()).map(([x,y,r,delay,color="#c9f7a0"]) => `<circle class="glint" style="animation-delay:${delay}s" cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`).join("")}${!c.fire || was && was.mark === c.mark && !was.fire ? patches(c, !!c.fire) : ""}${lichen(c.name, c.lichen, c.threads, was && was.mark === c.mark && was.lichen !== c.lichen ? was.lichen : undefined,
       opening?.things.includes("lichen") ? opening.spell : undefined, ash ? undefined : c.aurora)}`;
 }
 

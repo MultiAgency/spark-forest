@@ -1,7 +1,7 @@
 import { showCampsite } from "./campsite.ts";
 import { $, motionPreference } from "./dom.ts";
-import { esc, tree, flame, coals, many, sprig } from "./art.ts";
-import { sheerInks, rand, hasFlames, freshFire } from "./campsite-model.ts";
+import { esc, tree, flame, many, sprig } from "./art.ts";
+import { sheerInks, rand } from "./campsite-model.ts";
 import { data, mine } from "./session.ts";
 import { sound } from "./sound.ts";
 import { burst } from "./effects.ts";
@@ -58,8 +58,7 @@ export function createMap({conversation, refresh, invalidate, preview, enter, fo
     $("query").value="";
   }
   const selectedPlace=()=>data?.campsites.find(c=>c.mark && c.mark===selected);
-  const fireReport: Record<string, string>={kindling:"The kindling is catching.",blazing:"The fire is blazing.",burning:"The fire burns steadily.",embers:"Only glowing embers remain.",cold:"The ashes are cold."};
-  const reportFor=(c: Campsite)=>c.sparks ? "Sparks are drifting past the fire pit." : c.fire && fireReport[c.fire] || "No fire here yet.";
+  const reportFor=(c: Campsite)=>c.sparks ? "Sparks are drifting past the fire pit." : c.fire ? "The fire burns steadily." : "No fire here.";
   /* Show the current campsite and the result of the latest lookup. */
   const X = (c: Placed) => c.plot[0], Y = (c: Placed) => c.plot[1];
   function shown(): Placed[] {
@@ -83,9 +82,9 @@ export function createMap({conversation, refresh, invalidate, preview, enter, fo
   const PIT = `<path stroke="#5a3a22" stroke-width="5" stroke-linecap="round" d="M-11 11l22-6M-11 5l22 6"/>`;
 
   function glade(c: Placed, was: Campsite | undefined) {
-    const fresh = hasFlames(c) && was && freshFire(c, was), ash = c.burned, dim = c.lit ? 1 : .7;
+    const fresh = c.lit && was && !was.lit, ash = c.burned, dim = c.lit ? 1 : .7;
     const label=c.title || c.name;
-    const heat={kindling:.45,blazing:1,burning:.72,embers:.28}[String(c.fire)] || 0;
+    const heat={burning:.72,wild:1}[String(c.fire)] || 0;
     const seed=c.at[0]*2+c.at[1];
     const grass=many(32,i=>{
       const a=i*2.4, r=Math.sqrt(rand(seed+i));
@@ -106,8 +105,8 @@ export function createMap({conversation, refresh, invalidate, preview, enter, fo
       <g opacity="${ash ? .3 : dim}">${LAND[c.terrain] ?? ""}</g>
       ${heat ? `<circle class="glow" r="${heat*65}" fill="url(#light)"/>` : ""}
       ${c.aurora && !ash ? `<path d="M-64-30Q-27-55 0-35T64-43" fill="none" stroke="${sheerInks(c.aurora).stream}" stroke-width="4" opacity=".6"/>` : ""}
-      <g opacity="${ash ? .25 : dim}">${c.things.includes("fire pit") ? PIT : ""}</g>
-      ${hasFlames(c) ? flame(0, 9, c.fire === "kindling" ? .55 : c.fire === "burning" ? .76 : 1.35) : c.fire === "embers" ? coals(0, 9, .42, true) : c.fire === "cold" ? coals(0, 9, .42, false) : ""}
+      <g opacity="${ash ? .25 : dim}">${PIT}</g>
+      ${c.lit ? flame(0, 9, c.fire === "wild" ? 1.35 : .76) : ""}
       ${c.lit ? [-34, -14, 6, 22, 38].map(x => `<circle class="spark" style="--x:${x}px" cx="0" cy="-12" r="2.5" fill="#ffd98a"/>`).join("") : ""}
       ${ash ? [-22, 10, 30].map((x, i) => `<circle class="smoke" style="animation-delay:${i * 1.1}s" cx="${x}" cy="4" r="9" fill="#8d949c"/>`).join("") : ""}
       <path class="chosen" fill="#f1ffd6" d="M0-62Q1-54 6-53Q1-52 0-44Q-1-52-6-53Q-1-54 0-62"/>
@@ -182,7 +181,7 @@ export function createMap({conversation, refresh, invalidate, preview, enter, fo
       // Fires are told apart by how they burn where that differs, and only by their order where it does not.
       const lit=offered.filter(({name})=>!name), same=new Set(lit.map(({said})=>said)).size===1;
       for (const one of offered) {
-        const button=choice.appendChild(document.createElement("button")), brief=one.said.replace("down to embers, with ","");
+        const button=choice.appendChild(document.createElement("button")), brief=one.said.replace("burning high, with ","");
         button.type="button"; button.dataset.choice=one.id;
         button.textContent=one.name ? one.name+(one.here ? ", where you are" : "")
           : same ? (one.out ? (lit.indexOf(one) ? "More fireflies" : "Fireflies") : lit.length===1 ? "A distant fire" : lit.indexOf(one) ? "Another fire" : "A fire") : brief[0]!.toUpperCase()+brief.slice(1);
@@ -421,7 +420,7 @@ export function createMap({conversation, refresh, invalidate, preview, enter, fo
     $("visit").textContent = home ? "Enter " + home.title : place ? "Enter " + place.title : "Start a new campsite";
     $("borrow").textContent = mine()?.title ? "Preview at " + mine()!.title : "Preview here";
     const memory=place && data!.memory?.mark===selected ? data!.memory : null;
-    const canBorrow=!!(memory && data!.you && conversation.idle && place!.name!==data!.you);
+    const canBorrow=!!(memory && mine()?.fire && conversation.idle && place!.name!==data!.you);
     if (!canBorrow && document.activeElement===$("borrow")) $("mapNotes").focus({preventScroll:true});
     $("borrow").hidden=!canBorrow;
     $("memory").hidden=!memory;

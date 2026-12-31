@@ -1,7 +1,7 @@
 // One fresh server. No URL, saved map, account, model service or real forest.
 import assert from "node:assert/strict";
 import { chromium, type Browser } from "playwright";
-import { acquainted, arrive, ready, submit, withForest } from "./browser.ts";
+import { acquainted, arrive, light, ready, submit, withForest } from "./browser.ts";
 import type { Forest } from "../web/src/contract.ts";
 
 type Fields = Record<string, unknown>;
@@ -19,23 +19,20 @@ declare global {
 
 const report = (event: Fields) => console.log(JSON.stringify(event));
 
-// The same lesson exists before either visitor arrives. Keep the clock and
-// starting supplies fixed, including during an uncoached human observation.
+// The same lesson exists before either visitor arrives. Keep the clock
+// fixed, including during an uncoached human observation.
 const setup = `
 import os
 from unittest.mock import patch
 for name in ("Fern", "Moss", "Ash"):
     game.enter(name)
-    place = game.WORLD.of(name)
-    place.update(things=["fire pit"], fed=world.time.time() - world.COLD_SECONDS)
-    assert world.fire(place) == "cold"
-    assert world.logs(place) == 3
-    game.WORLD.keep(place)
+    assert world.fire(game.WORLD.of(name)) is None
 if os.environ["STUDY_SEED"] == "yes":
     with patch.object(game, "start_action", game.work):
         teacher = game.Dialogue("Fern")
+        teacher.say("spark")
         teacher.say("wake the coals")
-        review = teacher.teach("add kindling, then spark")
+        review = teacher.teach("turn gold")
         assert teacher.confirm(review["proposal"])["learned"]
         assert game.last("Fern")["outcome"] == "changed"
 `;
@@ -122,7 +119,8 @@ async function visit(browser: Browser, url: string, mode: string, place: string,
   await p.goto(url);
   await ready(p, "enter");
   await arrive(p, place);
-  await p.waitForSelector('#scene[data-fire="cold"]');
+  await p.waitForSelector('#scene[data-fire=""]');
+  if (!human) await light(p);
   if (human) {
     p.on("request", request => {
       if (request.method() === "POST") record({event:"move",action:new URL(request.url()).pathname.split("/").pop()});
@@ -134,6 +132,8 @@ async function visit(browser: Browser, url: string, mode: string, place: string,
   const phrase = "wake the coals";
   const at = await p.evaluate(()=>sessionStorage.getItem("spark-here"));
   const api = async (route: string): Promise<Fields> => (await p.request.get(url+"/api/"+route)).json();
+  const latest = async () => ((await api("look?at="+at)).last as Fields).id;
+  const spark = await latest();
   for (const route of ["forest","look"]) {
     assert(!JSON.stringify(await api(route+"?at="+at)).includes(phrase));
   }
@@ -154,24 +154,23 @@ async function visit(browser: Browser, url: string, mode: string, place: string,
   await ready(p, "preview");
   assert.deepEqual(previews,["map"]);
   assert.equal(await p.inputValue("#text"),phrase);
-  assert.equal((await api("look?at="+at)).last,null);
+  assert.equal(await latest(),spark);
   if (place==="Moss") await p.click("#send");
   else {
-    await submit(p, "Welcome home means "+phrase+", then turn gold");
+    await submit(p, "Welcome home means "+phrase+", then turn silver");
     await ready(p, "confirm");
     assert((await p.innerText("#line")).includes(phrase));
-    assert.equal((await api("look?at="+at)).last,null);
+    assert.equal(await latest(),spark);
     await submit(p, "Yes, try it");
   }
   await ready(p, "say");
-  await p.waitForSelector('#scene[data-fire="kindling"]');
+  await p.waitForSelector('#scene[data-fire="burning"]');
   const after = await api("forest?at="+at) as Forest;
   const home = after.campsites.find(c=>c.title===place)!;
-  assert.equal(home.logs,3); // Kindling and a spark relight the fire without spending a log.
-  assert.equal(home.lichen ?? "green",place==="Ash" ? "gold" : "green");
+  assert.equal(home.lichen ?? "green",place==="Ash" ? "silver" : "gold");
   assert.equal(after.last!.status,"merged");
   assert.deepEqual(errors,[]);
-  record({event:"goal",issue:after.last!.id,fire:home.fire,logs:home.logs,lichen:home.lichen ?? "green"});
+  record({event:"goal",issue:after.last!.id,fire:home.fire,lichen:home.lichen ?? "green"});
   await p.close();
 }
 
@@ -185,7 +184,9 @@ async function study(browser: Browser,mode: string,human: boolean,empty: boolean
     for (const row of rows) report({mode,...row});
     if (!human) {
       const [seed,variation] = rows.filter(r=>r.event==="lesson");
-      const uses = rows.filter(r=>r.event==="turn");
+      // Each fire was first lit with “spark”, which nobody here taught.
+      const taught = [seed!.revision,variation!.revision];
+      const uses = rows.filter(r=>r.event==="turn" && taught.includes(r.revision));
       assert.deepEqual(variation!.woven_from,[seed!.revision]);
       assert.deepEqual(uses.map(t=>t.revision),[seed!.revision,seed!.revision,variation!.revision]);
       assert.deepEqual(uses.map(t=>t.source),["confirmation","map","confirmation"]);

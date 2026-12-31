@@ -13,67 +13,48 @@ class Language(unittest.TestCase):
 
     def test_a_hint_is_given_only_when_someone_asks(self):
         for words in ("Ideas", "Any ideas?", "What can we do?"):
-            self.assertEqual(language.conversation(words), "You could try “add kindling”.")
-        self.assertIn("means turn yellow", language.conversation("How do I make a spell?"))
+            self.assertEqual(language.conversation(words), "You could try “spark”.")
+        self.assertIn("spark means light a fire", language.conversation("How do I make a spell?"))
         self.assertIsNone(language.conversation("bright ideas"))
 
-    def test_the_fire_has_four_sentences_and_everything_else_is_taught(self):
-        for words in ("add kindling", "spark", "add log", "put out the fire"):
+    def test_each_effect_has_one_plain_meaning(self):
+        steps = [{"tool": "spark", "thing": "fire"}, {"tool": "douse", "thing": "fire"}, {"tool": "tint", "thing": "silver"}]
+        self.assertEqual(language.describe(steps), "light a fire, then put out the fire, then turn silver")
+        # Every other way to say it is left for someone to teach.
+        for words in ("make a fire", "kill the fire", "feed the fire", "campfire", "firepit", "call the aurora"):
             self.assertEqual(language.heard(words), words)
-        # Articles and a fire to put things on are the same sentence; the kernel would read "log to the fire".
-        self.assertEqual(language.heard("add a log to the fire"), "add log")
-        self.assertEqual(language.heard("add kindling to the fire"), "add kindling")
-        for words in ("make fire", "light a fire", "douse the fire", "throw another log on the fire", "feed the fire",
-                      "put the fire out", "gather wood", "put up a sign"):
-            self.assertEqual(language.heard(words), words)
-        # The aurora answers nobody's call. It is found, not asked for.
-        for words in ("call the aurora", "build the aurora", "clear the aurora"):
-            self.assertEqual(language.heard(words), words)
-        self.assertEqual(language.FIRE_WORDS, ("add kindling", "spark", "add log", "put out the fire"))
-        steps = [{"tool": "add", "thing": "kindling"}, {"tool": "spark", "thing": "fire"},
-                 {"tool": "add", "thing": "logs"}, {"tool": "douse", "thing": "fire"}]
-        self.assertEqual(language.describe(steps), "add kindling, then spark, then add log, then put out the fire")
 
-    def test_words_that_ask_for_a_fire_are_recognised(self):
-        for words in ("light a fire", "Start the fire", "get a fire going", "make us a little fire"):
-            self.assertTrue(language.lights_fire(words), words)
-        for words in ("put out the fire", "sit round the fire", "it's cold out"):
-            self.assertFalse(language.lights_fire(words), words)
+    def test_asking_for_a_color_in_everyday_words(self):
+        for words in ("make it silver", "Turn the lichen silver", "paint yourself silver", "colour it silver"):
+            self.assertEqual(language.heard(words), "turn silver")
+        self.assertEqual(language.heard("make it rain"), "make it rain")
+        self.assertTrue(language.names_color("make the silver fire"))
+        self.assertFalse(language.names_color("quicksilvery"))
 
-    def test_asking_how_to_teach_gets_one_example(self):
-        for words in ("How do I teach?", "How can we teach you?", "How do I teach a spell?",
-                      "how can I teach you a new spell"):
-            self.assertIn("dewbell means turn yellow", language.conversation(words))
-        self.assertIsNone(language.conversation("dewbell means turn yellow"))
-
-    def test_weaving_help_uses_a_lesson_example_only_with_a_topic(self):
-        for words in ("How can I build on their spell?", "How do we weave those words?"):
-            reply = language.conversation(words, about="mothlight")
-            self.assertIn("silverwing means mothlight, then turn silver", reply)
-            self.assertIn("The book will show that yours was woven from “mothlight”", reply)
-            for topic in (None, "silverwing", "trace mothlight"):
-                self.assertNotIn("silverwing means", language.conversation(words, about=topic))
-        self.assertIsNone(language.conversation("weave their words"))
+    def test_someone_can_ask_who_made_a_word(self):
+        for words in ("Who made moonrise?", "who invented the word moonrise", "Who taught you moonrise?"):
+            self.assertEqual(language.command(words)[:2], ("teacher", "moonrise"))
+        self.assertEqual(language.command("who made this fire")[:2], ("doer", "spark"))
+        self.assertIsNone(language.command("who made this"))
 
     def test_hints_follow_the_fire(self):
-        lit = {"things": ["fire pit"], "kindled": 100, "lichen": "gold"}
-        with patch("world.time.time", return_value=150):
-            for mine, step in (({"things": []}, "add kindling"), ({"things": ["fire pit"], "laid": True}, "spark"),
-                               (lit, "turn silver"), (dict(lit, lichen="green"), "turn gold")):
-                self.assertIn(f"You could try “{step}”.", language.conversation("What can we do?", mine=mine))
+        asking = "What word should put it out?"
+        for words in ("What can we do?", "help", "what now?"):
+            self.assertEqual(language.conversation(words, mine={"things": ["fire pit"]}, need=asking), asking)
+        self.assertEqual(language.conversation("What can we do?", mine={"things": ["fire pit"]}), "You could try “spark”.")
 
     def test_unresolved_fire_questions_follow_the_hearth(self):
         empty = {"things":[]}
-        pit = {"things":["fire pit"], "fed":100}
-        for words in ("Could you light a little fire for us?", "How can we start a campfire?",
+        pit = {"things":["fire pit"], "kindled":100}
+        for words in ("Could you light a fire for us?", "How can we start a fire?",
                       "I'm cold. Can you start a fire?", "We’re cold, could you please light the fire?",
                       "Can you start a fire, please?"):
-            self.assertIn("add kindling", language.conversation(words, mine=empty))
-            self.assertIn("spark", language.conversation(words, mine=dict(empty, laid=True)))
-            with patch("world.time.time", return_value=101 + 300):
-                self.assertIn("Flames", language.conversation(words, mine=pit))
-            with patch("world.time.time", return_value=5000):
-                self.assertIn("add kindling", language.conversation(words, mine=pit))
+            for unlit in (empty, dict(empty)):
+                self.assertIn("A spark would light one", language.conversation(words, mine=unlit))
+            with patch("world.time.time", return_value=500):
+                self.assertIn("The fire burns", language.conversation(words, mine=pit))
+            with patch("world.time.time", return_value=100 + world.LOOSE_SECONDS):
+                self.assertIn("A spark would light one", language.conversation(words, mine=pit))
         self.assertIsNone(language.conversation("light a fire", mine=empty))
         for words in ("Could you light a fire at the ridge?", "Could you light a candle?"):
             self.assertNotIn("fire pit", language.conversation(words, mine=empty))
@@ -81,34 +62,34 @@ class Language(unittest.TestCase):
         self.assertIsNone(language.request_question("I wonder if you can start a fire"))
 
     def test_local_words_travel_without_a_fixed_address(self):
-        sentence = language.whole(language.heard("please add a log to the fire"), self.meadow)
-        self.assertEqual(sentence, "add log at the far meadow")
+        sentence = language.whole(language.heard("please turn gold"), self.meadow)
+        self.assertEqual(sentence, "turn gold at the far meadow")
         form = language.portable(sentence, self.meadow)
-        self.assertEqual(form, "add log at {P}")
-        self.assertEqual(language.plain(form, self.meadow), "add log")
+        self.assertEqual(form, "turn gold at {P}")
+        self.assertEqual(language.plain(form, self.meadow), "turn gold")
 
     def test_a_place_is_only_a_location_at_the_end_of_a_request(self):
         self.assertEqual(language.whole("meadow song", self.meadow), "meadow song at the far meadow")
-        explicit = "add kindling at the ridge"
+        explicit = "turn gold at the ridge"
         self.assertEqual(language.whole(explicit, self.meadow), explicit)
         self.assertEqual(language.portable(explicit, self.meadow), explicit)
 
     def test_retired_things_are_not_words_the_spirit_knows(self):
         self.assertEqual(language.heard("turning leaves"), "turning leaves")
         self.assertEqual(language.heard("clear the dry leaves"), "clear the dry leaves")
-        for retired in ("brush", "stones", "sign", "log pile", "aurora"):
+        for retired in ("brush", "stones", "sign", "log pile", "aurora", "wood", "log", "kindling"):
             self.assertFalse(language.ordinary_word(retired))
 
-    def test_compound_requests_carry_the_verb(self):
-        self.assertEqual(language.split("add kindling, then a log"), ["add kindling", "add a log"])
+    def test_compound_requests_split_into_their_parts(self):
+        self.assertEqual(language.split("turn gold, then spark"), ["turn gold", "spark"])
 
     def test_inventions_and_definitions_are_different_inputs(self):
         self.assertEqual(language.phrase_name("  Wake   the Woods!  "), "wake the woods")
-        self.assertIsNone(language.phrase_name("wake the woods, then add a log"))
+        self.assertIsNone(language.phrase_name("wake the woods, then turn gold"))
         self.assertIsNone(language.phrase_name("what does moon rise mean?"))
         for intro in ("I mean to", "Wake the woods means", ""):
-            text = f"{intro} add log.".strip()
-            self.assertEqual(language.definition(text, "wake the woods"), "add log")
+            text = f"{intro} turn gold.".strip()
+            self.assertEqual(language.definition(text, "wake the woods"), "turn gold")
 
     def test_only_complete_commands_reserve_names(self):
         for words in (
@@ -118,7 +99,6 @@ class Language(unittest.TestCase):
             "where has moon glow been used successfully", "where has moon glow worked",
             "how has the meaning of moon glow changed", "how has moon glow’s meaning changed",
             "what other expressions does moon glow use", "what words does moon glow use",
-            "rename this place", "call our campsite moss", "name my place fern",
         ):
             with self.subTest(words=words):
                 self.assertIsNone(language.phrase_name(words))
@@ -156,7 +136,6 @@ class Language(unittest.TestCase):
     def test_who_did_it_names_the_deed(self):
         for words, deed in (("Who lit the fire?", "spark"), ("who sparked our fire", "spark"),
                             ("Who put out the fire?", "douse"), ("who put the fire out", "douse"),
-                            ("who added a log?", "log"), ("Who fed the fire?", "log"), ("who added kindling", "kindling"),
                             ("Who turned you gold?", "lichen gold"), ("who turned the lichen?", "lichen"),
                             ("who turned you sparkly", "lichen")):
             with self.subTest(words=words):
@@ -166,18 +145,19 @@ class Language(unittest.TestCase):
 
     def test_steps_named_in_the_same_breath_are_a_definition(self):
         for words, name, steps in (
-                ("make fire, then add a log. Let's call that hearthen", "hearthen", "make fire, then add a log"),
+                ("make fire, then turn gold. Let's call that hearthen", "hearthen", "make fire, then turn gold"),
                 ("Call the aurora and call it dewbell!", "dewbell", "Call the aurora"),
-                ("turn silver, then add a log; we’ll name this “moonlichen”.", "moonlichen",
-                 "turn silver, then add a log"),
+                ("turn silver, then turn gold; we’ll name this “moonlichen”.", "moonlichen",
+                 "turn silver, then turn gold"),
                 ("put out the fire, then call it lantern greeting", "lantern greeting", "put out the fire")):
             with self.subTest(words=words):
                 self.assertEqual(language.command(words), language.Command("define", name, steps))
-        # Naming alone, renaming a campsite and an ordinary question keep their meanings.
+        # Naming alone, naming the place and an ordinary question keep their meanings.
         self.assertEqual(language.command("Let's call that hearthen"), language.Command("spell", "hearthen"))
-        self.assertEqual(language.command("call this place Fern Hollow").kind, "rename")
+        self.assertIsNone(language.command("call this place Fern Hollow"))
+        self.assertEqual(language.conversation("call this place Fern Hollow"), "A place keeps its first name.")
         self.assertIsNone(language.command("what do you call that thing"))
-        # Renaming a campsite or ending the evening never names a spell.
+        # Naming the place or ending the evening never names a spell.
         for words in ("turn gold. call this place Fern Hollow", "turn gold and call it a day",
                       "Let's call it a night"):
             with self.subTest(words=words):

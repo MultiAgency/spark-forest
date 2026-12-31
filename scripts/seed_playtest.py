@@ -9,15 +9,10 @@ import shlex
 import subprocess
 import sys
 import tempfile
-import time
-from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = "spark-forest:2.4.0"
-PHRASES = {
-    "lichen-tint": "honeyglow means turn amber",
-    "aurora": "skyribbon means summon aurora",
-}
+PHRASES = {"lichen-tint": "honeyglow means turn amber"}
 
 
 def outside_state(target):
@@ -52,8 +47,6 @@ def docker(directory, mount, *options):
 
 
 def visit(game, args):
-    from world import KINDLING_SECONDS
-
     def move(action, **body):
         return game.Dialogue(ref).respond(action, body)
 
@@ -66,47 +59,39 @@ def visit(game, args):
             raise ValueError(receipt["line"])
         return receipt
 
-    # Feeding doesn't skip kindling. Start the visit one kindling interval ago,
-    # then let the real clock date the fresh feed and all subsequent turns.
-    with patch("time.time", return_value=time.time() - KINDLING_SECONDS):
-        entry = game.enter(args.campsite)
-        if "mark" not in entry:
-            raise ValueError(entry["reply"])
-        ref = game.at(entry["mark"])
-        finish(move("say", text="add kindling, then spark, then add log", source="input"))
-    finish(move("say", text="add log", source="input"))
+    entry = game.enter(args.campsite)
+    if "mark" not in entry:
+        raise ValueError(entry["reply"])
+    ref = game.at(entry["mark"])
+    # Only words act, so the campsite needs its own for putting the fire out.
+    move("confirm", **move("say", text="hush means put out the fire"), try_now=False)
+    finish(move("say", text="spark", source="input"))
 
     cast = None
     if args.phrase:
         review = move("say", text=args.phrase, source="input", visual=True)
-        # Answer the spirit's clarification with the wording it knows.
-        if review.get("ask") and review.get("definition", "").lower() == "summon aurora":
-            review = move("teach", question=review["question"], text="call the aurora", visual=True)
         if not review.get("confirm"):
             raise ValueError(review["reply"])
-        expected = {"lichen": "amber"} if args.condition == "lichen-tint" else {"aurora": True}
-        if review.get("demonstration") != expected:
+        if review.get("demonstration") != {"lichen": "amber"}:
             raise ValueError(f"--phrase must produce the {args.condition} effect")
         cast = finish(move("confirm", **review, try_now=True))
         if not cast.get("learned"):
             raise ValueError("The spell was not learned and tried here.")
 
     if args.mode == "async":
-        finish(move("say", text="douse the fire", source="input"))
+        finish(move("say", text="hush", source="input"))
 
     view = game.forest(mark=entry["mark"])
     site, = view["campsites"]
     memory = view["arrival_memory"]
     if cast:
-        effect = "lichen" if args.condition == "lichen-tint" else "aurora"
-        if not memory or memory["words"] != cast["spell"] or memory["trace"] != f"{cast['id']}:{effect}":
+        if not memory or memory["words"] != cast["spell"] or memory["trace"] != f"{cast['id']}:lichen":
             raise ValueError("The spell left no matching arrival memory.")
     hearth = "doused" if site.get("doused") else site["fire"]
-    if hearth != ("doused" if args.mode == "async" else "blazing"):
+    if hearth != ("doused" if args.mode == "async" else "burning"):
         raise ValueError(f"Unexpected hearth state {hearth}")
     print(f"Campsite  {site['title']} (mark {site['mark']})")
-    print(f"Hearth    {hearth} · dry wood {site['logs']} · lichen {site.get('lichen', 'green')} · "
-          f"aurora {'active' if site.get('aurora') else 'off'}")
+    print(f"Hearth    {hearth} · lichen {site.get('lichen', 'green')}")
     if cast:
         print(f"Phrase    {memory['words']} means {review['definition']}")
 
@@ -126,7 +111,7 @@ def main(worker=False):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--condition", required=True, choices=("control", *PHRASES))
     parser.add_argument("--mode", choices=("same-session", "async"), default="same-session",
-                        help="Leave the fire blazing (default) or douse it for a later visit")
+                        help="Leave the fire burning (default) or douse it for a later visit")
     parser.add_argument("--dir", type=Path, help="New or empty save directory (default is temporary)")
     parser.add_argument("--campsite", default="mossglade", help="Campsite name (default mossglade)")
     parser.add_argument("--phrase", help="Spell name or full 'name means effect' lesson for the selected condition")

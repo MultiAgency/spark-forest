@@ -36,12 +36,9 @@ class Decisions(unittest.TestCase):
         self.assertIn("1–60 characters for names with invent and remember", text)
         self.assertIn("1–200 for other text", text)
         self.assertNotIn("1–60", messages(self.obs, legacy=True)[0]["content"])
-        for key, move in (("remember", {}), ("text", {"move": "invent"})):
-            move[key] = "a" * 60
-            self.assertEqual(resolve(move, self.obs)["move"], "invent")
-            move[key] += "a"
-            with self.assertRaisesRegex(ValueError, "name"):
-                resolve(move, self.obs)
+        self.assertEqual(resolve({"move": "invent", "text": "a" * 60}, self.obs)["move"], "invent")
+        with self.assertRaisesRegex(ValueError, "name"):
+            resolve({"move": "invent", "text": "a" * 61}, self.obs)
         self.assertEqual(resolve({"move": "say", "text": "a" * 200}, self.obs)["move"], "say")
 
     def test_pilot_rejects_an_over_budget_batch_before_asking(self):
@@ -161,11 +158,11 @@ class Counterfactuals(unittest.TestCase):
 
     def test_preserve_action_boundaries(self):
         from actions import resolve as apply_steps
-        from world import CannotTend, fire, logs, unsettled
+        from world import CannotTend, fire, unsettled
 
         now = 1800000000
         site = unsettled(0)
-        light = [{"tool": "add", "thing": "kindling"}, {"tool": "spark", "thing": "fire"}]
+        light = [{"tool": "spark", "thing": "fire"}]
         douse = {"tool": "douse", "thing": "fire"}
         gold = {"tool": "tint", "thing": "gold"}
         # A later flame cannot authorize an earlier step. The whole draft fails.
@@ -176,12 +173,10 @@ class Counterfactuals(unittest.TestCase):
         cold = apply_steps(site, [*light, douse], now)
         with self.assertRaisesRegex(CannotTend, "too dark"):
             apply_steps(cold, [gold], now)
-        # Kindling and a spark burn none of the wood lying around.
-        self.assertEqual((fire(cold, now), logs(cold, now)), ("cold", 3))
+        self.assertIsNone(fire(cold, now))
         self.assertNotIn("lichen", cold)
         result = apply_steps(cold, [*light, gold], now)
         self.assertEqual(result["lichen"], "gold")
-        self.assertEqual(logs(result, now), 3)
         self.assertEqual(result, apply_steps(site, [*light, douse, *light, gold], now))
 
 

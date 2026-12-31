@@ -17,20 +17,19 @@ const strip = (o: object) => Object.fromEntries(Object.entries(o).filter(([, val
 
 const campsite = (mark: string) => fc.record({
   name:fc.constant("pine campsite"), terrain:fc.constantFrom(...Terrain.literals), at:fc.constant([0, 0]), things,
-  title:fc.constant("Fern"), mark:fc.constant(mark), look:fc.constant("The old pines are still."),
+  title:fc.constant("Fern"), mark:fc.constant(mark), look:fc.constant("The old trees are still."),
   fire:fc.option(fc.constantFrom(...Fire.literals), {nil:null}), lit:fc.boolean(), burned:fc.constant(false),
-  fed:maybe(fc.nat(9)), logs:maybe(fc.nat(3)), tended:maybe(fc.nat(9)),
   lichen:maybe(fc.constantFrom("green", "silver", "copper")), aurora:maybe(fc.constantFrom("green", "gold", "violet"))
 }).map(strip);
 
 const forest = fc.record({
   home:campsite("here"), over:fc.boolean(), composed:fc.boolean(), phrases:fc.array(fc.constantFrom("dewbell", "emberveil"), {maxLength:2}), rings:fc.nat(3)
 }).map(({home, over, composed, phrases, rings}) => Schema.decodeUnknownSync(Forest)({
-  you:"pine campsite", mark:"here", sequence:null, receipt:null, campsites:[home], match:null, memory:null, arrival_memory:null,
-  last:{id:1, status:"merged", line:"", undoable:1, composed, change:""},
+  you:"pine campsite", mark:"here", receipt:null, campsites:[home], match:null, memory:null, arrival_memory:null,
+  last:{id:1, status:"merged", line:"", composed, change:""},
   echoes:[], free:[], fires:1, rings, over:over ? {score:"Stood 1 minute, 1 lit campsite.", from:"pine campsite", line:"The forest is gone."} : null,
   record:rings ? "1 minute" : null, standing:over ? null : "2 minutes", past:[], age:over ? null : 120, glades:[], spots:[], skies:[],
-  phrases, remembers:phrases.length > 0, ideas:[], asks:[]
+  phrases, remembers:phrases.length > 0
 }));
 
 const drawing: fc.Arbitrary<Drawing | undefined> = maybe(fc.record({
@@ -60,7 +59,7 @@ test("a private review adds only what it imagines, and nothing once the forest i
   fc.assert(fc.property(forest, drawing, (data, prompt) => {
     const live = campsiteModel(data)!, reviewed = campsiteModel(data, prompt)!;
     // What is really there is drawn the same with or without a review.
-    for (const key of ["name", "terrain", "title", "mark", "look", "things", "fire", "lit", "fed", "logs", "tended", "lichen", "aurora"] as const) {
+    for (const key of ["name", "terrain", "title", "mark", "look", "things", "fire", "lit", "lichen", "aurora"] as const) {
       assert.deepEqual(reviewed[key], live[key], key);
     }
     if (data.over || !prompt) assert.deepEqual(reviewed, live);

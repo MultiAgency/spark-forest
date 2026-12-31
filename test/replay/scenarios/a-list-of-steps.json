@@ -1,7 +1,11 @@
 {
   "version": 1,
   "name": "a-list-of-steps",
-  "about": "A list without then still reads, and editing a guess starts from the guess.",
+  "about": "A list without then still reads, and editing what the spirit offers starts from its words.",
+  "words": {
+    "acorn": "turn copper",
+    "hush": "put out the fire"
+  },
   "steps": [
     { "do":"open", "as":"fern",
       "see": {
@@ -22,7 +26,6 @@
         "fern.sky": [],
         "fern.text": "",
         "fern.threads": "",
-        "fern.undo": false,
         "fern.visitor": null,
         "forest.fires": 0,
         "forest.over": null,
@@ -30,53 +33,49 @@
       } },
     { "do":"say", "as":"fern", "text":"Mosslight",
       "see": {
-        "fern.focus": "text",
-        "fern.job": "The pine campsite",
-        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
+        "fern.focus": "pit",
+        "fern.line": "",
         "fern.mode": "say",
         "fern.placard": "Mosslight",
-        "fern.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.send": "Ask",
+        "fern.scene": "Mosslight. The old trees are still. Here: nothing yet. The spirit keeps to the trees.",
+        "fern.send": "",
         "forest.Mosslight.fire": null,
         "forest.Mosslight.last": null,
-        "forest.Mosslight.logs": 3,
-        "forest.Mosslight.look": "The old pines are still.",
-        "forest.Mosslight.sequence": null,
+        "forest.Mosslight.look": "The old trees are still.",
         "forest.Mosslight.things": [],
         "fern.posts": ["enter"]
       } },
-    { "do":"say", "as":"fern", "text":"add kindling",
-      "see": {
-        "fern.job": "Kindling waits in the pit.",
-        "fern.line": "I added kindling.",
-        "fern.scene": "Mosslight. The old pines are still. Kindling waits in the pit. Here: fire pit. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.undo": true,
-        "forest.Mosslight.last": {"id":1,"status":"merged","line":"I added kindling.","undoable":1},
-        "forest.Mosslight.look": "The old pines are still. Kindling waits in the pit.",
-        "forest.Mosslight.things": ["fire pit"],
-        "fern.posts": ["say"]
-      } },
     { "do":"say", "as":"fern", "text":"spark",
       "see": {
-        "fern.job": "The kindling is catching.",
-        "fern.line": "I sparked the fire.",
-        "fern.scene": "Mosslight. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
-        "forest.Mosslight.fire": "kindling",
-        "forest.Mosslight.last": {"id":2,"status":"merged","line":"I sparked the fire.","undoable":2},
-        "forest.Mosslight.look": "The old pines are still. The kindling is catching.",
-        "forest.Mosslight.sequence": "add kindling, then spark",
+        "fern.focus": "text",
+        "fern.job": "The fire is burning.",
+        "fern.line": "“spark”\nlight a fire\nWhat word should put it out? The forest knows “hush”.",
+        "fern.scene": "Mosslight. The old trees are still. The fire burns steadily. Here: fire pit.",
+        "fern.send": "Ask",
+        "forest.Mosslight.fire": "burning",
+        "forest.Mosslight.last": {"id":1,"status":"merged","line":"What word should put it out? The forest knows “hush”."},
+        "forest.Mosslight.look": "The old trees are still. The fire burns steadily.",
+        "forest.Mosslight.things": ["fire pit"],
         "forest.fires": 1,
+        "fern.posts": ["say"]
+      } },
+    { "do":"say", "as":"fern", "text":"acorn",
+      "see": {
+        "fern.line": "“acorn”\nturn copper\nThe lichen turned copper.",
+        "fern.scene": "Mosslight. The old trees are still. The spirit glows copper. The fire burns steadily. Here: fire pit.",
+        "fern.threads": "copper",
+        "forest.Mosslight.last": {"id":2,"status":"merged","line":"The lichen turned copper."},
+        "forest.Mosslight.look": "The old trees are still. The spirit glows copper. The fire burns steadily.",
         "fern.posts": ["say"]
       } },
     { "do":"say", "as":"fern", "text":"frostlight",
       "see": {
-        "fern.draft": {"mode":"teach","value":"add kindling, then spark","definition":"add kindling, then spark","approved":false},
+        "fern.draft": {"mode":"teach","value":"put out the fire","definition":"put out the fire","approved":false},
         "fern.job": "Nothing saved yet.",
-        "fern.line": "“frostlight”… for what we just did: “add kindling, then spark”? Shall I remember it for the whole forest?",
+        "fern.line": "Shall “frostlight” put out fires for everyone?",
         "fern.mode": "confirm",
         "fern.picks": ["Yes","No thanks"],
         "fern.send": "Reply",
-        "fern.undo": false,
         "fern.posts": ["say"]
       } },
     { "do":"say", "as":"fern", "text":"edit",
@@ -86,13 +85,13 @@
         "fern.mode": "teach",
         "fern.picks": ["Cancel"],
         "fern.send": "Review",
-        "fern.text": "add kindling, then spark"
+        "fern.text": "put out the fire"
       } },
-    { "do":"say", "as":"fern", "text":"turn copper, add log",
+    { "do":"say", "as":"fern", "text":"turn copper, put out the fire",
       "see": {
-        "fern.draft": {"mode":"teach","value":"turn copper, add log","definition":"turn copper, add log","approved":false},
+        "fern.draft": {"mode":"teach","value":"turn copper, put out the fire","definition":"turn copper, put out the fire","approved":false},
         "fern.job": "Nothing saved yet.",
-        "fern.line": "“frostlight”… So that means “turn copper, then add log”. Shall I remember it for the whole forest?",
+        "fern.line": "“frostlight” means turn copper, then put out the fire. Shall I remember it for the whole forest and try it here?",
         "fern.mode": "confirm",
         "fern.picks": ["Yes","No thanks"],
         "fern.send": "Reply",
@@ -101,13 +100,13 @@
       } },
     { "do":"press", "as":"fern", "button":"No thanks",
       "see": {
-        "fern.draft": {"mode":"teach","value":"turn gold","definition":"turn gold","approved":false},
-        "fern.focus": "body",
-        "fern.job": "The spirit’s guess · Nothing saved yet.",
-        "fern.line": "Let me imagine it. “frostlight” means turn gold. Shall I remember it for the whole forest and try it here?",
-        "fern.picks": ["Yes","Something else","No thanks"],
-        "fern.threads": "gold",
-        "fern.posts": ["guess"]
+        "fern.draft": null,
+        "fern.focus": "line",
+        "fern.job": "The fire is burning.",
+        "fern.line": "I’ll be here.",
+        "fern.mode": "say",
+        "fern.picks": [],
+        "fern.send": "Ask"
       } }
   ]
 }

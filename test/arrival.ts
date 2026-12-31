@@ -2,11 +2,11 @@
 // follow it away from the painting if the two layers ever disagreed again.
 import assert from "node:assert/strict";
 import { chromium, type Page } from "playwright";
-import { arrive, comeIn, light, ready, shots, speak, withForest } from "./browser.ts";
+import { arrive, comeIn, light, ready, shots, speak, withForest, WORDS } from "./browser.ts";
 
 const shoot = shots(process.argv[2]);
 const home = "Follow the stream", away = "Go uphill";
-const question = "Can you start a fire?";
+const question = "Can you wake the hearth?";
 
 async function markers(page: Page) {
   return page.evaluate(() => {
@@ -27,7 +27,7 @@ async function markers(page: Page) {
   });
 }
 
-await withForest({}, async ({url}) => {
+await withForest({words:{hush:WORDS.hush}}, async ({url, advance}) => {
   const browser = await chromium.launch();
   try {
     const errors: string[] = [];
@@ -50,11 +50,14 @@ await withForest({}, async ({url}) => {
     await arrive(p, home);
     const teacher = await visitor();
     await arrive(teacher, away);
-    assert.match(await speak(p, question), /add kindling/);
-    assert.match(await speak(p, "I'm cold. " + question), /add kindling/);
-    await speak(teacher, "start a fire means add kindling, then spark, then add log", "confirm");
+    // Before the first fire there is nobody to speak to and nowhere to write, only a dead campfire.
+    assert(await p.locator("#form").isHidden() && await p.locator("#listen").isHidden());
+    assert.equal(await p.locator("#pit").getAttribute("aria-label"), "Dead campfire");
+    await shoot(p, "dead-campfire");
+    await light(teacher);
+    await speak(teacher, "wake the hearth means light a fire, then turn gold", "confirm");
     await speak(teacher, "Yes");
-    await speak(teacher, "put out the fire");
+    await speak(teacher, "hush");
     const posts: string[] = [];
     p.on("request", r => { if (r.method()==="POST") posts.push(new URL(r.url()).pathname); });
     await p.tap("#where");
@@ -67,11 +70,12 @@ await withForest({}, async ({url}) => {
       await p.tap("#where");
       await p.evaluate(async on => (await import("/campsite.mjs")).useWatercolor(on), painted);
       await p.setViewportSize({width,height});
-      if (!await p.locator("#borrow").isVisible()) {
+      if (!await p.locator("#memory").isVisible()) {
         await p.fill("#query", away);
         await p.press("#query","Enter");
-        await p.locator("#borrow").waitFor();
+        await p.locator("#memory").waitFor();
       }
+      assert(await p.locator("#borrow").isHidden(), "nobody can preview a spell where the fire is out");
       await p.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       const point = await markers(p);
       await shoot(p, (painted ? "map-" : "plain-") + width);
@@ -86,24 +90,49 @@ await withForest({}, async ({url}) => {
     }
     assert.deepEqual(posts, []);
     await p.evaluate(async () => (await import("/campsite.mjs")).useWatercolor(true));
-    assert.match(await speak(p, "How do I start a fire?"), /add kindling/);
+    // Touching it is the spark. The spirit comes out, and there is somewhere to write.
+    assert.match(await light(p), /“spark”.*What word should put it out\? The forest knows “hush”\./s);
+    assert(await p.locator("#text").isVisible());
+    // Touching a fire that burns looks after it, by finger or by key. It is no turn, and leaves a draft alone.
+    const pit = p.locator("#pit"), turn = () => p.evaluate(async () => (await (await fetch("/api/forest?at=" + sessionStorage.getItem("spark-here"))).json()).last.id);
+    const lit = await turn();
+    await p.locator("#pit[data-lit=lit]").waitFor();
+    assert.equal(await pit.getAttribute("aria-label"), "Campfire");
+    for (const touch of [() => pit.tap(), () => pit.press("Enter")]) {
+      await p.fill("#text", "when the evening");
+      const answered = p.waitForResponse(r => r.url().endsWith("/api/touch"));
+      await touch();
+      await answered;
+      await p.locator("#line", {hasText:"The fire settles."}).waitFor();
+      await ready(p, "say");
+      assert.equal(await p.inputValue("#text"), "when the evening");
+    }
+    assert.equal(await turn(), lit, "looking after a fire took a turn");
+    assert.deepEqual(posts.splice(-2), ["/api/touch", "/api/touch"]);
+    // Someone puts the fire out while words are being written. A touch lights it, and the words are still there.
+    await p.request.post(url + "/api/say", {data:{at:await p.evaluate(() => sessionStorage.getItem("spark-here")), text:"hush"}});
+    await p.locator("#pit[data-lit='']").tap();
+    await p.locator("#pit[data-lit=lit]").waitFor();
+    assert.equal(await p.inputValue("#text"), "when the evening");
+    await p.fill("#text", "");
+    assert.equal(posts.pop(), "/api/say");
     for (const words of [question, "I'm cold. " + question]) {
-      assert.match(await speak(p, words, "preview"), /add kindling, then spark, then add log/);
-      assert.equal(await p.inputValue("#text"), "start a fire");
+      assert.match(await speak(p, words, "preview"), /light a fire, then turn gold/);
+      assert.equal(await p.inputValue("#text"), "wake the hearth");
       if (words === question) await shoot(p, "preview");
       await p.getByRole("button", {name:"Cancel",exact:true}).click();
       await ready(p, "say");
-      assert.equal(await p.locator('[data-logs="3"]').count(), 1);
+      assert.equal(await p.locator("#scene").getAttribute("data-lichen"), "", "a preview changes nothing");
     }
     await speak(p, question, "preview");
     await p.tap("#send");
     await ready(p, "say");
-    await p.locator('[data-logs="2"]').waitFor();
-    await p.tap("#undo");
-    await ready(p, "say");
-    // The acknowledgement unlocks the form before the next snapshot paints the restored scene.
-    await p.locator('[data-logs="3"]').waitFor();
-    assert.deepEqual(posts, ["/api/say", "/api/say", "/api/say", "/api/say", "/api/say", "/api/undo"]);
+    await p.locator("#scene[data-lichen=gold]").waitFor();
+    assert.deepEqual(posts, ["/api/say", "/api/say", "/api/say", "/api/say", "/api/say"]);
+    // Once its fireflies have gone, this campsite has no light of its own to be followed instead.
+    await speak(p, "hush");
+    await p.locator("#pit[data-lit='']").waitFor();
+    advance(601);
 
     // A manually placed fire can cover the home circle with its invisible
     // touch area. Both centers must still work, even with the light on top.

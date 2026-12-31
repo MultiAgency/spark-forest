@@ -45,13 +45,11 @@ function forestSounds(ctx: AudioContext, surroundings: Surroundings) {
     if (ctx.state !== "running") return;
     const {over, hearth} = surroundings();
     const quiet = document.hidden || over;
-    const heat = quiet ? 0 : (({kindling: .4, blazing: 1, burning: .65, embers: .16} as Partial<Record<string, number>>)[hearth?.fire ?? ""] || 0);
+    const heat = quiet ? 0 : (({burning: .65, wild: 1} as Partial<Record<string, number>>)[hearth?.fire ?? ""] || 0);
     wind.setTargetAtTime(quiet ? 0 : .065 + .055 * Math.sin(ctx.currentTime * .52), ctx.currentTime, .6);
     fire.setTargetAtTime(.25 * heat, ctx.currentTime, .25);
     if (Math.random() < heat * .55) {
-      const embers = hearth?.fire === "embers";
-      const hz = embers ? 550 + Math.random() * 650 : 900 + Math.random() * 2400;
-      voice(hz, embers ? .075 : .15, .065, Math.random() * .2, true);
+      voice(900 + Math.random() * 2400, .15, .065, Math.random() * .2, true);
     }
     if (!quiet && ctx.currentTime > chirp) {
       for (let i = 0; i < 3; i++) voice(3100 + 35 * i, .009, .105, .12 * i);
@@ -83,7 +81,6 @@ function forestSounds(ctx: AudioContext, surroundings: Surroundings) {
     tap() { voice(1250, .05, .06, 0, true); voice(330, .035, .09); },
     rise() { voice(523, .03, .32); voice(784, .026, .42, .07); },
     discover() { [392,587,784].forEach((hz,i)=>voice(hz,.045-i*.008,.75,.115*i)); },
-    land() { knock(0); voice(830, .24, .65, .04, true); },
     fadeOut() {
       clearInterval(timer);
       master.gain.setValueAtTime(master.gain.value, ctx.currentTime);

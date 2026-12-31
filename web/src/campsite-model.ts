@@ -3,27 +3,19 @@ import type { Drawing, Prompt } from "./conversation.ts";
 import COLOURS from "../../colours.json" with { type: "json" };
 
 export type Point = readonly [x: number, y: number];
-// These read a campsite as the keeper sent it or as it is drawn.
-type Stock = { readonly things: readonly string[]; readonly logs?: number | undefined };
-type Fed = { readonly fed?: number | undefined; readonly mark?: Mark | undefined };
-type Hearth = Pick<Model, "fire" | "things">;
 
 // A renderable place contains no drafts, commands, player credentials or engine objects.
 // Fire stages and discoveries have already been decided by the server.
 export type Model = {
   readonly name: string; readonly terrain: Campsite["terrain"]; readonly title: string | undefined; readonly mark: Mark | undefined;
   readonly look: string | undefined; readonly things: readonly string[];
-  readonly fire: Campsite["fire"] | ""; readonly lit: boolean; readonly doused: boolean; readonly fed: number; readonly logs: number;
-  readonly tended: number; readonly lichen: string; readonly threads: string;
-  // laid: kindling waits for a spark. urgency: 0 to 1 while an unfed fire's sparks head for the trees, else null.
-  readonly laid: boolean; readonly urgency: number | null;
+  readonly fire: Campsite["fire"] | ""; readonly lit: boolean; readonly doused: boolean;
+  readonly lichen: string; readonly threads: string;
+  // urgency: 0 to 1 while a neglected fire's sparks head for the trees, else null.
+  readonly urgency: number | null;
   // The colour the sky answers in, while it lasts, after a spell is spoken at a third campsite.
   readonly aurora: string | undefined; readonly distant: number;
 };
-
-export const hasFlames = (c: { readonly lit: boolean; readonly fire: Model["fire"] | null }) => c.lit && c.fire !== "embers";
-export const logCount = (c: Stock) => c.logs ?? 0;
-export const freshFire = (c: Fed, was: Fed) => (c.fed ?? 0) > (was.fed || 0) && was.mark === c.mark;
 
 // The spirit imagines its own magic, the lichen, before it happens. The sky is never imagined: it only answers.
 // Nothing made is imagined: a fire is only ever real.
@@ -44,9 +36,9 @@ export function campsiteModel(data: Forest, prompt?: Prompt | Drawing): Model | 
     ? data.campsites.filter(other => other.name !== c.name && other.lit).length : 0;
   return {
     name:c.name, terrain:c.terrain, title:place.title, mark:place.mark, look:place.look,
-    things:[...c.things], fire:place.fire || "", lit:!!place.lit, doused:!!place.doused, fed:place.fed || 0,
-    logs:logCount(c), tended:place.tended || 0, lichen, threads:demo?.lichen ?? lichen,
-    aurora:place.aurora, laid:!!place.laid, urgency:place.sparks ? place.urgency ?? 0 : null,
+    things:[...c.things], fire:place.fire || "", lit:!!place.lit, doused:!!place.doused,
+    lichen, threads:demo?.lichen ?? lichen,
+    aurora:place.aurora, urgency:place.sparks ? place.urgency ?? 0 : null,
     distant:Math.min(9, distant)
   };
 }
@@ -98,24 +90,11 @@ export const moonlit = (color: string) => shade(hue(color), .04, -.04);
 // The older, greyer heart of a patch, and the shadow under its lobes.
 export const lichenShadow = (color: string) => shade(hue(color), -.16, -.3);
 
-export function spiritHome(c: Hearth, attentive=false): Point {
-  return attentive ? [265,297] : c.fire === "cold" ? [258,411] : c.fire === "embers" ? [252,368] : [247,304];
+export function spiritHome(attentive=false): Point {
+  return attentive ? [265,297] : [247,304];
 }
 
-// One path and impact clock for both renderers. The spirit goes to the edge of the trees for a log, and holds it from there.
-const EDGE: Point = [334,300];  // among the trees, where dry wood falls
-export function carryPose(was: Hearth, c: Hearth, progress: number) {
-  const route: readonly (readonly [at: number, x: number, y: number])[] =
-    [[0,...spiritHome(was)], [.34,...EDGE], [.6,268,326], [.79,204,352], [1,...spiritHome(c)]];
-  const i = route.findIndex(([at], i) => i && progress <= at);
-  const [a, ax, ay] = route[i-1]!, [b, bx, by] = route[i]!;
-  const u = (progress-a)/(b-a);
-  const spirit: Point = [ax+(bx-ax)*u, ay+(by-ay)*u];
-  const log: Point = i === 4 ? [ax+(195-ax)*u,ay+(390-ay)*u] : spirit;
-  return {spirit, log, held:i > 1, tilt:i === 4 ? .21*u : 0};
-}
-
-// An unfed fire's way out, from its first embers to its escape. At first everything stays within the stones: hot coals,
+// A neglected fire's way out, from when it turns wild to its escape. At first everything stays within the stones: hot coals,
 // smoke, and sparks that die just past the ring. Then the grass smoulders outward from the stones, and last come
 // flames, small at the stones and closing on the trees. Both renderers draw from these.
 export type Creep = { readonly x: number; readonly y: number; readonly heat: number; readonly flame: number };
@@ -161,7 +140,7 @@ export const RIBBONS = [
   {from:[250,192], to:[-4,74], fold:34, turns:14, wave:11, tall:176, glow:1, late:0},
 ] as const;
 export function unfurled(t: number, open: number): readonly (readonly Ray[])[] {
-  const [sx, sy] = spiritHome({fire:"burning", things:[]});
+  const [sx, sy] = spiritHome();
   return RIBBONS.map(({from, to, fold, turns, wave, tall, late}, n) => {
     const grown = within(open, late, 1), spread = .12+.88*grown*(2-grown);
     return Array.from({length:RAYS}, (_, i) => {

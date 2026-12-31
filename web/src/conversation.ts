@@ -1,6 +1,6 @@
 import { pictured } from "./campsite-model.ts";
 import type {
-  Demonstration, Entry, Hearth, Mark, Proposal, Question, Reading, Receipt, Reply, Sprig, Trace, Turn, TurnId, UndoProof
+  Demonstration, Entry, Mark, Proposal, Question, Reading, Receipt, Reply, Sprig, Trace, Turn, TurnId
 } from "./contract.ts";
 
 // Where an action came from. The keeper weighs a tap differently from typing.
@@ -15,18 +15,15 @@ type Detour = { readonly resume?: Resume | undefined };
 export type Prompt =
   | { readonly mode: "enter" | "arriving"; readonly value: string }
   | Detour & { readonly mode: "say"; readonly value: string }
-  | Detour & { readonly mode: "place"; readonly value: string; readonly previous: string | null | undefined }
   | Lesson
   | Detour & {
       readonly mode: "confirm"; readonly value: string; readonly question: Question;
       readonly proposal: Proposal | undefined; readonly definition: string | undefined;
       readonly demonstration: Demonstration | undefined;
-      // Meanings the spirit has imagined for these words, the one on screen last.
-      readonly guessed?: readonly string[] | undefined;
     }
   | Detour & {
       readonly mode: "preview"; readonly value: string; readonly words: string; readonly reading: Reading;
-      readonly origin: string | null | undefined; readonly hearth: Hearth | undefined; readonly draft: string | undefined;
+      readonly origin: string | null | undefined; readonly draft: string | undefined;
       readonly command: string | undefined;
       readonly source: Source | undefined;
     };
@@ -46,13 +43,10 @@ export type Request =
   | { readonly action: "enter"; readonly text: string; readonly extra: { source: Source } }
   // A light followed to its fire. The text is the light itself, never a name.
   | { readonly action: "follow"; readonly text: string; readonly extra: { source: Source } }
-  | { readonly action: "listen" | "preview" | "invent"; readonly text: string; readonly extra: { source: Source } }
-  | { readonly action: "say"; readonly text: string; readonly extra: Told | { source: Source | undefined; about?: string; reading: Reading; hearth: Hearth | undefined } }
+  | { readonly action: "listen" | "touch" | "preview" | "invent"; readonly text: string; readonly extra: { source: Source } }
+  | { readonly action: "say"; readonly text: string; readonly extra: Told | { source: Source | undefined; about?: string; reading: Reading } }
   | { readonly action: "command"; readonly text: string; readonly extra: Told }
-  | { readonly action: "undo"; readonly text: string; readonly extra: { source: Source } & Undo }
-  | { readonly action: "name"; readonly text: string; readonly extra: { source: Source; previous: string | null | undefined } }
   | { readonly action: "teach"; readonly text: string; readonly extra: { source: Source; question: Question; definition?: string } }
-  | { readonly action: "guess"; readonly text: string; readonly extra: { source: Source; question: Question; tried: readonly string[] } }
   | { readonly action: "confirm"; readonly text: string;
       readonly extra: { try_now: boolean; proposal: Proposal; question: Question; definition: string | undefined } };
 export type Action = Request["action"];
@@ -61,7 +55,6 @@ export type Action = Request["action"];
 export type Heard = Reply | Exclude<Entry, { readonly reply: string }>;
 
 // A visit's one receipt for its own latest change.
-type Undo = { readonly issue: TurnId; readonly undo: UndoProof };
 
 // A turn that settled, as the spirit tells it.
 export type Settled = { line: string; spell?: string; meaning?: string | undefined; learned?: boolean | undefined; sprig?: Sprig | null | undefined; flicker?: string | undefined };
@@ -72,7 +65,7 @@ export type Command =
   | { readonly action: "edit" }
   | { readonly action: "confirm"; readonly tryNow: boolean }
   | { readonly action: "find"; readonly text: string }
-  | { readonly action: "enter" | "name" | "invent" | "teach" | "say"; readonly text: string };
+  | { readonly action: "enter" | "invent" | "teach" | "say"; readonly text: string };
 
 // Only a reading or a review can warn that the forest would be lost.
 
@@ -106,9 +99,8 @@ function reviewReply(value: string): Approval | "dismiss" | "edit" | null {
   return null;
 }
 
-// Yes tries a lesson. A pattern is always tried. Naming past steps never repeats them.
+// Yes tries a lesson. A pattern is always tried.
 function approval({question}: Prompt & { mode: "confirm" }, reply: Approval = "yes"): Command & { action: "confirm" } {
-  if (question?.memory) return {action:"confirm", tryNow:false};
   const tryNow = question?.color_pattern === true || reply === "yes";
   return {action:"confirm", tryNow};
 }
@@ -167,19 +159,20 @@ export function familiar(value: string, phrases: readonly string[] | undefined):
 
 const allowed: Partial<Record<Mode, readonly Action[]>> = {
   enter: ["enter", "follow"],
-  say: ["enter", "follow", "listen", "preview", "say", "command", "undo"],
+  say: ["enter", "follow", "listen", "touch", "preview", "say", "command"],
   preview: ["preview", "say", "command"],
-  place: ["name"],
   name: ["invent"],
-  teach: ["teach", "guess"],
-  confirm: ["teach", "confirm", "guess"]
+  teach: ["teach"],
+  confirm: ["teach", "confirm"]
 };
 
 // Decide what the player can do next, independently of requests and storage.
 function nextPrompt(p: Prompt, {action, text, extra}: Request, reply: Reply): Prompt {
-  if (action === "undo" || action === "listen") return p;
+  // Neither a hint nor a touch, even the one that lights a fire, takes up the words being written.
+  if (action === "listen" || action === "touch") return p;
+  if (action === "say" && p.mode === "say" && "source" in extra && extra.source === "button") return p;
   const resume = action === "preview" ? suspend(p) : setAside(p);
-  const {proposal, definition, words, reading, origin, hearth} = reply;
+  const {proposal, definition, words, reading, origin} = reply;
   // A question or reading whose words were withdrawn is not one to act on.
   const question = reply.question?.words === null ? undefined : reply.question;
   const meaning = action === "say" ? definition : draftMeaning(p);
@@ -188,18 +181,15 @@ function nextPrompt(p: Prompt, {action, text, extra}: Request, reply: Reply): Pr
   if (expired || reply.name_needed) {
     return {mode:"name", definition:meaning || "", value:action === "invent" ? p.value : "", resume};
   }
-  if (reply.naming !== undefined) return {mode:"place", value:reply.naming, previous:reply.previous, resume};
   if (reply.confirm && question) return {mode:"confirm", value:"", question, proposal, definition, resume,
-                             demonstration:pictured(reply.demonstration),
-                             ...(action === "guess" && definition && {guessed:[...extra.tried, definition]})};
+                             demonstration:pictured(reply.demonstration)};
   if (reply.ask && question) {
     // A compound request may ask about its next clause after learning this one.
-    // A spirit out of guesses leaves the meaning to the player.
-    return {mode:"teach", value:reply.learned || action === "guess" ? "" : meaning || "", question, resume};
+    return {mode:"teach", value:reply.learned ? "" : meaning || "", question, resume};
   }
   if (reading && typeof words === "string") {
     const draft = action === "say" && p.mode === "preview" ? p.draft : undefined;
-    return {mode:"preview", value:words, words, reading, origin, hearth, draft,
+    return {mode:"preview", value:words, words, reading, origin, draft,
             command:reply.command, source:"source" in extra ? extra.source : undefined, resume};
   }
   return restore(resume);
@@ -208,8 +198,7 @@ function nextPrompt(p: Prompt, {action, text, extra}: Request, reply: Reply): Pr
 export class Conversation {
   #prompt: Prompt = {mode:"enter", value:""};
   #request: Request | null = null;
-  #issue: { readonly id: TurnId; readonly undo: UndoProof | undefined; preview?: Drawing } | null = null;
-  #undo: Undo | null = null;
+  #issue: { readonly id: TurnId; preview?: Drawing } | null = null;
   #saveDraft;
   #about: { readonly words: string; readonly arrival: Trace | undefined } | null = null;
 
@@ -234,6 +223,8 @@ export class Conversation {
     const p = this.prompt;
     return !this.busy && p.mode === "confirm" && !!p.proposal && !p.value.trim();
   }
+  // The campfire can be touched whatever has been typed. Only an open question comes first.
+  get canTouch() { return !this.busy && this.prompt.mode === "say"; }
   get idle() {
     const p = this.prompt;
     return !this.busy && p.mode === "say" && !p.value && !p.resume;
@@ -243,7 +234,7 @@ export class Conversation {
   }
 
   reset(enter = false) {
-    this.#request = this.#issue = this.#undo = this.#about = null;
+    this.#request = this.#issue = this.#about = null;
     this.#prompt = enter ? {mode:"enter", value:""} : say();
   }
 
@@ -273,10 +264,6 @@ export class Conversation {
     }
   }
 
-  namePlace(value: string, previous: string | undefined) {
-    if (this.canSpeak) this.#setPrompt({mode:"place", value, previous, resume:suspend(this.prompt)});
-  }
-
   edit() {
     const p = this.prompt;
     // Keep a rejected correction. An explicit "Edit" recovers the reviewed definition.
@@ -284,29 +271,20 @@ export class Conversation {
   }
 
   dismiss() {
-    if (this.canSpeak || (!this.busy && ["name","place","teach","confirm"].includes(this.prompt.mode))) {
+    if (this.canSpeak || (!this.busy && ["name","teach","confirm"].includes(this.prompt.mode))) {
       this.#setPrompt(restore(this.prompt.mode === "preview" ? suspend(this.prompt) : setAside(this.prompt)));
     }
   }
 
-  // This receipt lives only in the current visit, outside drafts and bookmarks.
-  canUndo(last: Turn | null | undefined): boolean {
-    return !!this.#undo && this.prompt.mode === "say" && last?.undoable === this.#undo.issue;
-  }
-
-  hearthChanged(): boolean {
-    if (this.#request?.action === "listen") {
-      this.#request = null;
-      return true;
-    }
-    if (this.busy || this.prompt.mode !== "preview" || !this.prompt.hearth) return false;
-    this.dismiss();
+  // What the spirit was about to say of a fire that has since changed is not worth hearing.
+  fireChanged(): boolean {
+    if (this.#request?.action !== "listen") return false;
+    this.#request = null;
     return true;
   }
 
   // Confirmation needs a deliberate choice. Unfamiliar map shortcuts are checked by the server.
-  // known: the sentences the spirit already understands here, such as its ideas.
-  submit(phrases: readonly string[] = [], known: readonly string[] = []): Command | null {
+  submit(phrases: readonly string[] = []): Command | null {
     const p = this.prompt;
     const text = p.value.replace(/[\r\n]+/g, " ").trim();
     if (this.busy || !text) return null;
@@ -315,17 +293,13 @@ export class Conversation {
       const reply = reviewReply(text);
       if (reply === "edit" || reply === "dismiss") return {action:reply};
       if (reply) return approval(p, reply);
-      // Words the spirit already knows set its own guess aside and are done. Anything else corrects the guess.
-      if (p.guessed && (familiar(text, phrases) || familiar(text, known) || /^turn [a-z]+$/.test(answer(text)))) {
-        return {action:"say", text};
-      }
       return {action:"teach", text};
     }
     if (p.mode === "say" && !familiar(text, phrases)) {
       const find = text.match(/^find (.+)$/i) || text.match(/^how(?:’s|'s| is) the fire at (.+?)\??$/i);
       if (find) return {action:"find", text:find[1]!};
     }
-    const actions = {enter:"enter", place:"name", name:"invent", teach:"teach"} as const;
+    const actions = {enter:"enter", name:"invent", teach:"teach"} as const;
     return {action:p.mode in actions ? actions[p.mode as keyof typeof actions] : "say", text};
   }
 
@@ -339,12 +313,6 @@ export class Conversation {
       const choice = this.canApprove ? approval(p, reply) : this.submit();
       if (!p.proposal || choice?.action !== "confirm") return null;
       request = {action, text, extra:{try_now:choice.tryNow, proposal:p.proposal, question:p.question, definition:p.definition}};
-    } else if (action === "undo") {
-      if (!this.#undo) return null;
-      request = {action, text, extra:{source, ...this.#undo}};
-    } else if (action === "name") {
-      if (p.mode !== "place") return null;
-      request = {action, text, extra:{source, previous:p.previous}};
     } else if (action === "enter" || action === "follow") {
       if (!this.canEnter) return null;
       request = {action, text, extra:{source}};
@@ -352,14 +320,8 @@ export class Conversation {
       if (p.mode !== "teach" && p.mode !== "confirm") return null;
       const definition = p.definition && /^(just|only) /i.test(text) ? {definition:p.definition} : {};
       request = {action, text, extra:{source, question:p.question, ...definition}};
-    } else if (action === "guess") {
-      // The spirit guesses at new words, or again after a guess of its own.
-      // Turning down a name for recent steps starts the guessing afresh.
-      const tried = p.mode === "teach" ? [] : p.mode === "confirm" ? p.guessed ?? (p.question.memory ? [] : undefined) : undefined;
-      if (!tried || (p.mode !== "teach" && p.mode !== "confirm")) return null;
-      request = {action, text, extra:{source, question:p.question, tried}};
     } else if (action === "say" && p.mode === "preview" && p.words === text) {
-      request = {action, text, extra:{...about, source:p.source, reading:p.reading, hearth:p.hearth}};
+      request = {action, text, extra:{...about, source:p.source, reading:p.reading}};
     } else {
       request = {action, text, extra:{source, ...about}};
     }
@@ -386,12 +348,10 @@ export class Conversation {
       this.#about = reply.about ? {words:reply.about, arrival:reply.arrival} : null;
     }
     const trial = request.action === "confirm" && request.extra.try_now;
-    // An accepted trial replaces the previous Undo even if its cast is blocked.
-    if (request.action === "undo" || (trial && reply.learned)) this.#undo = null;
     const reviewed = this.prompt;
     this.#setPrompt(nextPrompt(this.prompt, request, reply));
     if (reply.issue) {
-      this.#issue = {id:reply.issue, undo:reply.undo};
+      this.#issue = {id:reply.issue};
       // Keep only the drawing instructions on this turn. The approval and
       // draft are gone, and every poll still supplies the live campsite.
       if (trial && reviewed.mode === "confirm" && reviewed.question?.mark && reviewed.demonstration) {
@@ -402,20 +362,14 @@ export class Conversation {
   }
 
   complete(receipt: Receipt | Turn | null | undefined, last: Receipt | Turn | null | undefined = receipt): Settled | null {
-    const pending = last?.status === "open" || last?.status === "building";
-    const undoable = last && "undoable" in last ? last.undoable : undefined;
-    if (this.#undo && !pending && undoable !== this.#undo.issue) this.#undo = null;
     if (!this.#issue) return null;
     if (last && last.id > this.#issue.id) this.clearCastingPreview();
     if (!receipt?.line || receipt.id < this.#issue.id || receipt.status === "open" || receipt.status === "building") return null;
-    const {id, undo} = this.#issue;
+    const {id} = this.#issue;
     this.#issue = null;
     if (receipt.id !== id) return {line:"The campsite changed again. Check the Chronicle."};
     const merged = receipt.status === "merged";
     const told = "changed" in receipt || "spell" in receipt ? receipt as Receipt : undefined;
-    if (merged && undo && (undoable === id || (pending && told?.changed))) {
-      this.#undo = {issue:id, undo};
-    }
     const result: Settled = {line:receipt.line};
     if (told?.flicker) result.flicker = told.flicker;
     if (merged && told?.spell) {

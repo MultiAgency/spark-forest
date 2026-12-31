@@ -73,18 +73,18 @@ async function check(browser: Browser) {
   await page.setViewportSize({width:390,height:844});
   assert(first.equals(await shot()),"Returning to 1× changed the campsite");
   const stages=new Set();
-  for(const stage of ["Cold","Embers","Kindling","Blazing","Burning"]) {
+  for(const stage of ["Out","Wild","Burning"]) {
     await page.getByText(stage,{exact:true}).click();
     const result=await shot();
     stages.add(result.toString("base64"));
     assert.equal(result.equals(first),stage==="Burning",stage);
   }
-  assert.equal(stages.size,5);
+  assert.equal(stages.size,3);
 
   // Change exactly one input. Exercise the production snapshot boundary.
   const fixture=(change: Loose={},memory: Loose={})=>page.evaluate(async ([change,memory])=>{
     const {renderCampsite}=await import("/campsite.mjs");
-    const c={name:"pine campsite",terrain:"pines",mark:"study",title:"Rowan",fire:"burning",lit:true,logs:3,
+    const c={name:"pine campsite",terrain:"pines",mark:"study",title:"Rowan",fire:"burning",lit:true,
       things:["fire pit"],...change};
     renderCampsite({you:c.name,campsites:[c],...memory} as Loose as Forest,true);
   },[change,memory]);
@@ -98,18 +98,10 @@ async function check(browser: Browser) {
     await page.waitForTimeout(500);
     assert.equal(first.equals(await shot()),lichen==="green",lichen+" lichen");
   }
-  const wood=new Set([first.toString("base64")]);
-  for(const logs of [2,1,0]) {
-    await fixture({logs});
-    wood.add((await shot()).toString("base64"));
-  }
-  assert.equal(wood.size,1,"Dry wood stays among the trees, however much is left");
-  await fixture({tended:10});
-  assert(!first.equals(await shot()),"Tending left no trace");
-  // A fire left to its embers is painted differently at every step from its first warning to its escape.
-  const warned=new Set<string>();
-  for(const urgency of [null,0,.35,.55,.9]) {
-    await fixture({fire:"embers",...(urgency===null ? {} : {sparks:true,urgency})});
+  // A neglected fire is painted differently at every step from its first sparks to its escape.
+  const warned=new Set([first.toString("base64")]);
+  for(const urgency of [0,.35,.55,.9]) {
+    await fixture({fire:"wild",sparks:true,urgency});
     warned.add((await shot()).toString("base64"));
   }
   assert.equal(warned.size,5,"Each step of the danger should look different");
@@ -173,66 +165,23 @@ async function check(browser: Browser) {
     assert(all<.12,"Firelight floods the "+terrain);
     assert(near>far*1.5,"Firelight on the "+terrain+" should gather toward the fire");
   }
-  // Kindling is an armful of pale sticks, and a log is a log.
-  const [sticks,log]=await page.evaluate(async ()=>{
-    const {campTextures}=await import("/procedural.mjs");
-    type Paint=Parameters<typeof campTextures>[0];
-    const paint=((w: number,h: number,fn: (g: OffscreenCanvasRenderingContext2D)=>void)=>{
-      const g=new OffscreenCanvas(w,h).getContext("2d")!;
-      fn(g);
-      const d=g.getImageData(0,0,w,h).data;
-      let cover=0, pale=0;
-      for(let i=0;i<d.length;i+=4) if(d[i+3]!>200) { cover++; pale+=d[i]!+d[i+1]!+d[i+2]!; }
-      return {cover:cover/(w*h), pale:pale/cover/765};
-    }) as unknown as Paint;
-    const {kindling,log}=campTextures(paint) as unknown as Record<string,{cover: number; pale: number}>;
-    return [kindling!,log!];
-  });
-  assert(sticks.pale>log.pale*1.2 && sticks.cover<log.cover,"Kindling should be paler and slighter than a log");
-  // And in the scene: a laid fire shows its sticks, pale against the bare pit and against burnt wood.
-  const hearth=async (change: Loose)=>{
-    await fixture(change);
-    return page.evaluate(async data=>{
-      const image=await createImageBitmap(await (await fetch("data:image/png;base64,"+data)).blob());
-      const {camera,placed}=await import("/camera.mjs"), {left,top,scale}=camera(), [x,y]=placed(168,404), k=image.width/innerWidth;
-      const g=new OffscreenCanvas(image.width,image.height).getContext("2d")!;
-      g.drawImage(image,0,0);
-      const d=g.getImageData(Math.round((left+x)*k),Math.round((top+y)*k),Math.round(54*scale*k),Math.round(20*scale*k)).data;
-      let sum=0;
-      for(let i=0;i<d.length;i+=4) sum+=d[i]!+d[i+1]!+d[i+2]!;
-      return sum/(d.length/4)/3;
-    },(await shot()).toString("base64"));
-  };
-  const bare=await hearth({fire:"",lit:false}), laid=await hearth({fire:"",lit:false,laid:true}),
-    burnt=await hearth({fire:"cold",lit:false});
-  assert(laid>bare*1.5 && laid>burnt*1.5,"Laid kindling should show pale in the pit");
-  // For its first minutes a sparked fire is still catching. A log put on it then is seen on it.
-  const catching=async (change: Loose)=>{
-    await fixture({fire:"kindling",...change});
-    await page.waitForTimeout(1500);
-    return shot();
-  };
-  const alight=await catching({});
-  assert(alight.equals(await catching({})),"Catching kindling should hold still where motion is reduced");
-  assert(!alight.equals(await catching({fed:8})),"A log on catching kindling should show");
   await fixture();
   await page.fill("#text","unfinished words");
 
-  // Interrupt an animated trip with a lesson, then lose the WebGL context.
+  // Interrupt a color still crossing with a lesson, then lose the WebGL context.
   await page.emulateMedia({reducedMotion:"no-preference"});
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-  const fed={logs:2,fed:8,fire:"blazing",lichen:"silver"};
-  await fixture(fed);
-  await fixture(fed,{phrases:["learned elsewhere"]});
-  await page.waitForSelector("#scene.carrying #grove");
+  const changed={fire:"wild",sparks:true,urgency:0,lichen:"silver"};
+  await fixture(changed);
+  await fixture(changed,{phrases:["learned elsewhere"]});
   await canvas.evaluate(n=>n.dispatchEvent(new Event("webglcontextlost")));
-  await page.waitForSelector('#scene:not(.carrying) svg[data-heat="blazing"][data-logs="2"]');
+  await page.waitForSelector('#scene svg[data-heat="wild"]');
   assert.equal(await page.inputValue("#text"),"unfinished words");
   assert.equal(await page.locator("#scene").getAttribute("data-lichen"),"silver");
-  await fixture({fire:"cold",lit:false});
-  await page.waitForSelector('#scene svg[data-heat="cold"]');
+  await fixture({fire:null,lit:false});
+  await page.waitForSelector('#scene svg[data-heat=""]');
   assert.deepEqual(failures,[]);
-  console.log("Study passed on mobile and desktop. Both renderers, five stages, six terrains, landmark firelight, kindling, dry wood, aurora, language and fallback.");
+  console.log("Study passed on mobile and desktop. Both renderers, each stage of a fire, six terrains, landmark firelight, aurora, language and fallback.");
 }
 
 const browser = await chromium.launch({args:["--enable-unsafe-swiftshader"]});

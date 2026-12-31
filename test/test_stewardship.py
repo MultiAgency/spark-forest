@@ -64,13 +64,10 @@ class Stewardship(TestCase):
         )
         self.assertEqual(legacy.read_text(), r'{"text":"O\u0072chid"}')
 
-    def test_casefolded_alias_and_current_title_both_lead_to_same_place(self):
-        world = World(self.root)
-        world.join("Straße")
-        world.name_campsite("Straße", "Neue Straße")
-        self.assertIsNotNone(world.find("STRASSE"))
+    def test_an_erased_name_is_found_in_any_case_and_leads_to_one_place(self):
+        World(self.root).join("Straße")
         # Signs from before fire was the only thing made still point somewhere in this forest's history.
-        (self.root / "issues.json").write_text(json.dumps([{"id": n, "status": "merged", "hearth_after": {"sign": {"to": label}}} for n, label in enumerate(("Straße", "Neue Straße"), 1)]))
+        (self.root / "issues.json").write_text(json.dumps([{"id": n, "status": "merged", "hearth_after": {"sign": {"to": label}}} for n, label in enumerate(("Straße", "STRASSE"), 1)]))
         before = snapshot(self.root)
         after, _, _ = prepare(before, "erase", "STRASSE")
         commit(self.root, before, after)
@@ -80,9 +77,7 @@ class Stewardship(TestCase):
         self.assertEqual(len(targets), 1)
         self.assertIsNotNone(world.find(targets.pop()))
 
-    def test_erased_alias_redirects_only_current_forest(self):
-        world = World(self.root)
-        world.name_campsite("Test Orchid", "Vale")
+    def test_an_erased_name_is_gone_from_every_forest(self):
         before = snapshot(self.root)
         before["issues.json"] = [
             {"hearth_after": {"sign": {"to": "Test Orchid"}}},
@@ -90,9 +85,11 @@ class Stewardship(TestCase):
             {"hearth_before": {"sign": {"to": "Test Orchid"}}},
         ]
         after, _, _ = prepare(before, "erase", "orchid")
+        self.assertNotIn("Orchid", json.dumps(after))
         old, _, current = after["issues.json"]
-        self.assertNotEqual(old["hearth_after"]["sign"]["to"], "Vale")
-        self.assertEqual(current["hearth_before"]["sign"]["to"], "Vale")
+        site, = (c for key, c in after.items() if key.startswith("campsites/"))
+        self.assertEqual(old["hearth_after"]["sign"]["to"], site["title"])
+        self.assertEqual(current["hearth_before"]["sign"]["to"], site["title"])
 
     def test_observation_keys_are_decoded_and_normalized(self):
         report = self.root / "observations.jsonl"

@@ -9,10 +9,10 @@ from unittest.mock import call, patch
 import residents as live
 
 
-def resident_api(neighbour, *, fire="blazing", logs=2, memory=None):
+def resident_api(neighbour, *, fire="burning", memory=None):
     """Serve the home look, exact neighbour lookups and optional witnessed words."""
-    home = dict(campsite="pine campsite", here=["fire pit"] if fire else [], fire=fire, logs=logs, neighbours=[])
-    other = dict(campsite="birch campsite", title=neighbour, here=[], fire=None, logs=3)
+    home = dict(campsite="pine campsite", here=["fire pit"] if fire else [], fire=fire, neighbours=[])
+    other = dict(campsite="birch campsite", title=neighbour, here=[], fire=None)
     replies = {
         "/api/enter": {"mark": "home"},
         "/api/look?at=home": home,
@@ -27,7 +27,7 @@ class FieldStudy(unittest.TestCase):
     def test_polling_ends_when_the_forest_is_lost_or_replaced(self):
         for final in ({"over": "Ash"}, {"expired": True}):
             with patch.object(live, "api", side_effect=[{"issue": 1}, final]), patch.object(live.time, "sleep") as wait:
-                self.assertEqual(live.move("mark", "say", text="add kindling"), final)
+                self.assertEqual(live.move("mark", "say", text="spark"), final)
                 wait.assert_not_called()
 
     def test_restart(self):
@@ -54,23 +54,26 @@ class FieldStudy(unittest.TestCase):
                 )
                 self.assertEqual(json.loads((live.ROOT / "residents.json").read_text())[0], roster[0])
 
-    def test_magic_is_worked_by_a_fire_that_is_put_out(self):
-        # Kindling and a spark cost no wood, so a resident can always light a fire for its magic.
-        lighting = ["add kindling", "spark", "put out the fire"]
-        for fire, logs, expected in ((None, 3, lighting), ("cold", 1, lighting), ("embers", 0, ["put out the fire"]), (None, 0, lighting)):
+    def test_magic_is_worked_by_a_fire(self):
+        # A resident lights a fire where there is none, and puts out only the one it lit, whatever happens by it.
+        for fire, failing in ((None, False), (None, True), ("burning", False), ("wild", False)):
             r = dict(live.new_resident(), mark="home", visits=2)
-            with self.subTest(fire=fire, logs=logs), resident_api("Brook", fire=fire, logs=logs), \
-                 patch.object(live.RNG, "random", return_value=1), patch.object(live, "move") as move:
-                live.visit(r)
-            self.assertEqual(move.call_args_list, [call("home", "say", text=t) for t in expected])
+            with self.subTest(fire=fire, failing=failing), resident_api("Brook", fire=fire), \
+                 patch.object(live, "cast", side_effect=OSError if failing else None) as cast, \
+                 patch.object(live, "put_out") as put_out, patch.object(live, "move") as move:
+                try: live.visit(r)
+                except OSError: self.assertTrue(failing)
+            cast.assert_called_once()
+            self.assertEqual(move.call_args_list, [] if fire else [call("home", "say", text="spark")])
+            self.assertEqual(put_out.call_args_list, [] if fire else [call("home")])
 
-    def test_a_fire_is_put_out_even_when_magic_fails(self):
-        r = dict(live.new_resident(), mark="home", visits=2)
-        with resident_api("Brook"), patch.object(live.RNG, "random", return_value=0), \
-             patch.object(live, "learn", side_effect=RuntimeError("refused")), patch.object(live, "move") as move, \
-             self.assertRaises(RuntimeError):
-            live.visit(r)
-        self.assertEqual(move.call_args_list, [call("home", "say", text="put out the fire")])
+    def test_a_resident_uses_its_own_word_to_put_a_fire_out(self):
+        for steps, learns in ([{"tool": "douse", "thing": "fire"}], False), ([{"tool": "tint", "thing": "gold"}], True), (None, True):
+            preview = dict(reading="reviewed", steps=steps) if steps else dict(reply="New to me.")
+            with self.subTest(steps=steps), patch.object(live, "move", return_value=preview) as move, patch.object(live, "learn") as learn:
+                live.put_out("home")
+            self.assertEqual(learn.call_args_list, [call("home", "put out the fire", live.HUSH)] if learns else [])
+            self.assertEqual(move.call_args_list[1:], [] if learns else [call("home", "say", text=live.HUSH, reading="reviewed")])
 
     def test_residents_go_by_a_name(self):
         r = dict(live.new_resident(), mark="home", visits=13)
@@ -91,18 +94,17 @@ class FieldStudy(unittest.TestCase):
 
     def test_no_free_text_or_stale_meaning(self):
         r = dict(live.new_resident(), mark="home", visits=2, known=["Wood"])
-        preview = dict(reading="changed", reply="“oakrest” means add kindling.",
-                       steps=[{"tool": "add", "thing": "kindling"}])
+        preview = dict(reading="changed", reply="“oakrest” means put out the fire.",
+                       steps=[{"tool": "douse", "thing": "fire"}])
         with resident_api("Wood", memory="oakrest"), \
              patch.object(live, "move", return_value=preview) as move, patch.object(live, "learn"):
             live.visit(r)
-        self.assertEqual(move.call_args_list, [call("home", "preview", text="oakrest"),
-                                               call("home", "say", text="put out the fire")])
+        self.assertEqual(move.call_args_list, [call("home", "preview", text="oakrest")])
 
     def test_borrowing_uses_the_reviewed_actions_even_if_the_line_changes(self):
         gold, rust = {"tool": "tint", "thing": "gold"}, {"tool": "tint", "thing": "rust"}
         for steps, accepted in (([gold], True), ([{"tool": "build", "thing": "aurora"}], False), ([gold, rust], False),
-                                ([{"tool": "add", "thing": "log"}], False)):
+                                ([{"tool": "douse", "thing": "fire"}], False)):
             with self.subTest(steps=steps):
                 resident = dict(live.new_resident(), mark="home", visits=1, known=["Brook"])
                 preview = dict(reading="reviewed", reply="Gold.", steps=steps)
@@ -113,5 +115,4 @@ class FieldStudy(unittest.TestCase):
                 expected = [call("home", "preview", text="oakrest")]
                 if accepted:
                     expected.append(call("home", "say", text="oakrest", reading="reviewed"))
-                expected.append(call("home", "say", text="put out the fire"))
                 self.assertEqual(move.call_args_list, expected)

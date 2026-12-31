@@ -1,13 +1,13 @@
 import { $ } from "./dom.ts";
 import { echoLight } from "./effects.ts";
-import { data, discover, seen } from "./session.ts";
+import { data, discover, mine, seen } from "./session.ts";
 import type { Mark } from "./contract.ts";
 import type { Conversation } from "./conversation.ts";
 import type { Dialogue } from "./dialogue.ts";
 import type { ForestMap } from "./map.ts";
 
 // The server returns all unseen echoes on every poll. Leave the rest there
-// until displayed, so reloading or undoing a pending action is safe.
+// until displayed, so reloading or interrupting a pending action is safe.
 let until = 0, place: Mark | null | undefined;
 export function showNews(map: Pick<ForestMap, "near">, conversation: Conversation, dialogue: Pick<Dialogue, "act">) {
   const news = $("news");
@@ -30,7 +30,7 @@ export function showNews(map: Pick<ForestMap, "near">, conversation: Conversatio
   news.textContent = next ? next[1] : "";
   if (next) {
     const words = next[2];
-    if (words && data.phrases.includes(words)) {
+    if (words && mine()?.fire && data.phrases.includes(words)) {
       const button=document.createElement("button");
       button.textContent=next[1];
       button.onclick=()=>{

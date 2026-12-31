@@ -25,7 +25,7 @@ In [Experiment 13](../research/thirteen/README.md) one resident named a routine 
 Compare two versions of a return. In both, someone has learned a phrase that
 lights the fire and turns the lichen gold. In one forest the visitor has used it
 in the familiar campsite. In the other they used it elsewhere and left the
-familiar campsite as it was. Put out both fires before the return. Match wood supplies,
+familiar campsite as it was. Put out both fires before the return. Match
 the available words, clock and starting landscape across conditions.
 
 [Experiment 10](../research/ten/README.md) asks a related question about
@@ -61,10 +61,10 @@ desktop, check focus after search and keyboard access to the details.
 | Scripted scene | Observed result | Still unknown |
 | --- | --- | --- |
 | [Opening and map lookup](../test/arrival.ts) | After a lookup, a tap at the home circle returns to the current campsite across four viewport sizes. The names stay separate. | Now that the two names are asked for on separate screens, will a new visitor tell them apart? |
-| [Asking about a shared spell](../test/arrival.ts) | The same fire question gets advice before teaching and a preview afterwards. Cancel keeps three logs, Cast uses one and Undo restores it. | Do visitors asking “Can you …?” want an explanation or immediate action? |
+| [Asking about a shared spell](../test/arrival.ts) | The same fire question gets advice before teaching and a preview afterwards. Cancel leaves the lichen green, Cast turns it gold. | Do visitors asking “Can you …?” want an explanation or immediate action? |
 | [Return by name](../.agents/skills/spark-forest/scripts/check_return.ts), combined journey | A guest saw “wake the coals” and its recorded effect at Cinder Vale across three screen sizes. Looking made no move. | Will someone seek out the words behind a change? |
-| Returning to cold ash | The local Chronicle held the original. Looking up Moss revealed the variation. Relighting with kindling and a spark cost no wood. Only the variation turned the lichen yellow. | Would someone look for the variation and keep the yellow? |
-| [Two browsers at one fire](../test/replay/scenarios/last-log.json) | Only the tab that made the change could undo it. A newer change expired that choice. Two requests for one remaining log resulted in one log added and one refusal. | Can players explain which change they can undo? |
+| Returning home | The local Chronicle held the original. Looking up Moss revealed the variation. Only the variation turned the lichen yellow. | Would someone look for the variation and keep the yellow? |
+| [Two browsers at one fire](../test/replay/scenarios/too-late-for-the-light.json) | One visitor put the fire out as another asked for a color. The color was refused for want of light. | Do players understand why the second was refused? |
 
 These checks use Chromium and disposable forests. They establish available choices.
 They cannot establish what people would enjoy.
@@ -73,7 +73,7 @@ They cannot establish what people would enjoy.
 
 - If players misread what changed, check the [Chronicle](../chronicle.py) and the map against a recorded turn before adding more text.
 - If they want to restore one detail, try a named phrase that touches only that detail. Check whether the rest survives.
-- If unwanted changes undo a reason to return, compare a reversible change with a suggestion a visitor can leave for later. Decide separately for tending, redecorating and renaming.
+- If unwanted changes undo a reason to return, compare restoring it in words with a suggestion a visitor can leave for later. Decide separately for tending and redecorating.
 - If shared care works, follow the idea into [another campsite](../.agents/skills/spark-forest/references/playtest.md#one-phrase-two-campsites) and see whether the variation travels back.
 
 ## Other scenes worth protecting
@@ -83,15 +83,15 @@ Choose a scene when the change touches it. The [playtest guide](../.agents/skill
 ### Arrival and first return
 
 - In empty woods, ask someone to make a campsite they would like to revisit. Observe the first choice after lighting. Repeat with a rich vocabulary and watch for room to invent.
-- At embers with a last log, preview a taught way to tend. Spend exactly one log on use. With no wood, a blocked request leaves the campsite and the phrase's standing intact. At a pit that was put out, kindling and a spark relight it at no cost and leave the lichen as it was.
+- At a wild fire, touch it and see it settle without a turn or a Chronicle entry. Preview a taught spell that puts the fire out before its own color: the blocked request leaves the campsite and the phrase's standing intact. At a pit that was put out, a spark relights it and leaves the lichen as it was.
 - Interrupt a lesson. Reload the same tab and review the restored draft. In another tab, correct a spell woven into a pending lesson. The woven review should ask again. A review with the same steps written out should still accept approval. A delayed reply must leave newer typing alone.
 
 ### A name worth remembering
 
-- Propose “Mosslight”. Looking up a missing name leaves the forest alone. Entering a new name makes a campsite. A second visit by name reaches the same campsite. A conflicting rename stays editable. Check the greeting and the Chronicle after a rename. Old passages keep the name in use at the time.
+- Propose “Mosslight”. Looking up a missing name leaves the forest alone. Entering a new name makes a campsite. A second visit by name reaches the same campsite.
 - Start in a fresh browser. A partial name reveals no new place. An exact name reveals its fire. Anyone can read a witnessed use. A player in another campsite can preview it there. Preserve unfinished input. Enter explicitly before acting at the place you found.
 - Give a name on the way in, then come back in a fresh browser without one. The Chronicle should name the first visit and call the second someone. A name that passes for the spirit is refused before anything happens.
-- Revisit after undo, a correction, renaming and regrowth. Retire misleading examples and stale markers. One new discovery merits one response.
+- Revisit after a reversal, a correction and regrowth. Retire misleading examples and stale markers. One new discovery merits one response.
 
 ### Trust in a shared language
 
@@ -101,7 +101,7 @@ Any visitor can change a phrase that others use. Watch whether people meet a cha
 
 Start with a lit fire so the spirit can change color. Give each person one goal without suggesting a command.
 
-- “You like how Fern changes the look. You’d like the fire kept going with it.”
+- “You like how Fern changes the look. You’d like the fire put out after it.”
 - “You’d like tonight’s silver for another evening.”
 
 Record the first unassisted choice, including a decision to leave things alone. Use separate first encounters for the current plain review, the proposed wording and the unchanged woven review. Balance the two goals across groups. If you supply a review, keep the spell name and starting scene fixed and record it separately from a player’s own invention.
@@ -116,9 +116,9 @@ Look for more correct predictions for plain steps with the woven prediction inta
 
 ### Feeling at home
 
-- Compare fresh and well-tended campsites at the same fire stage, then vary only the fire. Can a player distinguish the worn path and charcoal from the current warmth?
+- Compare a steady fire with a wild one. Can a player tell which needs looking after, without being told?
 - Try “moonlichen” in two differently named places. Check what traveled, what stayed local and whether someone can change one part without losing the other. Test restoring the original color after a reload.
-- Use the [visual study](../.agents/skills/spark-forest/references/playtest.md#visual-study) to compare PixiJS and SVG from the same [place data](../web/src/campsite-model.ts). Verify the fire, wood, lichen and spirit on a physical phone and desktop. Measure time to first interaction, memory and responsiveness with motion on and off. Try losing graphics support with a draft open.
+- Use the [visual study](../.agents/skills/spark-forest/references/playtest.md#visual-study) to compare PixiJS and SVG from the same [place data](../web/src/campsite-model.ts). Verify the fire, lichen and spirit on a physical phone and desktop. Measure time to first interaction, memory and responsiveness with motion on and off. Try losing graphics support with a draft open.
 - **Open performance issue: the game's files are never cached.** The [server](../server.py) sends the page, styles and modules without `Cache-Control`, `ETag` or `Last-Modified`, so every visit downloads all 30 files again: 413 KB compressed, 251 KB of it PixiJS. Measured on 27 December 2026 in Chrome with an emulated slow 4G connection (1.6 Mbps, 150 ms) and a CPU slowed four times: a returning visitor sees the SVG campsite at about 1.5 s and the painted one at about 3.7 s, and PixiJS takes until about 3.0 s to arrive. A first visit and a later one take the same time. Not yet measured on a real phone. Caching is its own piece of work.
 - **Unresolved test-environment issue: the sound journey sometimes hears nothing.** [`test/sound.ts`](../test/sound.ts) failed “Silent master” once in a full run on 28 December 2026 and once on 24 December, at its first check, straight after sound is switched on, and passed on every run since. The game's audio was correct in about 24 instrumented runs. A saturated processor, a page stalled for 1.5 s and the journey before it were each tried and did not reproduce it. The cause is not proven. The failure message now carries the audio clock, the context states and the eight sample peaks, so the next occurrence shows whether the browser's audio clock ran while the meter listened. It happened a third time on 29 December 2026, in a full run while other containers held the machine at a load average near 68. That message read “Audio clock 0.000 s to 0.000 s over 330 ms, running to running”, with every peak 0: the context called itself running and its clock had not moved. The journey passed twice on its own straight afterwards, still under load. One observation fits a starved audio thread and does not establish it. It has not been reproduced on demand, and no run has yet been made on a quiet machine since.
 

@@ -17,8 +17,13 @@ from test_stewardship import Stewardship
 from test_world import Forest, FreshStart, Names, Recovery
 
 
+def load_tests(loader, tests, pattern):
+    """Run each module's cases together. Classes run in order of name, and a module is set up again each time its cases resume."""
+    return unittest.TestSuite(sorted(tests, key=lambda cases: next((type(case).__module__ for case in cases), "")))
+
+
 if __name__ == "__main__":
     if "--kernel" in sys.argv:
         sys.argv.remove("--kernel")
-        from kernel import Spirit
+        from kernel import FirstWords, Spirit
     unittest.main()

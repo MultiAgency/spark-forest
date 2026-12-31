@@ -1,7 +1,7 @@
 // Disposable loopback forest only. Block external requests and inspect each delivery.
 import assert from "node:assert/strict";
 import { chromium, type Browser, type Page, type Request } from "playwright";
-import { acquainted, arrive, ready, shots, speak, unfamiliar, until } from "./browser.ts";
+import { light, acquainted, arrive, ready, shots, speak, unfamiliar, until } from "./browser.ts";
 
 const [url, out] = process.argv.slice(2);
 assert(/^http:\/\/127\.0\.0\.1:\d+$/.test(url!));
@@ -104,6 +104,8 @@ async function check(browser: Browser) {
   assert.equal(await p.inputValue("#query"),"Rowan");
   await p.keyboard.press("Escape");
   await ready(p, "say");
+  // Nobody asks about a word before the first fire.
+  await light(p);
   await unfamiliar(p,"private oak song");
   const lesson = "call a private storm";
   await speak(p,lesson,"teach");
@@ -199,7 +201,7 @@ async function check(browser: Browser) {
   const star = await wish.boundingBox(), map = await p.locator("#where").boundingBox();
   assert(star!.width >= 44 && star!.height >= 44 && star!.x + star!.width <= 840);
   assert(star!.y + star!.height <= map!.y || star!.x >= map!.x + map!.width);
-  await speak(p,"wear silver","confirm");
+  await speak(p,"turn silver","confirm");
   const turns = posts.length;
   await checkLight(p);
   assert.equal(posts.length,turns);

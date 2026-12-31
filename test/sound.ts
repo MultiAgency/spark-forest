@@ -1,7 +1,7 @@
 // Exercise real user activation and the Web Audio graph in a disposable forest.
 import assert from "node:assert/strict";
 import { chromium, type Browser, type Page } from "playwright";
-import { acquainted, arrive, light, ready, speak, unfamiliar, withForest } from "./browser.ts";
+import { acquainted, arrive, light, ready, speak, unfamiliar, withForest, WORDS } from "./browser.ts";
 import type { ForestHandle } from "./browser.ts";
 
 // One envelope scheduled on a voice, and how long its tail lasts.
@@ -122,12 +122,12 @@ async function ending(p: Page, phrase: Note[]) {
 async function spells(p: Page) {
   // The spirit's own magic wakes only by firelight. Learning and casting are both heard by it.
   await light(p);
-  await p.waitForSelector('#scene[data-fire="kindling"]');
+  await p.waitForSelector('#scene[data-fire="burning"]');
   await notes(p);
   await unfamiliar(p,"silver drift");
-  await speak(p,"wear silver, then turn blue","confirm");
+  await speak(p,"turn silver, then turn blue","confirm");
   await speak(p,"Just remember it");
-  const learned = await afterSubmissions(p,4); // Name, Edit, definition, approval.
+  const learned = await afterSubmissions(p,3); // Name, definition, approval.
   const soft = await ending(p, learned);
   assert.equal(learned[6]!.ms, 600);
 
@@ -159,27 +159,25 @@ async function spells(p: Page) {
   await speak(p,"still sky means turn gold","confirm");
   await speak(p,"Yes, try it");
   assert.deepEqual(await afterSubmissions(p,2), [], "Unchanged trial");
-  // Even a full supply cannot feed a fire four times in one trial.
-  await speak(p,"hungry glow means add log, then add log, then add log, then add log","confirm");
-  assert.match(await speak(p,"Yes, try it"), /I learned “.*(?:out of logs|no dry wood)/i);
+  // Words that put the fire out leave no light for their own color.
+  await speak(p,"hungry glow means put out the fire, then turn silver","confirm");
+  assert.match(await speak(p,"Yes, try it"), /I learned “.*too dark/i);
   assert.deepEqual(await afterSubmissions(p,2), [], "Refused trial");
 }
 
 async function hearth(p: Page, advance: ForestHandle["advance"]) {
-  // Only a fed fire burns long enough to reach embers.
   await light(p);
-  await speak(p,"add log");
-  await p.waitForSelector('#scene[data-fire="kindling"]');
-  // Force one crackle on each tick for both stages. Reload restores randomness.
-  await p.evaluate(() => { Math.random = () => .05; crackles.length = 0; });
+  await p.waitForSelector('#scene[data-fire="burning"]');
+  // A steady fire crackles on some ticks, and a wild one on more. Hold the dice where only the wild one does.
+  const crackle = (roll: number) => p.evaluate(roll => { Math.random = () => roll; crackles.length = 0; }, roll);
+  await crackle(.05);
   await p.waitForFunction(() => crackles.length);
-  const blaze = await p.evaluate(() => crackles[0]!);
-  advance(2700);
-  await p.waitForSelector('#scene[data-fire="embers"]');
-  await p.evaluate(() => { crackles.length = 0; });
+  await crackle(.5);
+  await p.waitForTimeout(1200);
+  assert.equal(await p.evaluate(() => crackles.length), 0, "A steady fire crackles as often as a wild one");
+  advance(18 * 3600);
+  await p.waitForSelector('#scene[data-fire="wild"]');
   await p.waitForFunction(() => crackles.length);
-  const ember = await p.evaluate(() => crackles[0]!);
-  assert(ember.peak < blaze.peak && ember.hz < blaze.hz);
 }
 
 async function check(browser: Browser, {url, advance}: ForestHandle) {
@@ -264,6 +262,7 @@ async function check(browser: Browser, {url, advance}: ForestHandle) {
   await p.click("#visit");
   await ready(p,"say");
   await p.locator("#placard").filter({hasText:"Moss"}).waitFor();
+  await light(p);
   await speak(p,"silver drift");
   await count(0);
   await pressed(false);
