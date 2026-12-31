@@ -895,6 +895,7 @@ def whisper(place):
     }[place["terrain"]]
 
 
+UNCHANGED = "That's what I do already. What else could I do?"
 WORDS_KNOWN = re.compile(r"(?:what|which) (?:magic )?(?:words|spells|phrases) do you (?:know|remember)(?: here)?|"
                          r"(?:teach|show|tell) me (?:a|your|some|the) (?:magic )?(?:words?|spells?)|do you know any (?:words|spells)")
 
@@ -1451,6 +1452,8 @@ class Dialogue:
                 body.extend(calls(read(part, self.ref, mine)["steps"]))
             else:
                 body.append(clause)
+        if [portable(whole(part, mine), mine) for part in got["parts"]] == [words]:
+            return pending.ask(UNCHANGED)
         parents = [form for i in got["used"] if (form := SPARK.phrase(i)["form"]) != words]
         problems = SPARK.validate(words, body, self.ref)
         if problems and any(clause in parents for clause in body) and all(
@@ -1461,7 +1464,7 @@ class Dialogue:
                     for clause in body]
             problems = SPARK.validate(words, body, self.ref)
         if any("already the live" in p for p in problems):
-            return pending.ask("That's what I do already. What else could I do?")
+            return pending.ask(UNCHANGED)
         if problems:
             return pending.ask("I can't learn it that way. Try other words.")
         revisions = lesson_revisions(words, got["used"])
@@ -1475,7 +1478,7 @@ class Dialogue:
             prompt = f"“{plain(asked, mine)}”… So that means “{describe(got['steps'])}”."
         else:
             effect = describe(got["steps"]) if got["used"] else ", then ".join(got["parts"])
-            prompt = (self._change_notice(asked, mine) + f"Shall it mean {effect} instead" if pending.revising else
+            prompt = (self._change_notice(asked, mine).rstrip() if pending.revising else
                       f"{notice}“{plain(asked, mine)}” means {effect}.")
         context = request_context(pending, self.ref, mine)
         steps = []
@@ -1484,10 +1487,10 @@ class Dialogue:
         if steps and len(context) > 1:
             prompt += f" For the whole request I'll {describe(steps)}."
         if parents:
-            prompt += " This is woven from " + ", ".join(f"“{plain(p, mine)}”" for p in parents).replace(" (any color)”", "”, in any color") + "."
+            prompt += (" The new meaning" if pending.revising else " This") + " is woven from " + ", ".join(f"“{plain(p, mine)}”" for p in parents).replace(" (any color)”", "”, in any color") + "."
         if not pending.interrupted_by:
             # The question says what yes does.
-            prompt += (", for the whole forest? I’ll try it here." if pending.revising else
+            prompt += (f" Shall it mean {effect} instead, for the whole forest? I’ll try it here." if pending.revising else
                        " Shall I remember it for the whole forest?" if pending.memory else
                        " Shall I remember it for the whole forest and try it here?")
         lesson = Lesson(form=words, body=body, steps=got["steps"], original=original, definition=meaning,

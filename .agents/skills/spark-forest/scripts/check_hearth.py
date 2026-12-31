@@ -108,7 +108,7 @@ class Hearth(unittest.TestCase):
         home = actions.resolve({"things": []}, [KINDLE, SPARK, TINT], NOW)
         self.assertEqual(home["lichen"], "silver")
         out = actions.resolve(home, [DOUSE], NOW)
-        with self.assertRaisesRegex(world.CannotTend, "firelight"):
+        with self.assertRaisesRegex(world.CannotTend, "too dark"):
             actions.resolve(out, [TINT], NOW)
 
     def test_nobody_calls_the_aurora(self):

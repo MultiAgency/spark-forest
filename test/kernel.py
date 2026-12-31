@@ -1765,6 +1765,18 @@ class Spirit(unittest.TestCase):
         self.assertEqual(tried("moonglow means turn copper"), f"Now “moonglow” means turn copper, everywhere. {dark}")
         self.assertEqual(self.meaning("Bo", "moonglow"), ["copper"])
 
+    def test_a_new_meaning_built_on_another_spell_is_asked_about_plainly(self):
+        for lesson in ("dewbell means add kindling", "moonbeam means dewbell, then spark", "duskgarden means turn silver"):
+            self.taught("Ann", lesson)
+        review = game.Dialogue("Ann").respond("say", {"text": "duskgarden means dewbell, then turn gold"})
+        self.assertTrue(review["confirm"])
+        self.assertTrue(review["reply"].endswith(
+            "The new meaning is woven from “dewbell”. "
+            "Shall it mean add kindling, then turn gold instead, for the whole forest? I’ll try it here."), review["reply"])
+        same = game.Dialogue("Ann").respond("say", {"text": "moonbeam means moonbeam"})
+        self.assertFalse(same.get("confirm"), same["reply"])
+        self.assertIn("what I do already", same["reply"])
+
     def test_only_taught_words_change_and_a_stale_yes_changes_nothing(self):
         self.taught("Ann", "hush means turn blue")
         for words in ("add log means turn blue", "turn gold means turn blue"):

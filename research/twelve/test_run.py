@@ -169,12 +169,12 @@ class Counterfactuals(unittest.TestCase):
         douse = {"tool": "douse", "thing": "fire"}
         gold = {"tool": "tint", "thing": "gold"}
         # A later flame cannot authorize an earlier step. The whole draft fails.
-        with self.assertRaisesRegex(CannotTend, "firelight"):
+        with self.assertRaisesRegex(CannotTend, "too dark"):
             apply_steps(site, [*light, douse, gold, *light], now)
         self.assertEqual(site, unsettled(0))
 
         cold = apply_steps(site, [*light, douse], now)
-        with self.assertRaisesRegex(CannotTend, "firelight"):
+        with self.assertRaisesRegex(CannotTend, "too dark"):
             apply_steps(cold, [gold], now)
         # Kindling and a spark burn none of the wood lying around.
         self.assertEqual((fire(cold, now), logs(cold, now)), ("cold", 3))

@@ -33,7 +33,7 @@ class Lessons(RuleBasedStateMachine):
         self.direct.start()
         self.open()
         for name in VISITORS: game.enter(name)
-        self.spells = {}     # name -> what the model expects a cast to leave behind
+        self.spells = {}     # name -> the words it was last taught with
         self.changes = {v: 0 for v in VISITORS}
         self.made = {}       # turn id -> (visitor, their campsite's count of changes after it, what was there before)
 
@@ -49,6 +49,18 @@ class Lessons(RuleBasedStateMachine):
     def land(self): return {c["ref"]: (c["things"], world.snapshot(c)) for c in game.WORLD.campsites()}
     def taught(self): return sorted(row["form"] for row in game.SPARK.known())
     def turns(self): return len(game.WORLD.issues)
+
+    def plainly(self, words):
+        """The plain requests these words come down to, through every spell they are woven from today."""
+        return [words] if words in PLAIN else [each for part in self.spells[words] for each in self.plainly(part)]
+
+    def leaves(self, words):
+        """What the model expects these words to leave behind."""
+        return [PLAIN[each] for each in self.plainly(words)]
+
+    def woven(self, words, name):
+        """Whether these words are, or are woven from, this name."""
+        return words == name or any(self.woven(part, name) for part in self.spells.get(words, ()))
     def visit(self, who, move, **body): return game.Dialogue(who).respond(move, body)
 
     def settle(self, who, reply, before, expected=()):
@@ -74,7 +86,7 @@ class Lessons(RuleBasedStateMachine):
         before, taught = self.land(), self.taught()
         reply = self.visit(who, "say", text=words)
         assert self.taught() == taught, "asking teaches nothing"
-        expected = self.spells.get(words, [PLAIN[words]] if words in PLAIN else ())
+        expected = self.leaves(words) if words in PLAIN or words in self.spells else ()
         if words in NAMES and words not in self.spells:
             assert "issue" not in reply, "words nobody shared do nothing"
         return self.settle(who, reply, before, expected) or {"issue": None, "undo": None, "who": who}
@@ -84,14 +96,19 @@ class Lessons(RuleBasedStateMachine):
         nothing = {"issue": None, "undo": None, "who": who}
         if first in NAMES and first not in self.spells: return nothing
         meaning = first if second is None else f"{first}, then {second}"
-        leaves = [*self.spells.get(first, [PLAIN.get(first)]), *([PLAIN[second]] if second else [])]
         before, taught, turns = self.land(), self.taught(), self.turns()
         review = self.visit(who, "say", text=f"{name} means {meaning}")
         # A review is private: nothing is built, nothing is shared, nothing is queued.
         assert self.land() == before and self.taught() == taught and self.turns() == turns
-        if name in self.spells or name == first:
-            assert not review.get("confirm"), "shared words keep their meaning"
+        if first != name and self.woven(first, name):
+            assert not review.get("confirm"), "no spell is woven from itself"
             return nothing
+        # Words said inside their own new meaning stand for what they meant until now.
+        parts = [*(self.plainly(name) if first == name else [first]), *([second] if second else [])]
+        if self.spells.get(name) == parts or (first == name and not second):
+            assert not review.get("confirm"), "a meaning the words already have is not a new one"
+            return nothing
+        known = name in self.spells
         assert review.get("confirm"), review["reply"]
         if choice == "leave": return nothing
         if choice == "another proposal":
@@ -102,14 +119,18 @@ class Lessons(RuleBasedStateMachine):
         if choice == "reopen first": self.open()
         answer = self.visit(who, "confirm", **review, try_now=choice != "share")
         assert answer.get("learned"), answer["reply"]
-        self.spells[name] = leaves
-        assert len(self.taught()) == len(taught) + 1, "one lesson, one spell"
+        self.spells[name] = parts
+        assert len(self.taught()) == len(taught) + (not known), "one lesson, one spell, and a new meaning adds none"
+        for spell in self.spells:
+            steps = game.read(spell, who, game.WORLD.of(who))["steps"]
+            assert [{"kindling": "fire pit"}.get(step["thing"], step["thing"]) for step in steps] == self.leaves(spell), \
+                "a new meaning reaches every spell woven from it, and no other"
         if choice == "share":
             assert "issue" not in answer and "undo" not in answer
             assert self.land() == before and self.turns() == turns, "sharing without casting leaves the land alone"
             return nothing
         assert self.turns() == turns + 1, "one approval, one cast"
-        return self.settle(who, answer, before, leaves) or nothing
+        return self.settle(who, answer, before, self.leaves(name)) or nothing
 
     @rule(receipt=receipts, proof=receipts)
     def undo(self, receipt, proof):

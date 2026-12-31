@@ -23,6 +23,9 @@ web/*
 !web/src/
 !web/game.css
 !web/play.md
+!web/*.webp
+!web/*.woff2
+!web/fonts-OFL.txt
 !package.json
 !package-lock.json
 !tsconfig.json
