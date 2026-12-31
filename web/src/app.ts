@@ -10,6 +10,7 @@ import { initBook } from "./book.ts";
 import { initWish } from "./wish.ts";
 import { renderCampsite } from "./campsite.ts";
 import { showNews } from "./news.ts";
+import { addressed, welcomed } from "./opening.ts";
 import type { Forest } from "./contract.ts";
 import type { Dialogue } from "./dialogue.ts";
 
@@ -25,11 +26,6 @@ const dialogue: Dialogue = createDialogue(conversation, map, {refresh, entered})
 initBook(conversation, dialogue);
 initSound(() => ({over:data?.over, hearth:map.near ? mine() : map.selectedPlace()}));
 
-// Keep names that collide with the health check or file paths in the fragment, so the server serves the game.
-const addressed = (() => {
-  if (location.pathname === "/") return new URLSearchParams(location.hash.slice(1)).get("campsite");
-  try { return decodeURIComponent(location.pathname.slice(1)); } catch { return ""; }
-})();
 function address(title: string | undefined) {
   if (!title) return;
   const name = encodeURIComponent(title);
@@ -40,10 +36,10 @@ function address(title: string | undefined) {
 
 // A successful entry may outlive a failed or superseded first poll. Wait for
 // the new campsite before enabling the form or offering another entry.
-let arrival: { readonly returning: boolean; readonly chosen: boolean } | null = null;
-async function entered(returning: boolean, chosen: boolean) {
+let arrival: { readonly returning: boolean } | null = null;
+async function entered(returning: boolean) {
   map.resetLookup();
-  arrival = {returning, chosen};
+  arrival = {returning};
   await refresh();
   if (arrival) dialogue.tell("I’m looking for the campsite…");
 }
@@ -125,7 +121,7 @@ async function render(now: Forest, was: Forest | null) {
   if (!ending && now.you) {
     if (!staying) {
       conversation.reset();
-      dialogue.greet(arrival?.returning ?? true, arrival?.chosen);
+      dialogue.greet(arrival?.returning ?? true);
     } else dialogue.update(was, finished);
   } else if (!ending && (arrival || !was || was.you || changed)) {
     conversation.reset(true);
@@ -134,14 +130,16 @@ async function render(now: Forest, was: Forest | null) {
     // A bookmark outlives its campsite when the forest regrows, or starts over with nothing remembered.
     dialogue.tell(here
       ? `The trees are young again. ${now.remembers ? "I still know the old words. " : ""}Where shall we meet?`
-      : ORIGIN);
+      : wayIn(now));
   }
   arrival = null;
   showNews(map, conversation, dialogue);
 }
 
-// What a visitor reads before the forest has a name from them.
-const ORIGIN = "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.";
+// What a visitor reads before they have been anywhere. A light can be followed only where one is burning.
+const wayIn = ({lights}: Forest) => lights?.some(Boolean)
+  ? "Tap a light to visit a campsite.\nOr type a name to start a new one, or return to one you know."
+  : "Type a name to start a campsite, or return to one you know.";
 
 // The end of a forest, measured against the longest any has stood.
 function epitaph({over, record, past}: Forest) {
@@ -152,7 +150,8 @@ function epitaph({over, record, past}: Forest) {
     : `\nThe longest any forest has stood is ${record}.`);
 }
 
-refresh().then(() => {
+refresh().then(async () => {
+  await welcomed;
   if (addressed && !data?.over && addressed.toLowerCase() !== mine()?.title?.toLowerCase()) dialogue.act("enter", addressed, "map");
 });
 surveyPage();

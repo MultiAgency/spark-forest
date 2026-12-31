@@ -1,17 +1,16 @@
 {
   "version": 1,
   "name": "first-arrival",
-  "about": "A stranger names a campsite and lays and sparks a fire, and the spirit comes out. An unfamiliar word is offered as a name for what they just did. A second visitor finds the same place by its name.",
+  "about": "A stranger comes past the cover, gives no name, names a campsite and lays and sparks a fire, and the spirit comes out. An unfamiliar word is offered as a name for what they just did. A second visitor finds the same place by its name.",
   "steps": [
     { "do":"open", "as":"fern", "stranger":true,
       "see": {
         "fern.busy": false,
-        "fern.dialog": null,
+        "fern.dialog": {"id":"opening","text":"Spark Forest\nPlay"},
         "fern.draft": null,
-        "fern.focus": "body",
-        "fern.ideas": null,
+        "fern.focus": "play",
         "fern.job": "",
-        "fern.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "fern.line": "Type a name to start a campsite, or return to one you know.",
         "fern.map": "",
         "fern.mode": "enter",
         "fern.news": "",
@@ -24,20 +23,30 @@
         "fern.text": "",
         "fern.threads": "",
         "fern.undo": false,
-        "fern.visitor": "",
+        "fern.visitor": null,
         "forest.fires": 0,
         "forest.over": null,
         "forest.rings": 0
       } },
+    { "do":"press", "as":"fern", "button":"Play",
+      "see": {
+        "fern.dialog": {"id":"opening","text":"What should the forest call you?\nSkip\nContinue\n\nAnyone can see this name, and anyone can use it. Humans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private."},
+        "fern.focus": "visitor"
+      } },
+    { "do":"press", "as":"fern", "button":"Skip",
+      "see": {
+        "fern.dialog": null,
+        "fern.focus": "body"
+      } },
     { "do":"say", "as":"fern", "text":"Mosslight",
       "see": {
-        "fern.focus": "query",
-        "fern.line": "",
-        "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "fern.focus": "text",
+        "fern.job": "The pine campsite",
+        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
         "fern.mode": "say",
+        "fern.placard": "Mosslight",
         "fern.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.send": "",
-        "fern.visitor": null,
+        "fern.send": "Ask",
         "forest.Mosslight.fire": null,
         "forest.Mosslight.last": null,
         "forest.Mosslight.logs": 3,
@@ -45,15 +54,6 @@
         "forest.Mosslight.sequence": null,
         "forest.Mosslight.things": [],
         "fern.posts": ["enter"]
-      } },
-    { "do":"press", "as":"fern", "button":"Enter Mosslight",
-      "see": {
-        "fern.focus": "text",
-        "fern.job": "The pine campsite",
-        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "fern.map": "",
-        "fern.placard": "Mosslight",
-        "fern.send": "Ask"
       } },
     { "do":"say", "as":"fern", "text":"add kindling",
       "see": {
@@ -118,9 +118,8 @@
         "moss.dialog": null,
         "moss.draft": null,
         "moss.focus": "body",
-        "moss.ideas": null,
         "moss.job": "",
-        "moss.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "moss.line": "Tap a light to visit a campsite.\nOr type a name to start a new one, or return to one you know.",
         "moss.map": "",
         "moss.mode": "enter",
         "moss.news": "",
@@ -133,47 +132,25 @@
         "moss.text": "",
         "moss.threads": "",
         "moss.undo": false,
-        "moss.visitor": ""
+        "moss.visitor": null
       } },
     { "do":"say", "as":"moss", "text":"mosslight",
-      "see": {
-        "moss.focus": "query",
-        "moss.line": "",
-        "moss.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "moss.mode": "say",
-        "moss.scene": "Mosslight. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
-        "moss.send": "",
-        "moss.threads": "gold",
-        "moss.visitor": null,
-        "moss.posts": ["enter"]
-      } },
-    { "do":"press", "as":"moss", "button":"Enter Mosslight",
       "see": {
         "moss.focus": "text",
         "moss.job": "The kindling is catching.",
         "moss.line": "The old pines are still.\nThe spirit glows gold. The kindling is catching.\nWhat shall we do?",
-        "moss.map": "",
+        "moss.mode": "say",
         "moss.placard": "Mosslight",
-        "moss.send": "Ask"
+        "moss.scene": "Mosslight. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "moss.send": "Ask",
+        "moss.threads": "gold",
+        "moss.posts": ["enter"]
       } },
     { "do":"reload", "as":"fern",
       "see": {
-        "fern.focus": "query",
-        "fern.job": "",
-        "fern.line": "",
-        "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "fern.placard": "",
-        "fern.send": "",
-        "fern.undo": false
-      } },
-    { "do":"press", "as":"fern", "button":"Enter Mosslight",
-      "see": {
-        "fern.focus": "text",
-        "fern.job": "The kindling is catching.",
+        "fern.focus": "body",
         "fern.line": "Welcome back to Mosslight. The fire’s warm. Come sit with me.",
-        "fern.map": "",
-        "fern.placard": "Mosslight",
-        "fern.send": "Ask"
+        "fern.undo": false
       } }
   ]
 }

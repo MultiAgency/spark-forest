@@ -11,7 +11,7 @@ from pathlib import Path
 from kernel_runtime import start_engine
 from memory_kernel.runtime.api import Runtime, default_registry
 from memory_kernel.runtime.catalogue import parse_catalogue
-from memory_kernel.runtime.constructions import CxnSpec, Standing
+from memory_kernel.runtime.constructions import STAND_IN, CxnSpec, Standing  # STAND_IN: where a lesson is learned
 from memory_kernel.runtime.executor import Turn
 from memory_kernel.runtime.lexicon import Lexicon, QuestionMap
 from memory_kernel.runtime.store import ConstructionStore, load_store

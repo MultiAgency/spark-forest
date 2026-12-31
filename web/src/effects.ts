@@ -1,4 +1,5 @@
 import { spiritCue } from "./campsite.ts";
+import { camera, placed } from "./camera.ts";
 import { hue, lichens, rand, spiritHome } from "./campsite-model.ts";
 import { $, motionPreference } from "./dom.ts";
 import { sound } from "./sound.ts";
@@ -9,25 +10,24 @@ import type { Prompt } from "./conversation.ts";
 // Keep a fixed touch target around the spirit's resting point as it bobs.
 type Home = Pick<Model, "fire" | "things" | "terrain">;
 export function spiritPosition(c: Home) {
-  const view=$("view");
-  const scale=view.clientWidth/390;
-  const [x,y]=$("scene").hasAttribute("data-shy") ? lichens(c.terrain, !view.classList.contains("pixi")).gather
+  const view=$("view"), at=camera(), {scale}=at;
+  const [x,y]=$("scene").hasAttribute("data-shy") ? lichens(c.terrain, !view.classList.contains("pixi"), at).gather
     : spiritHome(c, $("scene").matches(".familiar,.learning"));
-  const top=view.clientHeight-(480-y)*scale;
-  return {scale,left:view.clientWidth/2+(x-195)*scale,
+  const [left,top]=placed(x,y);
+  return {scale,left,
     top:view.classList.contains("pixi") ? Math.max(30*scale,top) : top};
 }
 
 // Lichen grows on more than one tree. A touch on one wakes the rest for a
 // moment, nearest first: the same patches the campsite paints. Nothing is drawn at rest.
-const patches = (home: Home) => lichens(home.terrain, !$("view").classList.contains("pixi")).patches.map(([x,y,,size]) => [x,y,12*size] as const);
+const patches = (home: Home) => lichens(home.terrain, !$("view").classList.contains("pixi"), camera()).patches.map(([x,y,,size]) => [x,y,12*size] as const);
 export function wakeLichen(home: Home) {
   if (document.hidden || motionPreference.matches) return;
   const view=$("view"), {scale,left,top}=spiritPosition(home);
   for (const [x,y,size] of patches(home)) {
     const glow=document.createElement("i");
     glow.className="lichen-glow"; glow.setAttribute("aria-hidden","true");
-    const at=[view.clientWidth/2+(x-195)*scale, view.clientHeight-(480-y)*scale] as const;
+    const at=placed(x,y);
     glow.style.cssText=`left:${at[0]}px;top:${at[1]}px;width:${size*2.2*scale}px;height:${size*2.2*scale}px`;
     view.append(glow);
     const lit=glow.animate([{opacity:0,scale:.4},{opacity:.95,scale:1.15,offset:.3},{opacity:.7,scale:1,offset:.6},{opacity:0,scale:.9}],
@@ -42,7 +42,7 @@ export function flickerLichen(home: Home, color: string) {
   if (document.hidden) return;
   const view=$("view"), {scale,left,top}=spiritPosition(home), tint=hue(color), still=motionPreference.matches;
   const spots: (readonly [x: number, y: number, size: number])[] = [[left,top,30*scale], ...patches(home).map(([x,y,size]) =>
-    [view.clientWidth/2+(x-195)*scale, view.clientHeight-(480-y)*scale, size*2.4*scale] as const)];
+    [...placed(x,y), size*2.4*scale] as const)];
   for (const [x,y,size] of spots) {
     const glow=document.createElement("i");
     glow.className="lichen-glow"; glow.setAttribute("aria-hidden","true");
@@ -151,7 +151,7 @@ function at(e: MouseEvent, target: Element) {
   return e.detail ? [e.clientX, e.clientY] as const : [box.left + box.width / 2, box.top + box.height / 2] as const;
 }
 const PRESSES: readonly (readonly [selector: string, kind: Burst])[] = [
-  ["#picks button:not([aria-expanded]), #steps button, #visit, #borrow, #sendWish", "ember"],
+  ["#picks button, #visit, #borrow, #sendWish", "ember"],
   ["#listen", "spore"],
   ["#undo", "undo"],
 ];

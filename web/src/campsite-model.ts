@@ -82,7 +82,17 @@ const OUTLINED: Readonly<Record<string, Lichens>> = {
   river:LICHENS.meadow!,
   barn:{patches:[[40,300,"crust",1],[140,286,"rosette",1],[100,322,"crust",.8],[60,250,"crust",.8]], gather:[140,286]},
 };
-export const lichens = (terrain: string, vector = false): Lichens => (vector ? OUTLINED[terrain] : undefined) ?? LICHENS[terrain] ?? FRAMED;
+// How the painting stands on this page. See camera.ts.
+export type Stand = { readonly half: number; readonly tuck: number; readonly lean: number };
+const UPRIGHT: Stand = {half:195, tuck:0, lean:0};
+// Lichen goes where its bark goes: the framing trees keep to the page's edges, the barn and the rocks lean partway
+// after them, and the far treeline stays.
+export function lichens(terrain: string, vector = false, {tuck, lean} = UPRIGHT): Lichens {
+  if (vector) return OUTLINED[terrain] ?? LICHENS[terrain] ?? FRAMED;
+  const {patches, gather} = LICHENS[terrain] ?? FRAMED;
+  const moved = (x: number) => x+Math.sign(x-195)*(terrain === "meadow" ? 0 : terrain === "ridge" || (terrain === "barn" && x < 195) ? lean : tuck);
+  return {patches:patches.map(([x, y, kind, size]) => [moved(x), y, kind, size] as const), gather:[moved(gather[0]), gather[1]]};
+}
 // Moonlight on lichen: the spirit's own colour, paler and greyer. Real lichen catches the moon; it never glows.
 export const moonlit = (color: string) => shade(hue(color), .04, -.04);
 // The older, greyer heart of a patch, and the shadow under its lobes.

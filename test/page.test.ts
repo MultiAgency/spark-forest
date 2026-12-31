@@ -14,7 +14,7 @@ test("every element the scripts rely on is in the page, with the tag they expect
       const tag = tags.get(id!);
       assert.ok(tag, `#${id} is missing from index.html`);
       const expected = kind!.replace(/^(HTML|SVG)|Element$/g, "").toLowerCase();
-      const known: Record<string, string> = { div: "div", p: "paragraph", textarea: "textarea", svg: "svg", g: "g" };
+      const known: Record<string, string> = { div: "div", p: "paragraph", h2: "heading", textarea: "textarea", svg: "svg", g: "g" };
       assert.equal(known[tag] ?? tag, expected, `#${id}`);
     }
   }

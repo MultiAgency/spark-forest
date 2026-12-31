@@ -6,7 +6,7 @@ import asyncio
 import hashlib
 import uuid
 from language import concrete, describe, plain
-from world import Change, fire, location, logs
+from world import LICHEN, Change, fire, location, logs
 
 
 def lessons(world):
@@ -14,7 +14,8 @@ def lessons(world):
     return [row for row in world.lessons if not row.get("retired")]
 
 
-def remember(world, mine, form, words, meaning, revisions, mark, agent, visitor=None):
+def remember(world, mine, form, words, meaning, revisions, mark, agent, visitor=None, *, carried=()):
+    """Keep a confirmed lesson, and what each spell woven from it came to mean when it replaced another."""
     with world.lock:
         rows = world.lessons.copy()
         parent = next((r.get("revision") for r in reversed(rows) if not r.get("retired") and r["form"] == form), None)
@@ -24,6 +25,7 @@ def remember(world, mine, form, words, meaning, revisions, mark, agent, visitor=
                          **({"visitor": visitor} if visitor else {}),
                          campsite=mine["name"], title=mine.get("title"),
                          woven_from=[v for k, v in revisions.items() if k != form and v],
+                         **({"carried": list(carried)} if carried else {}),
                          form=form, words=words, meaning=meaning))
         world.put(world.root / "lessons.json", rows)
         world.lessons = rows
@@ -323,6 +325,20 @@ def book(world, ref, live, example, ending):
         if row["forest"] in sealed and title and row.get("title") == title:
             sealed[row["forest"]].setdefault(form, row["words"])
 
+    def changes(form, through):
+        """Every new meaning these words took, given to them directly or through a spell they are woven from."""
+        found = []
+        for row in history:
+            if row["forest"] > through: continue
+            told = dict(who=who(row), where=location(row), forest=row["forest"], after=row["after_issue"])
+            before = editions.get(row.get("previous"))
+            if row["form"] == form and before:
+                found.append(dict(told, was=before["meaning"], meaning=row["meaning"], through=None,
+                                  woven=[c["words"] for c in row.get("carried", [])]))
+            found += [dict(told, was=c["was"], meaning=c["meaning"], through=row["words"], woven=[])
+                      for c in row.get("carried", []) if c["form"] == form]
+        return found
+
     async def entry(form, words, through):
         rows = [r for r in revisions[form] if r["forest"] <= through]
         events = [(n, i) for n, i in uses[form] if n <= through]
@@ -363,7 +379,12 @@ def book(world, ref, live, example, ending):
         origin = first and dict(where=location(first), forest=first["forest"], parents=parents,
                                 meaning=first["meaning"], agent=first["agent"], who=who(first))
         memory = await recall(reader, form, through, editions, art)
-        return dict(words=words, notes=notes, sprig=seed, origin=origin, memory=memory)
+        turned = changes(form, through)
+        meaning = turned[-1]["meaning"] if turned else rows[-1]["meaning"] if rows else None
+        if meaning and "{C}" in form:
+            # A pattern was taught with one color, and takes them all.
+            meaning = next((meaning.replace(f"turn {c}", "turn any color") for c in sorted(LICHEN, key=len, reverse=True) if f"turn {c}" in meaning), meaning)
+        return dict(words=words, meaning=meaning, notes=notes, sprig=seed, origin=origin, memory=memory, changes=turned)
 
     async def compose():
         for c in chapters:

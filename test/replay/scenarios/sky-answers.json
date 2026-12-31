@@ -9,9 +9,8 @@
         "fern.dialog": null,
         "fern.draft": null,
         "fern.focus": "body",
-        "fern.ideas": null,
         "fern.job": "",
-        "fern.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "fern.line": "Type a name to start a campsite, or return to one you know.",
         "fern.map": "",
         "fern.mode": "enter",
         "fern.news": "",
@@ -24,20 +23,20 @@
         "fern.text": "",
         "fern.threads": "",
         "fern.undo": false,
-        "fern.visitor": "",
+        "fern.visitor": null,
         "forest.fires": 0,
         "forest.over": null,
         "forest.rings": 0
       } },
     { "do":"say", "as":"fern", "text":"Ashford",
       "see": {
-        "fern.focus": "query",
-        "fern.line": "",
-        "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "fern.focus": "text",
+        "fern.job": "The pine campsite",
+        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
         "fern.mode": "say",
+        "fern.placard": "Ashford",
         "fern.scene": "Ashford. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.send": "",
-        "fern.visitor": null,
+        "fern.send": "Ask",
         "forest.Ashford.fire": null,
         "forest.Ashford.last": null,
         "forest.Ashford.logs": 3,
@@ -45,15 +44,6 @@
         "forest.Ashford.sequence": null,
         "forest.Ashford.things": [],
         "fern.posts": ["enter"]
-      } },
-    { "do":"press", "as":"fern", "button":"Enter Ashford",
-      "see": {
-        "fern.focus": "text",
-        "fern.job": "The pine campsite",
-        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "fern.map": "",
-        "fern.placard": "Ashford",
-        "fern.send": "Ask"
       } },
     { "do":"say", "as":"fern", "text":"add kindling",
       "see": {
@@ -94,7 +84,7 @@
         "fern.draft": null,
         "fern.focus": "body",
         "fern.job": "The kindling is catching.",
-        "fern.line": "I learned “dewbell”\nThe lichen turned gold.",
+        "fern.line": "I learned “dewbell”\nturn gold\nThe lichen turned gold.",
         "fern.mode": "say",
         "fern.picks": [],
         "fern.scene": "Ashford. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
@@ -112,9 +102,8 @@
         "moss.dialog": null,
         "moss.draft": null,
         "moss.focus": "body",
-        "moss.ideas": null,
         "moss.job": "",
-        "moss.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "moss.line": "Tap a light to visit a campsite.\nOr type a name to start a new one, or return to one you know.",
         "moss.map": "",
         "moss.mode": "enter",
         "moss.news": "",
@@ -127,7 +116,7 @@
         "moss.text": "",
         "moss.threads": "",
         "moss.undo": false,
-        "moss.visitor": ""
+        "moss.visitor": null
       } },
     { "do":"say", "as":"moss", "text":"Birch Hollow",
       "see": {
@@ -137,23 +126,14 @@
         "forest.Birch Hollow.look": "Pale birches lean in to listen.",
         "forest.Birch Hollow.sequence": null,
         "forest.Birch Hollow.things": [],
-        "moss.focus": "query",
-        "moss.line": "",
-        "moss.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "moss.mode": "say",
-        "moss.scene": "Birch Hollow. Pale birches lean in to listen. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "moss.send": "",
-        "moss.visitor": null,
-        "moss.posts": ["enter"]
-      } },
-    { "do":"press", "as":"moss", "button":"Enter Birch Hollow",
-      "see": {
         "moss.focus": "text",
         "moss.job": "The birch campsite",
         "moss.line": "Pale birches lean in to listen.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "moss.map": "",
+        "moss.mode": "say",
         "moss.placard": "Birch Hollow",
-        "moss.send": "Ask"
+        "moss.scene": "Birch Hollow. Pale birches lean in to listen. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
+        "moss.send": "Ask",
+        "moss.posts": ["enter"]
       } },
     { "do":"say", "as":"moss", "text":"add kindling",
       "see": {
@@ -184,7 +164,7 @@
         "forest.Birch Hollow.last": {"id":6,"status":"merged","line":"The lichen turned gold.","undoable":6},
         "forest.Birch Hollow.look": "Pale birches lean in to listen. The spirit glows gold. The kindling is catching.",
         "forest.Birch Hollow.sequence": "add kindling, then spark, then dewbell",
-        "moss.line": "“dewbell”\nThe lichen turned gold.",
+        "moss.line": "“dewbell”\nturn gold\nThe lichen turned gold.",
         "moss.scene": "Birch Hollow. Pale birches lean in to listen. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
         "moss.threads": "gold",
         "moss.posts": ["say"]
@@ -195,9 +175,8 @@
         "wren.dialog": null,
         "wren.draft": null,
         "wren.focus": "body",
-        "wren.ideas": null,
         "wren.job": "",
-        "wren.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "wren.line": "Tap a light to visit a campsite.\nOr type a name to start a new one, or return to one you know.",
         "wren.map": "",
         "wren.mode": "enter",
         "wren.news": "",
@@ -210,7 +189,7 @@
         "wren.text": "",
         "wren.threads": "",
         "wren.undo": false,
-        "wren.visitor": ""
+        "wren.visitor": null
       } },
     { "do":"say", "as":"wren", "text":"Cedar Rise",
       "see": {
@@ -220,23 +199,14 @@
         "forest.Cedar Rise.look": "The stars come low over the meadow.",
         "forest.Cedar Rise.sequence": null,
         "forest.Cedar Rise.things": [],
-        "wren.focus": "query",
-        "wren.line": "",
-        "wren.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "wren.mode": "say",
-        "wren.scene": "Cedar Rise. The stars come low over the meadow. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "wren.send": "",
-        "wren.visitor": null,
-        "wren.posts": ["enter"]
-      } },
-    { "do":"press", "as":"wren", "button":"Enter Cedar Rise",
-      "see": {
         "wren.focus": "text",
         "wren.job": "The meadow",
         "wren.line": "The stars come low over the meadow.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "wren.map": "",
+        "wren.mode": "say",
         "wren.placard": "Cedar Rise",
-        "wren.send": "Ask"
+        "wren.scene": "Cedar Rise. The stars come low over the meadow. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
+        "wren.send": "Ask",
+        "wren.posts": ["enter"]
       } },
     { "do":"say", "as":"wren", "text":"add kindling",
       "see": {
@@ -274,7 +244,7 @@
         "forest.Cedar Rise.sequence": "add kindling, then spark, then dewbell",
         "moss.scene": "Birch Hollow. Pale birches lean in to listen. An aurora ripples overhead. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
         "moss.sky": ["aurora gold"],
-        "wren.line": "“dewbell”\nThe lichen turned gold. The sky remembers it too.",
+        "wren.line": "“dewbell”\nturn gold\nThe lichen turned gold. The sky remembers it too.",
         "wren.scene": "Cedar Rise. The stars come low over the meadow. An aurora ripples overhead. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
         "wren.sky": ["aurora gold"],
         "wren.threads": "gold",
@@ -282,23 +252,9 @@
       } },
     { "do":"reload", "as":"fern",
       "see": {
-        "fern.focus": "query",
-        "fern.job": "",
-        "fern.line": "",
-        "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "fern.news": "",
-        "fern.placard": "",
-        "fern.send": "",
-        "fern.undo": false
-      } },
-    { "do":"press", "as":"fern", "button":"Enter Ashford",
-      "see": {
-        "fern.focus": "text",
-        "fern.job": "The kindling is catching.",
         "fern.line": "Welcome back to Ashford. Look up. The sky is dancing. You turned my lichen gold. I remember the words you used.",
-        "fern.map": "",
-        "fern.placard": "Ashford",
-        "fern.send": "Ask"
+        "fern.news": "",
+        "fern.undo": false
       } },
     { "do":"press", "as":"wren", "button":"Living Chronicle",
       "see": {
@@ -317,9 +273,8 @@
         "rowan.dialog": null,
         "rowan.draft": null,
         "rowan.focus": "body",
-        "rowan.ideas": null,
         "rowan.job": "",
-        "rowan.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "rowan.line": "Tap a light to visit a campsite.\nOr type a name to start a new one, or return to one you know.",
         "rowan.map": "",
         "rowan.mode": "enter",
         "rowan.news": "",
@@ -332,7 +287,7 @@
         "rowan.text": "",
         "rowan.threads": "",
         "rowan.undo": false,
-        "rowan.visitor": ""
+        "rowan.visitor": null
       } },
     { "do":"say", "as":"rowan", "text":"Dunmore",
       "see": {
@@ -342,23 +297,14 @@
         "forest.Dunmore.look": "The river runs cold and loud.",
         "forest.Dunmore.sequence": null,
         "forest.Dunmore.things": [],
-        "rowan.focus": "query",
-        "rowan.line": "",
-        "rowan.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "rowan.mode": "say",
-        "rowan.scene": "Dunmore. The river runs cold and loud. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "rowan.send": "",
-        "rowan.visitor": null,
-        "rowan.posts": ["enter"]
-      } },
-    { "do":"press", "as":"rowan", "button":"Enter Dunmore",
-      "see": {
         "rowan.focus": "text",
         "rowan.job": "The river campsite",
         "rowan.line": "The river runs cold and loud.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "rowan.map": "",
+        "rowan.mode": "say",
         "rowan.placard": "Dunmore",
-        "rowan.send": "Ask"
+        "rowan.scene": "Dunmore. The river runs cold and loud. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
+        "rowan.send": "Ask",
+        "rowan.posts": ["enter"]
       } },
     { "do":"say", "as":"rowan", "text":"add kindling",
       "see": {
@@ -389,7 +335,7 @@
         "forest.Dunmore.last": {"id":12,"status":"merged","line":"The lichen turned gold.","undoable":12},
         "forest.Dunmore.look": "The river runs cold and loud. The spirit glows gold. The kindling is catching.",
         "forest.Dunmore.sequence": "add kindling, then spark, then dewbell",
-        "rowan.line": "“dewbell”\nThe lichen turned gold.",
+        "rowan.line": "“dewbell”\nturn gold\nThe lichen turned gold.",
         "rowan.scene": "Dunmore. The river runs cold and loud. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
         "rowan.threads": "gold",
         "rowan.posts": ["say"]

@@ -1,6 +1,7 @@
 import { Filter, GlProgram, type Texture } from "./pixi.min.mjs";
 import { lichenShadow, lichens, moonlit, rosette, sheerInks } from "./campsite-model.ts";
-import type { Model } from "./campsite-model.ts";
+import type { Model, Stand } from "./campsite-model.ts";
+import { MID, REACH } from "./camera.ts";
 export { campsiteSeed, paperFilter, campsiteWash, campTextures, ribbonWash, raysWash, bloomWash };
 
 type Brush = CanvasRenderingContext2D;
@@ -67,10 +68,17 @@ function paperFilter() {
 
 // The sky, and the land that stands before it on clear paper, so an aurora can hang between the two.
 // The moon is painted with the land: it shines through whatever the sky is doing.
-function campsiteWash(paint: Paint,seed: number,terrain: Model["terrain"]) {
+// High enough to clear the ridges, low enough to clear the controls above it.
+const MOON_Y=118;
+// The land is the same wherever it is seen: a wider page only shows more of it to either side. The trees that frame it
+// are painted apart, to stand at the page's own edges.
+const EAST=MID+REACH, WEST=MID-REACH, SPAN=2*REACH, BROAD=SPAN/390, DEEP=740;
+export const SIDE=[230,800,60] as const;
+const across=(half: number,g: Brush)=>g.translate(half-MID,0);
+function campsiteWash(paint: Paint,seed: number,terrain: Model["terrain"],half: number) {
   const r=washRandom(seed), {sin,PI}=Math;
   let g: Brush;
-  const wash=(fn: () => void)=>paint(390,480,brush=>{ g=brush; fn(); });
+  const wash=(fn: () => void)=>paint(2*half,DEEP,brush=>{ g=brush; across(half,g); fn(); });
   function gradient(y: number,h: number,colors: readonly string[]) {
     const wash=g.createLinearGradient(0,y,0,y+h);
     colors.forEach((color,i)=>wash.addColorStop(i/(colors.length-1),color));
@@ -111,15 +119,15 @@ function campsiteWash(paint: Paint,seed: number,terrain: Model["terrain"]) {
   const sky=wash(()=>{
     // Night, not dusk: deep blue overhead down to the cool haze of moonlight on the far ridges.
     g.fillStyle=gradient(0,194,["#060d26","#16255a","#2c3f7e","#55669e","#7d8bb6"]);
-    g.fillRect(0,0,390,480);
-    for(let i=0;i<120;i++)pool(r()*390,r()*202,12+r()*92,4+r()*39,i%2?"#c3cfff23":"#11133524");
-    for(let i=0;i<160;i++)dot(r()*390,r()*150,r()*.66+.12,"#f9ead0ac");
+    g.fillRect(WEST,0,SPAN,480);
+    for(let i=0;i<120*BROAD;i++)pool(WEST+r()*SPAN,r()*202,12+r()*92,4+r()*39,i%2?"#c3cfff23":"#11133524");
+    for(let i=0;i<160*BROAD;i++)dot(WEST+r()*SPAN,r()*150,r()*.66+.12,"#f9ead0ac");
   });
   const land=wash(()=>{
     const moon=129+81*r();
-    pool(moon,91,75,75,"#b9ccffa0");pool(moon,91,27,27,"#dbe6ffc5");
-    dot(moon,91,11,"#f3f6ff");
-    for(let i=0;i<19;i++)dot(moon+r()*13-6,91+r()*13-6,r()*1.65,"#a9b6da40");
+    pool(moon,MOON_Y,75,75,"#b9ccffa0");pool(moon,MOON_Y,27,27,"#dbe6ffc5");
+    dot(moon,MOON_Y,11,"#f3f6ff");
+    for(let i=0;i<19;i++)dot(moon+r()*13-6,MOON_Y+r()*13-6,r()*1.65,"#a9b6da40");
     // Recursive broken ridgelines, followed by a wash of valley mist.
     function ridge(x: number,y: number,u: number,v: number,roughness: number) {
       if(u-x<1.5){g.lineTo(u,v);return;}
@@ -129,79 +137,81 @@ function campsiteWash(paint: Paint,seed: number,terrain: Model["terrain"]) {
     ["#7776ac","#505d98","#30467c","#233967"].forEach((color,i)=>{
       let y=174+i*29;
       const peak=i%2 ? 73+r()*80 : 224+r()*72;
-      g.beginPath();g.moveTo(0,y);
-      ridge(0,y+7,peak,y-26,57);ridge(peak,y-26,390,y+8,65);
-      g.lineTo(390,360);g.lineTo(0,360);
+      g.beginPath();g.moveTo(WEST,y);
+      ridge(WEST,y+7,peak,y-26,74);ridge(peak,y-26,EAST,y+8,80);
+      g.lineTo(EAST,360);g.lineTo(WEST,360);
       g.fillStyle=gradient(y-24,74,[color,"#a4a8d1",color]);g.fill();
       g.save();g.clip();
-      for(let j=0;j<58;j++){
-        const x=r()*390;
+      for(let j=0;j<58*BROAD;j++){
+        const x=WEST+r()*SPAN;
         g.beginPath();g.moveTo(x,y-42);
         ridge(x,y-42,x+24+r()*62,y+23,24);
         g.lineTo(x+22,y+13);
         g.fillStyle=j%2?"#c9d4f019":"#1a286c1d";g.fill();
       }
       g.restore();
-      for(let j=0;j<15;j++)pool(r()*390,y+18+r()*31,40+r()*80,9+r()*13,"#dfe7ff33");
+      for(let j=0;j<15*BROAD;j++)pool(WEST+r()*SPAN,y+18+r()*31,40+r()*80,9+r()*13,"#dfe7ff33");
     });
     ["#294677","#18375d","#102845"].forEach((color,i)=>{
-      const count=100-i*33;
+      const count=Math.round((100-i*33)*BROAD);
       for(let j=0;j<count;j++){
-        const x=j*390/count+r()*5, h=(18+i*18+r()*26)*(1+Math.abs(x-195)/190);
+        const x=WEST+j*SPAN/count+r()*5, h=(18+i*18+r()*26)*(1+Math.min(1.1,Math.abs(x-MID)/330));
         pine(x,294+i*19+sin(x*.021)*11,h,color);
       }
-      if(i<2) for(let j=0;j<10;j++)pool(r()*390,279+i*16,94,28,"#a0c8e556");
+      if(i<2) for(let j=0;j<10*BROAD;j++)pool(WEST+r()*SPAN,279+i*16,94,28,"#a0c8e556");
     });
     g.fillStyle=gradient(305,175,["#193855","#274352","#172937","#09192a"]);
-    g.beginPath();g.moveTo(-10,302);g.quadraticCurveTo(195,333,400,304);
-    g.lineTo(400,490);g.lineTo(-10,490);g.fill();
-    for(let i=0;i<130;i++)pool(r()*390,319+r()*170,16+r()*71,r()*13+3,i%2?"#081b3080":"#58948930");
-    for(let i=0;i<1600;i++){
-      const x=r()*390,y=319+r()*162;
+    g.beginPath();g.moveTo(WEST,306);g.quadraticCurveTo(MID,331,EAST,307);
+    g.lineTo(EAST,DEEP);g.lineTo(WEST,DEEP);g.fill();
+    for(let i=0;i<330*BROAD;i++)pool(WEST+r()*SPAN,319+r()*(DEEP-319),16+r()*71,r()*13+3,i%2?"#081b3080":"#58948930");
+    for(let i=0;i<4000*BROAD;i++){
+      const x=WEST+r()*SPAN,y=319+r()*(DEEP-319);
       line(x,y,x+r()*9,y-r()*1.4,i%3?"#040f2038":"#a2b49a42",r()+.2);
     }
-    for(let i=0;i<200;i++){
-      const x=r()*390,y=319+r()*24;
+    for(let i=0;i<200*BROAD;i++){
+      const x=WEST+r()*SPAN,y=319+r()*24;
       line(x,y,x-2+r()*6,y-r()*8,"#66969a40",1);
     }
-    // Framing boughs and delicate understory leave the hearth open.
-    for(const side of [-1,1]) {
-      g.save();if(side===-1){g.translate(390,0);g.scale(-1,1);}
-      if(!["meadow","ridge"].includes(terrain)) {
-        pine(56,332,180+r()*72,"#0c223a");
-        pine(12,359,383+r()*60,"#081933");
-        for(let j=0;j<80;j++) {
-          const x=22+r()*68;
-          line(x,303+r()*54,x+12,319+r()*43,"#15375352",1);
-        }
-        for(let j=0;j<5;j++) {
-          const y=j*32-20,end=75+r()*89-j*10;
-          line(0,y,end,y+42,"#081931",5);
-          for(let i=0;i<56;i++) {
-            const x=r()*end, base=y+42*x/end;
-            const depth=(1-x/end)*24+6;
-            line(x,base,x+r()*19,base+depth*r(),"#0a1d34d8",.7+2*r());
-          }
+  });
+  // Framing boughs and delicate understory leave the hearth open. Each side is painted as the left, and turned about.
+  const sides=[-1,1].map(side=>paint(SIDE[0],SIDE[1],brush=>{
+    g=brush;
+    if(side===1){g.translate(SIDE[0],0);g.scale(-1,1);}
+    g.translate(0,SIDE[2]);
+    if(!["meadow","ridge"].includes(terrain)) {
+      pine(56,332,180+r()*72,"#0c223a");
+      // Dense at its heart, so the bright ridges do not show through as chips of light.
+      g.fillStyle="#081933";g.beginPath();g.moveTo(8,-10);g.lineTo(94,340);g.lineTo(-10,350);g.fill();
+      pine(12,359,383+r()*60,"#081933");
+      for(let j=0;j<80;j++) {
+        const x=22+r()*68;
+        line(x,303+r()*54,x+12,319+r()*43,"#15375352",1);
+      }
+      for(let j=0;j<5;j++) {
+        const y=j*32-20,end=75+r()*89-j*10;
+        line(-4,y,end,y+42,"#081931",5);
+        for(let i=0;i<56;i++) {
+          const x=r()*end, base=y+42*x/end;
+          const depth=(1-x/end)*24+6;
+          line(x,base,x+r()*19,base+depth*r(),"#0a1d34d8",.7+2*r());
         }
       }
-      for(let i=0;i<26;i++) {
-        const x=r()*64,y=380+r()*110,h=13+r()*41;
-        const angle=r()*2-1;
-        g.save();g.translate(x,y);g.rotate(angle);
-        line(0,0,0,-h,"#477065",.7);
-        for(let j=1;j<10;j++)for(const d of [-1,1]){
-          const w=sin(j*PI/10)*h*.16;
-          line(0,-h*j/10,d*w,-h*j/10-w*.73,i%3?"#346166":"#186064",1.5);
-        }
-        if(i%4===0)dot(0,-h,1+r(),"#dfc28c");
-        g.restore();
+    }
+    for(let i=0;i<72;i++) {
+      const x=r()*64,y=380+r()*350,h=13+r()*41;
+      const angle=r()*2-1;
+      g.save();g.translate(x,y);g.rotate(angle);
+      line(0,0,0,-h,"#477065",.7);
+      for(let j=1;j<10;j++)for(const d of [-1,1]){
+        const w=sin(j*PI/10)*h*.16;
+        line(0,-h*j/10,d*w,-h*j/10-w*.73,i%3?"#346166":"#186064",1.5);
       }
+      if(i%4===0)dot(0,-h,1+r(),"#dfc28c");
       g.restore();
     }
-    // The trunks reach the top of the painting, including the extra sky on tall phones.
-    if(terrain==="birch") birches(g,washRandom(seed+3));
-  });
-  return {sky,land};
+    if(terrain==="birch") birches(g,washRandom(seed+3+side),side);
+  }));
+  return {sky,land,sides};
 }
 
 // One ribbon of the unfurled spirit laid out flat: fine rays standing on a hem ruffled like its lichen.
@@ -348,10 +358,11 @@ function brushes(g: Brush) {
 
 // The lichen the spirit is before a fire is lit, in moonlight: pale crusts with dark fruiting specks, small ruffled
 // rosettes, and old man's beard hanging in fine strands. All in the spirit's colour at this campsite, and none of it glows.
-export function lichenPatches(paint: Paint,c: Model) {
+export function lichenPatches(paint: Paint,c: Model,at: Stand) {
   const r=washRandom(campsiteSeed(c.name)+11), ink=moonlit(c.lichen), dark=lichenShadow(c.lichen), {PI}=Math;
-  return paint(390,480,g=>{
-    for(const [x,y,kind,size] of lichens(c.terrain).patches) {
+  return paint(2*at.half,480,g=>{
+    across(at.half,g);
+    for(const [x,y,kind,size] of lichens(c.terrain,false,at).patches) {
       g.save(); g.translate(x,y); g.scale(size,size);
       if(kind==="crust") {
         // A flat, mottled skin stretched along the bark, greyer at its heart.
@@ -424,14 +435,14 @@ export function lichenTexture(paint: Paint,c: Model) {
   });
 }
 
-function birches(g: Brush,r: () => number) {
+function birches(g: Brush,r: () => number,side: number) {
   const {oval,line}=brushes(g);
-  for(const [x,w] of [[19,24],[59,11],[334,14],[374,22]] as const) {
+  for(const [x,w] of side<0 ? [[19,24],[59,11]] as const : [[16,22],[56,14]] as const) {
     const bark=g.createLinearGradient(x-w/2,0,x+w/2,0);
     bark.addColorStop(0,"#344667"); bark.addColorStop(.6,"#a7b6c8"); bark.addColorStop(1,"#657388");
-    g.fillStyle=bark; g.fillRect(x-w/2,0,w,338);
-    for(let i=0;i<60;i++){
-      const y=r()*336;
+    g.fillStyle=bark; g.fillRect(x-w/2,-SIDE[2],w,338+SIDE[2]);
+    for(let i=0;i<70;i++){
+      const y=r()*(336+SIDE[2])-SIDE[2];
       line(x-w/2+r()*w*.45,y,x+r()*w*.47,y-r()*3,"#152741aa",.4+r()*2);
     }
     oval(x,338,w*.85,4,"#102338");
@@ -500,10 +511,10 @@ function barn(g: Brush,seed: number) {
 
 // What the fire's light falls on, painted as light alone so that it can rise and sink with the fire. The boards nearest
 // the fire take the most, and it is their own red that comes back.
-function barnWarmth(g: Brush,seed: number) {
+function barnWarmth(g: Brush,seed: number,lean: number) {
   const r=washRandom(seed+37), {shape,line}=brushes(g), wall=new Path2D(BARN.wall), [dx,dy,dw,dh]=BARN.door;
   g.save(); g.clip(wall);
-  const light=g.createRadialGradient(205,402,30,205,402,250);
+  const light=g.createRadialGradient(205+lean,402,30,205+lean,402,250);
   light.addColorStop(0,"#ff9a52e0"); light.addColorStop(.35,"#e8603aa8"); light.addColorStop(.7,"#b8382e4a"); light.addColorStop(1,"#b8382e00");
   g.fillStyle=light; g.fillRect(0,130,190,220);
   // Each board throws a thin shadow on the next, and the eaves keep the top of the wall dark.
@@ -566,7 +577,7 @@ export function nearStones(paint: Paint,seed: number,warm: boolean) {
 
 // A slow river by moonlight: dark water, the far bank's shadow lying on it, the sky's pale streaks, and the moon's
 // path broken across the ripples below the moon.
-const RIVER="M-10 313Q100 293 201 312T400 308V345Q310 329 200 346T-10 353Z", MOON_X=204;
+const RIVER="M-320 316Q-150 330 -10 313Q100 293 201 312T400 308Q560 290 710 314V352Q560 334 400 345Q310 329 200 346T-10 353Q-150 340 -320 354Z", MOON_X=204;
 function river(g: Brush,seed: number) {
   const r=washRandom(seed+3), {line}=brushes(g), bed=new Path2D(RIVER);
   for(let i=0;i<4;i++) {
@@ -575,19 +586,19 @@ function river(g: Brush,seed: number) {
   g.save(); g.clip(bed);
   const depth=g.createLinearGradient(0,296,0,352);
   depth.addColorStop(0,"#0a1730d0"); depth.addColorStop(.3,"#2f4f7c30"); depth.addColorStop(.75,"#3f659040"); depth.addColorStop(1,"#0b1a33b0");
-  g.fillStyle=depth; g.fillRect(-10,290,410,66);
+  g.fillStyle=depth; g.fillRect(WEST-20,290,SPAN+40,66);
   // The trees on the far bank stand upside down in it, smeared by the current.
-  for(let i=0;i<34;i++) {
-    const x=r()*390, top=302+r()*5, long=7+r()*13, sway=(r()-.5)*5;
+  for(let i=0;i<34*BROAD;i++) {
+    const x=WEST+r()*SPAN, top=302+r()*5, long=7+r()*13, sway=(r()-.5)*5;
     g.beginPath(); g.moveTo(x,top); g.quadraticCurveTo(x+sway,top+long*.5,x-sway*.6,top+long);
     g.strokeStyle="#07122a34"; g.lineWidth=3+r()*7; g.stroke();
   }
   const skylight=g.createLinearGradient(0,312,0,344);
   skylight.addColorStop(0,"#8c9fd800"); skylight.addColorStop(.5,"#8c9fd866"); skylight.addColorStop(1,"#8c9fd800");
-  g.fillStyle=skylight; g.fillRect(-10,310,410,36);
+  g.fillStyle=skylight; g.fillRect(WEST-20,310,SPAN+40,36);
   // Long level ripples, a dark trough under each pale crest: the mark that says water at a glance.
-  for(let i=0;i<90;i++) {
-    const x=r()*390-10, y=311+r()*35, long=10+r()*38, tilt=r()*1.4, wide=.6+r()*1;
+  for(let i=0;i<90*BROAD;i++) {
+    const x=WEST+r()*SPAN, y=311+r()*35, long=10+r()*38, tilt=r()*1.4, wide=.6+r()*1;
     line(x,y+1.5,x+long,y+1.5-tilt,"#060f2440",wide+.4);
     line(x,y,x+long,y-tilt,i%3?"#8fb0dc5c":"#ccd6fa78",wide);
   }
@@ -597,8 +608,8 @@ function river(g: Brush,seed: number) {
   }
   g.restore();
   // Both banks: a dark wet edge, and grass leaning over the near one.
-  for(let i=0;i<130;i++) {
-    const x=r()*400-5, far=i%3===0, y=far ? 304+8*Math.sin(x*.017+1.2)+r()*5 : 345+5*Math.sin(x*.02+.4)+r()*8;
+  for(let i=0;i<130*BROAD;i++) {
+    const x=WEST+r()*SPAN, far=i%3===0, y=far ? 304+8*Math.sin(x*.017+1.2)+r()*5 : 345+5*Math.sin(x*.02+.4)+r()*8;
     line(x,y,x-2+r()*5,y-(far?3:6)-r()*(far?4:10),i%4?"#0f2a3ad8":"#4f8086a0",.8+r()*.6);
   }
 }
@@ -613,13 +624,14 @@ function riverWarmth(g: Brush,seed: number) {
   g.restore();
 }
 // And the sky: pale streaks all across it, for an unfurled spirit to colour.
-export function riverSheen(paint: Paint,seed: number) {
+export function riverSheen(paint: Paint,seed: number,half: number) {
   const r=washRandom(seed+43);
-  return paint(390,480,g=>{
+  return paint(2*half,480,g=>{
     const {line}=brushes(g);
+    across(half,g);
     g.save(); g.clip(new Path2D(RIVER));
-    for(let i=0;i<120;i++) {
-      const x=r()*390, y=306+r()*40, long=8+r()*36;
+    for(let i=0;i<120*BROAD;i++) {
+      const x=WEST+r()*SPAN, y=306+r()*40, long=8+r()*36;
       line(x,y,x+long,y-r()*1.2,"#ffffff"+Math.round(30+110*r()*(1-(y-306)/60)).toString(16).padStart(2,"0"),.6+r()*1.2);
     }
     g.restore();
@@ -630,8 +642,8 @@ export function riverSheen(paint: Paint,seed: number) {
 // there is, and the face behind it stays in shadow.
 type Outcrop={readonly rim: readonly (readonly [number,number])[]; readonly open: 1 | -1};
 const OUTCROPS: readonly Outcrop[]=[
-  {open:1, rim:[[-12,336],[-12,268],[4,250],[22,244],[36,216],[52,214],[62,240],[80,250],[92,232],[108,236],[118,262],[134,290],[150,336]]},
-  {open:-1, rim:[[272,336],[290,300],[304,286],[316,250],[330,246],[342,270],[356,280],[370,254],[388,238],[402,236],[402,336]]}];
+  {open:1, rim:[[-160,336],[-160,280],[-118,252],[-84,262],[-46,238],[-12,268],[4,250],[22,244],[36,216],[52,214],[62,240],[80,250],[92,232],[108,236],[118,262],[134,290],[150,336]]},
+  {open:-1, rim:[[272,336],[290,300],[304,286],[316,250],[330,246],[342,270],[356,280],[370,254],[388,238],[402,236],[436,262],[470,240],[512,256],[550,284],[550,336]]}];
 function crag(rim: Outcrop["rim"],r: () => number) {
   const path=new Path2D();
   rim.forEach(([x,y],i)=>{
@@ -645,12 +657,12 @@ function crag(rim: Outcrop["rim"],r: () => number) {
   path.closePath();
   return path;
 }
-function rocks(g: Brush,seed: number,warm: boolean) {
+function rocks(g: Brush,seed: number,warm: boolean,lean: number) {
   const r=washRandom(seed+3), s=washRandom(seed+47), {line}=brushes(g);
   const alpha=(a: number)=>Math.round(255*Math.max(0,Math.min(1,a))).toString(16).padStart(2,"0");
   for(const {rim,open} of OUTCROPS) {
     const body=crag(rim,r);
-    g.save();
+    g.save(); g.translate(-open*lean,0);
     if(!warm) for(let i=0;i<4;i++) {
       g.save(); g.translate((s()-.5)*2.2,(s()-.5)*1.8); g.globalAlpha=.45; g.fillStyle="#1b2640"; g.fill(body); g.restore();
     }
@@ -658,7 +670,7 @@ function rocks(g: Brush,seed: number,warm: boolean) {
     if(!warm) {
       const settle=g.createLinearGradient(0,210,0,336);
       settle.addColorStop(0,"#3a4a7060"); settle.addColorStop(1,"#080e2280");
-      g.fillStyle=settle; g.fillRect(-20,200,430,140);
+      g.fillStyle=settle; g.fillRect(-180,200,750,140);
     }
     // A fracture wanders down from the skyline, and the rock steps back along it.
     for(const [vx,vy] of rim.filter(([,y],i)=>y<300 && i%2===1)) {
@@ -669,7 +681,7 @@ function rocks(g: Brush,seed: number,warm: boolean) {
           const u=s(), fx=x+(nx-x)*u, fy=y+(ny-y)*u, reach=open*(4+s()*15), drop=(s()-.2)*9, wide=1.5+s()*4.5;
           if(warm) {
             // Stone takes firelight only on the faces turned toward the hearth, and less with every step away.
-            const near=1-Math.hypot(fx-195,fy-404)/215;
+            const near=1-Math.hypot(fx-open*lean-MID,fy-404)/215;
             if(fy>250 && near>0) line(fx,fy,fx+reach,fy+drop,"#ff9c5c"+alpha(.5*near*s()),wide);
           } else {
             line(fx,fy,fx+reach,fy+drop,"#8d98c8"+alpha(.07+.3*s()*(1-(fy-210)/190)),wide);
@@ -684,7 +696,7 @@ function rocks(g: Brush,seed: number,warm: boolean) {
   }
   // Grass where the rock meets the ground.
   if(!warm) for(let i=0;i<120;i++) {
-    const left=i%2===0, x=left ? -8+s()*160 : 270+s()*132, y=330+s()*8;
+    const left=i%2===0, x=left ? -8-lean+s()*160 : 270+lean+s()*132, y=330+s()*8;
     line(x,y,x-2+s()*5,y-4-s()*9,i%3?"#10293ad0":"#4f7f86a0",.8+s()*.6);
   }
 }
@@ -693,8 +705,8 @@ function rocks(g: Brush,seed: number,warm: boolean) {
 function meadow(g: Brush,seed: number,warm: boolean) {
   const r=washRandom(seed+3), {oval}=brushes(g);
   g.lineCap="round";
-  for(let i=0;i<120;i++) {
-    const depth=r(), x=r()*390, y=324+depth*46, tall=9+depth*17, blades=4+Math.floor(r()*5);
+  for(let i=0;i<120*BROAD;i++) {
+    const depth=r(), x=WEST+r()*SPAN, y=324+depth*46, tall=9+depth*17, blades=4+Math.floor(r()*5);
     const glow=Math.max(0,1-Math.hypot(x-195,(y-404)*1.6)/190);
     for(let k=0;k<blades;k++) {
       const lean=(r()-.5)*(10+tall*.9), h=tall*(.55+r()*.6), bx=x+(r()-.5)*7, seedHead=r()<.17, shade=r();
@@ -710,13 +722,13 @@ function meadow(g: Brush,seed: number,warm: boolean) {
   }
 }
 
-function landmark(g: Brush,c: Model,seed: number) {
+function landmark(g: Brush,c: Model,seed: number,lean: number) {
   const {oval}=brushes(g);
   if(c.terrain==="river") river(g,seed);
-  else if(c.terrain==="barn") barn(g,seed);
+  else if(c.terrain==="barn") { g.save(); g.translate(-lean,0); barn(g,seed); g.restore(); }
   else if(c.terrain==="meadow") meadow(g,seed,false);
   else if(c.terrain==="ridge") {
-    rocks(g,seed,false);
+    rocks(g,seed,false,lean);
     for(let i=0;i<c.distant;i++) {
       const x=130+i*17,y=306-i%3*5;
       oval(x,y,9,8,"#ffad5036"); oval(x,y,2.2,2.2,"#ffbb77");
@@ -724,18 +736,20 @@ function landmark(g: Brush,c: Model,seed: number) {
   }
 }
 
-export function surroundings(paint: Paint,c: Model,seed: number) {
-  return paint(390,480,g=>{
-    landmark(g,c,seed);
+export function surroundings(paint: Paint,c: Model,seed: number,{half,lean}: Stand) {
+  return paint(2*half,480,g=>{
+    across(half,g);
+    landmark(g,c,seed,lean);
     furnish(g,c,seed);
   });
 }
 // The firelight on the surroundings: on the far stones, and on whatever stands at this campsite.
-export function warmth(paint: Paint,c: Model,seed: number) {
-  return paint(390,480,g=>{
-    if(c.terrain==="barn") barnWarmth(g,seed);
+export function warmth(paint: Paint,c: Model,seed: number,{half,lean}: Stand) {
+  return paint(2*half,480,g=>{
+    across(half,g);
+    if(c.terrain==="barn") { g.save(); g.translate(-lean,0); barnWarmth(g,seed,lean); g.restore(); }
     else if(c.terrain==="river") riverWarmth(g,seed);
-    else if(c.terrain==="ridge") rocks(g,seed,true);
+    else if(c.terrain==="ridge") rocks(g,seed,true,lean);
     else if(c.terrain==="meadow") meadow(g,seed,true);
     if(c.things.includes("fire pit")) stones(g,seed,false,true);
   });

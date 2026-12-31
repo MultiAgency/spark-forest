@@ -2,6 +2,8 @@
 // The forest's map is a layer of the same stage, so it shares the paper and the firelight,
 // and a visitor comes down out of it into their campsite.
 import { Application, BlurFilter, Container, Graphics, GraphicsContext, GraphicsPath, Sprite as PixiImage, Texture, isWebGLSupported } from "./pixi.min.mjs";
+import { $ } from "./dom.ts";
+import { camera, FOOT, MID, REACH } from "./camera.ts";
 import { nursery } from "./canopy.ts";
 import { paperFilter } from "./procedural.ts";
 import { watercolor } from "./watercolor.ts";
@@ -28,7 +30,10 @@ export async function createGrove(fallback: (error: unknown) => void) {
   app.ticker.maxFPS = 40;
   const stage = app.stage.addChild(new Container());
   const paper = paperFilter();
-  const camp = stage.addChild(new Container()), chart = stage.addChild(new Container());
+  // The camp is framed by the page and the map by #view, which it never leaves.
+  const camp = stage.addChild(new Container()), pane = stage.addChild(new Container()), chart = pane.addChild(new Container());
+  const sill = stage.addChild(new Graphics());
+  pane.mask = sill;
   // The canvas is clear so the map can lie straight on the page. The camp brings its own night.
   const ground = camp.addChild(new Graphics());
   const group = (parent=camp) => parent.addChild(new Container());
@@ -72,12 +77,12 @@ export async function createGrove(fallback: (error: unknown) => void) {
     s.alpha = alpha; s.blendMode = "add";
     return s;
   }
-  const starsInSky = Array.from({length:80},(_,i)=>{
+  const starsInSky = Array.from({length:180},(_,i)=>{
     const r=i%7===0?2.4:1.35;
-    return addImage(stars,point,random()*390,random()*171,r,r,0xfff7de);
+    return addImage(stars,point,195+(random()-.5)*1000,random()*171,r,r,0xfff7de);
   });
   const mists = Array.from({length:7},(_,i)=>
-    shine(mist,0,235+i*10,240+random()*100,26+random()*46,0x9cbeff,.18));
+    shine(mist,0,235+i*10,420+random()*200,26+random()*46,0x9cbeff,.18));
   const embers=shine(light,195,414,215,54,0xff3d08);
   const pool=shine(light,195,414,470,144,0xff9e32);
   const bloom=shine(light,195,375,340,325,0xff7021);
@@ -148,7 +153,7 @@ export async function createGrove(fallback: (error: unknown) => void) {
     echo(spirit, cues.echo, cues.reduced);
 
     starsInSky.forEach((s,i)=>s.alpha=.52+.4*sin(i*19+t*(1+i%3*.4)));
-    mists.forEach((s,i)=>s.x=38+i*51+sin(t*.16+i*5)*55);
+    mists.forEach((s,i)=>s.x=-240+i*145+sin(t*.16+i*5)*55);
 
     // Once the flames die down, keep the light close to the coals.
     embers.alpha=pulse*(low ? 2.6 : .83);
@@ -243,13 +248,18 @@ export async function createGrove(fallback: (error: unknown) => void) {
     const {clientWidth:w,clientHeight:h} = canvas;
     if (!w || !h || destroyed) return;
     app.renderer.resize(w,h,resolution());
-    const scale = w/390;
-    painting.resize(h/scale);
-    ground.clear().rect(0,480-h/scale,390,h/scale).fill(0x061127);
-    survey.fit(h/scale);
-    backdrop.scale.set(Math.max(1,h/(480*scale)));
-    stage.scale.set(scale);
-    stage.position.set(0,h-480*scale);
+    const at = camera(), up = at.tall+480-FOOT;
+    painting.resize(up,at);
+    if (c) painting.select(c);
+    ground.clear().rect(MID-REACH,480-up,2*REACH,at.high/at.scale+60).fill(0x061127);
+    backdrop.scale.set(Math.max(1,up/480));
+    camp.scale.set(at.scale);
+    camp.position.set(at.x-MID*at.scale,at.foot-FOOT*at.scale);
+    const unit = at.width/390;
+    survey.fit(at.height/unit);
+    pane.scale.set(unit);
+    pane.position.set(at.left,at.foot-480*unit);
+    sill.clear().rect(at.left,at.top,at.width,at.height).fill(0xffffff);
     sync();
   }
   function onResize() {
@@ -257,6 +267,7 @@ export async function createGrove(fallback: (error: unknown) => void) {
   }
   const observer = new ResizeObserver(onResize);
   observer.observe(canvas);
+  observer.observe($("view"));
   // Moving between displays can leave the CSS size unchanged. Watch the
   // actual density even above the cap, so a later move back is detected.
   let density: MediaQueryList;

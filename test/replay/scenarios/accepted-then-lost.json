@@ -9,9 +9,8 @@
         "fern.dialog": null,
         "fern.draft": null,
         "fern.focus": "body",
-        "fern.ideas": null,
         "fern.job": "",
-        "fern.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "fern.line": "Type a name to start a campsite, or return to one you know.",
         "fern.map": "",
         "fern.mode": "enter",
         "fern.news": "",
@@ -24,20 +23,20 @@
         "fern.text": "",
         "fern.threads": "",
         "fern.undo": false,
-        "fern.visitor": "",
+        "fern.visitor": null,
         "forest.fires": 0,
         "forest.over": null,
         "forest.rings": 0
       } },
     { "do":"say", "as":"fern", "text":"Mosslight",
       "see": {
-        "fern.focus": "query",
-        "fern.line": "",
-        "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "fern.focus": "text",
+        "fern.job": "The pine campsite",
+        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
         "fern.mode": "say",
+        "fern.placard": "Mosslight",
         "fern.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.send": "",
-        "fern.visitor": null,
+        "fern.send": "Ask",
         "forest.Mosslight.fire": null,
         "forest.Mosslight.last": null,
         "forest.Mosslight.logs": 3,
@@ -45,15 +44,6 @@
         "forest.Mosslight.sequence": null,
         "forest.Mosslight.things": [],
         "fern.posts": ["enter"]
-      } },
-    { "do":"press", "as":"fern", "button":"Enter Mosslight",
-      "see": {
-        "fern.focus": "text",
-        "fern.job": "The pine campsite",
-        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "fern.map": "",
-        "fern.placard": "Mosslight",
-        "fern.send": "Ask"
       } },
     { "do":"say", "as":"fern", "text":"add kindling",
       "see": {
@@ -110,27 +100,13 @@
         "fern.job": "",
         "fern.line": "I lost the reply. Check the campsite before trying again.",
         "fern.mode": "teach",
-        "fern.picks": ["Ideas","Cancel"],
+        "fern.picks": ["Cancel"],
         "fern.send": "Review",
         "fern.text": "turn gold"
       } },
     { "do":"reload", "as":"fern",
       "see": {
-        "fern.focus": "query",
-        "fern.line": "",
-        "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "fern.picks": [],
-        "fern.placard": "",
-        "fern.send": ""
-      } },
-    { "do":"press", "as":"fern", "button":"Enter Mosslight",
-      "see": {
-        "fern.focus": "text",
-        "fern.line": "You were teaching me “forest feast”. You can edit the meaning before review.",
-        "fern.map": "",
-        "fern.picks": ["Ideas","Cancel"],
-        "fern.placard": "Mosslight",
-        "fern.send": "Review"
+        "fern.line": "You were teaching me “forest feast”. You can edit the meaning before review."
       } },
     { "do":"press", "as":"fern", "button":"Cancel",
       "see": {
@@ -157,7 +133,7 @@
       } },
     { "do":"say", "as":"fern", "text":"forest feast",
       "see": {
-        "fern.line": "“forest feast”\nThe lichen turned gold.",
+        "fern.line": "“forest feast”\nturn gold\nThe lichen turned gold.",
         "fern.scene": "Mosslight. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
         "fern.threads": "gold",
         "forest.Mosslight.last": {"id":5,"status":"merged","line":"The lichen turned gold.","undoable":5},

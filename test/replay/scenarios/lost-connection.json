@@ -9,9 +9,8 @@
         "fern.dialog": null,
         "fern.draft": null,
         "fern.focus": "body",
-        "fern.ideas": null,
         "fern.job": "",
-        "fern.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "fern.line": "Type a name to start a campsite, or return to one you know.",
         "fern.map": "",
         "fern.mode": "enter",
         "fern.news": "",
@@ -24,20 +23,20 @@
         "fern.text": "",
         "fern.threads": "",
         "fern.undo": false,
-        "fern.visitor": "",
+        "fern.visitor": null,
         "forest.fires": 0,
         "forest.over": null,
         "forest.rings": 0
       } },
     { "do":"say", "as":"fern", "text":"Fern",
       "see": {
-        "fern.focus": "query",
-        "fern.line": "",
-        "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "fern.focus": "text",
+        "fern.job": "The pine campsite",
+        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
         "fern.mode": "say",
+        "fern.placard": "Fern",
         "fern.scene": "Fern. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.send": "",
-        "fern.visitor": null,
+        "fern.send": "Ask",
         "forest.Fern.fire": null,
         "forest.Fern.last": null,
         "forest.Fern.logs": 3,
@@ -45,15 +44,6 @@
         "forest.Fern.sequence": null,
         "forest.Fern.things": [],
         "fern.posts": ["enter"]
-      } },
-    { "do":"press", "as":"fern", "button":"Enter Fern",
-      "see": {
-        "fern.focus": "text",
-        "fern.job": "The pine campsite",
-        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "fern.map": "",
-        "fern.placard": "Fern",
-        "fern.send": "Ask"
       } },
     { "do":"say", "as":"fern", "text":"add kindling",
       "see": {
@@ -127,9 +117,8 @@
         "moss.dialog": null,
         "moss.draft": null,
         "moss.focus": "body",
-        "moss.ideas": null,
         "moss.job": "",
-        "moss.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "moss.line": "Tap a light to visit a campsite.\nOr type a name to start a new one, or return to one you know.",
         "moss.map": "",
         "moss.mode": "enter",
         "moss.news": "",
@@ -142,27 +131,18 @@
         "moss.text": "",
         "moss.threads": "",
         "moss.undo": false,
-        "moss.visitor": ""
+        "moss.visitor": null
       } },
     { "do":"say", "as":"moss", "text":"Fern",
-      "see": {
-        "moss.focus": "query",
-        "moss.line": "",
-        "moss.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "moss.mode": "say",
-        "moss.scene": "Fern. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
-        "moss.send": "",
-        "moss.visitor": null,
-        "moss.posts": ["enter"]
-      } },
-    { "do":"press", "as":"moss", "button":"Enter Fern",
       "see": {
         "moss.focus": "text",
         "moss.job": "The kindling is catching.",
         "moss.line": "The old pines are still.\nThe kindling is catching.\nWhat shall we do?",
-        "moss.map": "",
+        "moss.mode": "say",
         "moss.placard": "Fern",
-        "moss.send": "Ask"
+        "moss.scene": "Fern. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "moss.send": "Ask",
+        "moss.posts": ["enter"]
       } },
     { "do":"say", "as":"moss", "text":"add log",
       "see": {

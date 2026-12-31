@@ -119,7 +119,7 @@ class Handler(BaseHTTPRequestHandler):
             filename, mime = ASSETS.get(url.path, ASSETS["/"])
             if mime == "text/javascript" and "gzip" in self.headers.get("Accept-Encoding", "").replace(",", " ").split():
                 return self.reply(200, module(filename), mime + "; charset=utf-8", compressed=True)
-            return self.reply(200, (WEB / filename).read_bytes(), mime + "; charset=utf-8")
+            return self.reply(200, (WEB / filename).read_bytes(), mime + "; charset=utf-8" * mime.startswith("text/"))
         if not self.check_visibility(): return
         query = parse_qs(url.query)
         mark = query.get("at", [""])[0]

@@ -4,10 +4,14 @@
 
 ## Find a campsite by name
 
-On the opening screen, **Visitor name** is optional. **Campsite name** tells
-the forest which place to open. Entering a new name creates a shared campsite
+The first time a browser visits, **Play** leads to one question: what the forest
+should call you. **Skip** is a fine answer. If you give a name, you can change it on the
+map whenever you choose a campsite. A link to a campsite asks the same question, then
+goes there. After that, the game opens at the campsite you were last in.
+
+**Campsite name** tells the forest which place to open. Entering a new name creates a shared campsite
 right away. To pick its location, tap open ground first. An existing name
-always leads to its campsite. Tap your circle or choose **Enter** to go in.
+always leads to its campsite. Open **Map** to see where it lies.
 You can also follow a distant fire to a campsite whose name you don’t know: tap its light. When someone puts a
 fire out, tapping the fireflies over it takes you there too, for the ten minutes they stay. If the light has gone before
 you get there, you stay where you are.
@@ -133,6 +137,10 @@ Want to build on someone’s spell? There are two ways to teach the same thing.
 - **Follow the original.** Say “Silver dusk means moonlichen, then add log”. The book shows that it was woven from “moonlichen”, and its flower keeps the same stem.
 - **Keep your version.** Say “Silver dusk means add kindling, then spark, then turn silver, then add log”. It does the same thing, with no link to “moonlichen”.
 
+Try a spell you know with another color on the end, such as “moonlichen teal”. Agree once, and every color works.
+
+You can also give a phrase a new meaning. Say “Moonlichen means …” again. The spirit tells you what the words mean now and which spells would change with them. The book remembers who changed them.
+
 Both choices keep the original available. The new phrase is shared too.
 The same pattern works with useful routines such as “add kindling, then spark, then add log”.
 
@@ -141,10 +149,9 @@ The same pattern works with useful routines such as “add kindling, then spark,
 The lichen spirit keeps to a tree until a fire is lit, then comes out beside it.
 Tap it to hear what it sees. Listening spends nothing.
 Ask “Is there a fire here?” or “What do you see?” The answer follows the campsite.
-Ask “What can we do?” or open **Ideas** in the campsite. Tap steps in order
-to add them to your draft. Nothing happens until you send it.
-**Ideas** also helps when the spirit asks you to teach a spell. Choose “add kindling”
-and “spark” for “light a fire”, or include a spell you know by typing its name.
+Stuck? Ask “What can we do?” for one hint.
+When the spirit asks what a spell means, say the steps in order, such as “add kindling, then spark”.
+You can include a spell you know by its name.
 
 Each recorded expression grows a little flower in **Spells**. A woven phrase
 inherits its first recorded ancestor’s stem and leaves, with a new bloom and a side bud.

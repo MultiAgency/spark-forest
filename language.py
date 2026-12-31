@@ -204,7 +204,7 @@ def fire_advice(question, mine):
         return "The kindling is ready. We could spark it."
     if heat == "cold":
         return "The ashes are cold. We could add kindling."
-    return "We could add kindling. You’ll find those words in Ideas."
+    return "We could add kindling."
 
 
 # Every plain way to ask for what the spirit offers when it does not know: "I can tell you what I see here."
@@ -229,7 +229,7 @@ def conversation(text, *, mine=None, observation=None, about=None):
         return "A little taller since the rain. How good to see you."
     if re.fullmatch(r"how (?:do|can) (?:i|we) (?:teach(?: you)?(?: a (?:new )?spell)?|"
                     r"(?:make|create|invent) a (?:new )?spell)", line):
-        return "Whisper a name and what it means, like “dewbell means turn yellow”. Ideas can help you choose the steps."
+        return "Whisper a name and what it means, like “dewbell means turn yellow”."
     if re.fullmatch(r"how (?:do|can) (?:i|we) (?:build on|add to|adapt|weave) "
                     r"(?:(?:their|this|that|another|a) (?:spell|phrase)|(?:their|those) words)", line):
         # Give a whole lesson as the example. Quoting just the steps could invite a cast.
@@ -240,9 +240,10 @@ def conversation(text, *, mine=None, observation=None, about=None):
                 "The book will show the words yours was woven from.")
     if re.fullmatch(r"(?:any |show me (?:some )?|give me (?:some )?)?ideas|"
                     r"what (?:can|shall|could|should) (?:we|i) do(?: here| next)?", line):
-        return f"Shall we {next_step(mine)}? Open Ideas to see what else we could do."
+        return (f"You could try “{next_step(mine)}”." +
+                (" Or make up a word, and tell me what it means." if mine and fire(mine) in LIT else ""))
     if line in ("help", "what can you do", "what do you know", "how do i play"):
-        return "Tell me what you’d like to change here, or open Ideas. If we like what happens, we can give it a name."
+        return "Tell me what you’d like to change here. If we like what happens, we can give it a name."
     if line in ("yes", "no", "okay", "ok", "great", "oh", "nice", "beautiful") or line.startswith("that's "):
         return "I’m listening."
     if mine:
@@ -333,15 +334,27 @@ def portable(text, mine):
     return text.removesuffix(place) + "{P}" if text.endswith(" " + place) else text
 
 
-def split(text):
-    """Split one level of a compound request. Carry the preceding verb over to bare objects."""
+STEP = re.compile(r"\s*(?:;|,|\.|\bthen\b)\s*(?:and |then )*")  # always between steps, where “and” can also be inside a name
+
+
+def joined(phrases):
+    """The taught names that have an “and” of their own, longest first."""
+    names = {p["form"].removesuffix(" at {P}").replace("{C}", "").strip() for p in phrases}
+    return sorted((n for n in names if " and " in n), key=len, reverse=True)
+
+
+def split(text, names=()):
+    """Split one level of a compound request, never inside a taught name. Carry the preceding verb over to bare objects."""
 
     def alone(part):
         return DETERMINER.sub("", part.split(" and ")[0]) in FUEL
 
-    parts = [p for p in re.split(r"\s*(?:;|,|\.|\bthen\b)\s*(?:and |then )*", text) if p]
+    parts = [p for p in STEP.split(text) if p]
     if len(parts) == 1 and " and " in text:
-        parts = text.split(" and ", 1)
+        kept = text
+        for name in names:
+            kept = re.sub(rf"\b{re.escape(name)}\b", name.replace(" and ", " \0 "), kept)
+        parts = [p.replace(" \0 ", " and ") for p in kept.split(" and ", 1)]
     for n in range(1, len(parts)):
         if alone(parts[n]):
             said = parts[n - 1].split(" ")[:1]
@@ -350,10 +363,10 @@ def split(text):
 
 
 def concrete(form, request):
-    """Show which colour fills the slot of an older forest's colour family in this request."""
-    if form.startswith("{C} "):
+    """Show which colour fills the blank of a pattern in this request."""
+    if "{C}" in form:
         words = heard(request).lower().strip(" .!?")
-        for color in LICHEN:
+        for color in sorted(LICHEN, key=len, reverse=True):
             candidate = form.replace("{C}", color)
             if re.search(r"\b" + re.escape(candidate.removesuffix(" at {P}")) + r"\b", words):
                 return candidate
@@ -365,7 +378,7 @@ def plain(form, mine):
     return (
         form.removesuffix(f" at the {mine['name']}")
         .removesuffix(" at {P}")
-        .replace("{C}", "a color")
+        .replace("{C}", "(any color)")
         .replace("{P}", "my campsite")
     )
 

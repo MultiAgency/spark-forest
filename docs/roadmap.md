@@ -60,7 +60,7 @@ desktop, check focus after search and keyboard access to the details.
 
 | Scripted scene | Observed result | Still unknown |
 | --- | --- | --- |
-| [Opening and map lookup](../test/arrival.ts) | After a lookup, a tap at the home circle returns to the current campsite across four viewport sizes. The names stay separate. | Will a new visitor distinguish their optional name from a shared campsite name? |
+| [Opening and map lookup](../test/arrival.ts) | After a lookup, a tap at the home circle returns to the current campsite across four viewport sizes. The names stay separate. | Now that the two names are asked for on separate screens, will a new visitor tell them apart? |
 | [Asking about a shared spell](../test/arrival.ts) | The same fire question gets advice before teaching and a preview afterwards. Cancel keeps three logs, Cast uses one and Undo restores it. | Do visitors asking “Can you …?” want an explanation or immediate action? |
 | [Return by name](../.agents/skills/spark-forest/scripts/check_return.ts), combined journey | A guest saw “wake the coals” and its recorded effect at Cinder Vale across three screen sizes. Looking made no move. | Will someone seek out the words behind a change? |
 | Returning to cold ash | The local Chronicle held the original. Looking up Moss revealed the variation. Relighting with kindling and a spark cost no wood. Only the variation turned the lichen yellow. | Would someone look for the variation and keep the yellow? |
@@ -95,7 +95,7 @@ Choose a scene when the change touches it. The [playtest guide](../.agents/skill
 
 ### Trust in a shared language
 
-No visitor can correct a spell today. A check here that needs a correction has to seed one, as `Spirit.repair` in [kernel.py](../test/kernel.py) does.
+Any visitor can change a phrase that others use. Watch whether people meet a changed word with delight or annoyance, and whether the book’s account of who changed it is enough.
 
 **Can someone predict the next cast before sharing?** The [scripted comparison](research.md#two-ways-to-keep-a-look) verified both outcomes. The woven cue is live. Keep the extra sentence for plain steps in a disposable prototype until we observe people using it.
 

@@ -3,8 +3,7 @@
 *A living chronicle of language, fire, and memory.*
 
 Enter a **campsite name**, such as “Mosslight”. A new name creates a shared
-campsite. An existing name takes you back to it on the map. Select **Enter**
-beside its name to go in. Your visitor name is optional.
+campsite. An existing name takes you back to it. The forest asks once what to call you; you can skip that.
 
 Anyone who finds a campsite can rename it, tend its fire, change the color
 of the lichen or teach the spirit a spell. Remember the campsite’s name
@@ -18,7 +17,7 @@ checks its understanding. Say **yes** to share the spell, **no** to let it
 go, or tell the spirit what you meant. Naming a demonstration never repeats it.
 When someone says “hello” by another fire, the lichen there turns yellow too.
 
-If the spirit asks for a definition, type your own or open **Ideas** and tap steps in order.
+If the spirit asks for a definition, say the steps in order, such as “turn gold, then add log”.
 Say “yes” to remember it for the whole forest and try it here.
 Now someone else can use those words, even in another campsite. Tap the spirit to
 hear what it sees. Open **Spells** in the

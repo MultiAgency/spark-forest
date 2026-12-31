@@ -3,7 +3,7 @@
 // lose the connection and recover, and return. Pass engine names to run fewer.
 import assert from "node:assert/strict";
 import { chromium, firefox, webkit, type Page } from "playwright";
-import { acquainted, arrive, goIn, light, ready, speak, withForest } from "./browser.ts";
+import { acquainted, arrive, light, ready, speak, withForest } from "./browser.ts";
 
 const engines = {chromium, firefox, webkit};
 // Buttons are pressed from the keyboard: headless WebKit on macOS can misplace the mouse.
@@ -76,7 +76,7 @@ await withForest({}, async ({url}) => {
 
       // Coming back finds the same campsite without asking again.
       await first.reload();
-      await goIn(first);
+      await ready(first, "say");
       assert.deepEqual(await seen(first, here), {...gold, logs:2, tended:1}, "the reconnected draft ran once");
       assert.deepEqual(await seen(second, `Moss ${name}`), gold, "feeding the fire is local");
       assert.deepEqual(errors, [], "no page errors");

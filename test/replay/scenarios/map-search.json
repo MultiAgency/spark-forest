@@ -9,9 +9,8 @@
         "fern.dialog": null,
         "fern.draft": null,
         "fern.focus": "body",
-        "fern.ideas": null,
         "fern.job": "",
-        "fern.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "fern.line": "Type a name to start a campsite, or return to one you know.",
         "fern.map": "",
         "fern.mode": "enter",
         "fern.news": "",
@@ -24,20 +23,20 @@
         "fern.text": "",
         "fern.threads": "",
         "fern.undo": false,
-        "fern.visitor": "",
+        "fern.visitor": null,
         "forest.fires": 0,
         "forest.over": null,
         "forest.rings": 0
       } },
     { "do":"say", "as":"fern", "text":"Mosswood",
       "see": {
-        "fern.focus": "query",
-        "fern.line": "",
-        "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "fern.focus": "text",
+        "fern.job": "The pine campsite",
+        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
         "fern.mode": "say",
+        "fern.placard": "Mosswood",
         "fern.scene": "Mosswood. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.send": "",
-        "fern.visitor": null,
+        "fern.send": "Ask",
         "forest.Mosswood.fire": null,
         "forest.Mosswood.last": null,
         "forest.Mosswood.logs": 3,
@@ -46,24 +45,14 @@
         "forest.Mosswood.things": [],
         "fern.posts": ["enter"]
       } },
-    { "do":"press", "as":"fern", "button":"Enter Mosswood",
-      "see": {
-        "fern.focus": "text",
-        "fern.job": "The pine campsite",
-        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "fern.map": "",
-        "fern.placard": "Mosswood",
-        "fern.send": "Ask"
-      } },
     { "do":"open", "as":"moss",
       "see": {
         "moss.busy": false,
         "moss.dialog": null,
         "moss.draft": null,
         "moss.focus": "body",
-        "moss.ideas": null,
         "moss.job": "",
-        "moss.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "moss.line": "Type a name to start a campsite, or return to one you know.",
         "moss.map": "",
         "moss.mode": "enter",
         "moss.news": "",
@@ -76,7 +65,7 @@
         "moss.text": "",
         "moss.threads": "",
         "moss.undo": false,
-        "moss.visitor": ""
+        "moss.visitor": null
       } },
     { "do":"say", "as":"moss", "text":"Mosswoods",
       "see": {
@@ -86,23 +75,14 @@
         "forest.Mosswoods.look": "Pale birches lean in to listen.",
         "forest.Mosswoods.sequence": null,
         "forest.Mosswoods.things": [],
-        "moss.focus": "query",
-        "moss.line": "",
-        "moss.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "moss.mode": "say",
-        "moss.scene": "Mosswoods. Pale birches lean in to listen. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "moss.send": "",
-        "moss.visitor": null,
-        "moss.posts": ["enter"]
-      } },
-    { "do":"press", "as":"moss", "button":"Enter Mosswoods",
-      "see": {
         "moss.focus": "text",
         "moss.job": "The birch campsite",
         "moss.line": "Pale birches lean in to listen.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "moss.map": "",
+        "moss.mode": "say",
         "moss.placard": "Mosswoods",
-        "moss.send": "Ask"
+        "moss.scene": "Mosswoods. Pale birches lean in to listen. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
+        "moss.send": "Ask",
+        "moss.posts": ["enter"]
       } },
     { "do":"open", "as":"ash",
       "see": {
@@ -110,9 +90,8 @@
         "ash.dialog": null,
         "ash.draft": null,
         "ash.focus": "body",
-        "ash.ideas": null,
         "ash.job": "",
-        "ash.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "ash.line": "Type a name to start a campsite, or return to one you know.",
         "ash.map": "",
         "ash.mode": "enter",
         "ash.news": "",
@@ -125,17 +104,17 @@
         "ash.text": "",
         "ash.threads": "",
         "ash.undo": false,
-        "ash.visitor": ""
+        "ash.visitor": null
       } },
     { "do":"say", "as":"ash", "text":"Thicket",
       "see": {
-        "ash.focus": "query",
-        "ash.line": "",
-        "ash.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "ash.focus": "text",
+        "ash.job": "The meadow",
+        "ash.line": "The stars come low over the meadow.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
         "ash.mode": "say",
+        "ash.placard": "Thicket",
         "ash.scene": "Thicket. The stars come low over the meadow. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "ash.send": "",
-        "ash.visitor": null,
+        "ash.send": "Ask",
         "forest.Thicket.fire": null,
         "forest.Thicket.last": null,
         "forest.Thicket.logs": 3,
@@ -144,21 +123,12 @@
         "forest.Thicket.things": [],
         "ash.posts": ["enter"]
       } },
-    { "do":"press", "as":"ash", "button":"Enter Thicket",
-      "see": {
-        "ash.focus": "text",
-        "ash.job": "The meadow",
-        "ash.line": "The stars come low over the meadow.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "ash.map": "",
-        "ash.placard": "Thicket",
-        "ash.send": "Ask"
-      } },
     { "do":"press", "as":"ash", "button":"Map",
       "see": {
         "ash.focus": "query",
         "ash.job": "",
         "ash.line": "",
-        "ash.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "ash.map": "You are here.",
         "ash.placard": "",
         "ash.send": ""
       } },
@@ -167,21 +137,21 @@
     { "do":"key", "as":"ash", "key":"Enter",
       "see": {
         "ash.focus": "g",
-        "ash.map": "Mosswood\nA pine campsite. No fire here yet.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private."
+        "ash.map": "Mosswood\nA pine campsite. No fire here yet."
       } },
     { "do":"type", "as":"ash", "text":"Mosswoods", "field":"Campsite name",
       "see": {
         "ash.focus": "query",
-        "ash.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private."
+        "ash.map": "You are here."
       } },
     { "do":"key", "as":"ash", "key":"Enter",
       "see": {
         "ash.focus": "g",
-        "ash.map": "Mosswoods\nA birch campsite. No fire here yet.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private."
+        "ash.map": "Mosswoods\nA birch campsite. No fire here yet."
       } },
     { "do":"press", "as":"ash", "button":"Enter Mosswoods",
       "see": {
-        "ash.focus": "body",
+        "ash.focus": "text",
         "ash.job": "The birch campsite",
         "ash.line": "Pale birches lean in to listen.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
         "ash.map": "",
@@ -198,28 +168,14 @@
       } },
     { "do":"reload", "as":"ash",
       "see": {
-        "ash.focus": "query",
-        "ash.job": "",
-        "ash.line": "",
-        "ash.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "ash.placard": "",
-        "ash.send": ""
-      } },
-    { "do":"press", "as":"ash", "button":"Enter Mosswoods",
-      "see": {
-        "ash.focus": "text",
-        "ash.job": "The birch campsite",
-        "ash.line": "Pale birches lean in to listen.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "ash.map": "",
-        "ash.placard": "Mosswoods",
-        "ash.send": "Ask"
+        "ash.focus": "body"
       } },
     { "do":"press", "as":"ash", "button":"Map",
       "see": {
         "ash.focus": "query",
         "ash.job": "",
         "ash.line": "",
-        "ash.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "ash.map": "You are here.",
         "ash.placard": "",
         "ash.send": ""
       } }

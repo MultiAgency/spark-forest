@@ -80,7 +80,7 @@ export type Turn = typeof Turn.Type;
 // The outcome of one visitor's own turn. It names no capability.
 const Receipt = Struct({
   id: TurnId, status: Text, line: NullOr(Text), outcome: maybe(Text), changed: maybe(Flag),
-  spell: maybe(NullOr(Text)), learned: maybe(Flag), sprig: maybe(NullOr(Sprig)), flicker: maybe(Text)
+  spell: maybe(NullOr(Text)), meaning: maybe(Text), learned: maybe(Flag), sprig: maybe(NullOr(Sprig)), flicker: maybe(Text)
 });
 export type Receipt = typeof Receipt.Type;
 
@@ -116,7 +116,7 @@ export type Forest = typeof Forest.Type;
 // The keeper reads its own question and drawing back, so keep what we don't know.
 const kept = [Schema.Record(Text, Schema.Unknown)] as const;
 export const Question = Schema.StructWithRest(Struct({
-  words: Text, mark: Mark, request: maybe(Text), inventing: maybe(Flag),
+  words: Text, mark: Mark, request: maybe(Text), inventing: maybe(Flag), revising: maybe(Flag),
   color_pattern: maybe(Flag), memory: maybe(Count)
 }), kept);
 export type Question = typeof Question.Type;
@@ -164,13 +164,19 @@ const Moment = Struct({
 });
 export type Moment = typeof Moment.Type;
 
+const NewMeaning = Struct({
+  who: Text, where: Text, forest: Count, after: Count, was: Text, meaning: Text, through: NullOr(Text), woven: List(Text)
+});
+export type NewMeaning = typeof NewMeaning.Type;
+
 const Story = Struct({
-  words: Text, notes: List(Text), sprig: maybe(NullOr(Sprig)),
+  words: Text, meaning: maybe(NullOr(Text)), notes: List(Text), sprig: maybe(NullOr(Sprig)),
   origin: NullOr(Struct({
     where: Text, forest: Count, meaning: Text, agent: Flag, who: Text,
     parents: List(Struct({ words: NullOr(Text), sprig: maybe(NullOr(Sprig)) }))
   })),
-  memory: NullOr(Struct({ places: Count, moments: List(Moment), woven: List(Text) }))
+  memory: NullOr(Struct({ places: Count, moments: List(Moment), woven: List(Text) })),
+  changes: maybe(List(NewMeaning))
 });
 export type Story = typeof Story.Type;
 
@@ -198,7 +204,7 @@ export const Refusal = Struct({ reply: maybe(Text) });
 // never a value. A name the contract does not define is a player's, so it is left out.
 const FIELDS = new Set([Plot, Campsite, Turn, Receipt, Ending, PlaceMemory, ArrivalMemory, Forest, Reply, Moment,
   Story, Volume, Wish, Refusal, ...Entry.members].flatMap(shape => Object.keys(shape.fields)).concat(
-  ["text", "to", "words", "mark", "request", "inventing", "color_pattern", "memory", "things", "where", "parents",
+  ["text", "to", "words", "mark", "request", "inventing", "revising", "color_pattern", "memory", "things", "where", "parents",
     "places", "moments", "woven", "pages", "margin", "chapters", "ending", "fires", "number"]));
 
 function faults(issue: Issue, path: readonly PropertyKey[]): string[] {

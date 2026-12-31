@@ -64,7 +64,7 @@ export type Heard = Reply | Exclude<Entry, { readonly reply: string }>;
 type Undo = { readonly issue: TurnId; readonly undo: UndoProof };
 
 // A turn that settled, as the spirit tells it.
-export type Settled = { line: string; spell?: string; learned?: boolean | undefined; sprig?: Sprig | null | undefined; flicker?: string | undefined };
+export type Settled = { line: string; spell?: string; meaning?: string | undefined; learned?: boolean | undefined; sprig?: Sprig | null | undefined; flicker?: string | undefined };
 
 // What the player's words ask for before anything is sent.
 export type Command =
@@ -420,6 +420,7 @@ export class Conversation {
     if (told?.flicker) result.flicker = told.flicker;
     if (merged && told?.spell) {
       result.spell = told.spell;
+      result.meaning = told.meaning;
       result.learned = told.learned;
       result.sprig = told.sprig;
     }

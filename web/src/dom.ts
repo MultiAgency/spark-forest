@@ -1,13 +1,13 @@
 // The elements index.html always provides, by id. test/page.test.ts keeps this true.
 type Page = unknown
-  & Record<"borrow" | "clearWish" | "closeWish" | "folio" | "listen" | "makeWish" | "placard" | "send" | "sendWish" | "shut" | "sound" | "suggest" | "undo" | "visit" | "where", HTMLButtonElement>
+  & Record<"borrow" | "clearWish" | "closeWish" | "folio" | "going" | "listen" | "makeWish" | "placard" | "play" | "send" | "sendWish" | "shut" | "skip" | "sound" | "undo" | "visit" | "where", HTMLButtonElement>
   & Record<"report", HTMLDetailsElement>
-  & Record<"visitorField", HTMLLabelElement>
-  & Record<"book" | "wish", HTMLDialogElement>
-  & Record<"choices" | "ideas" | "job" | "keeper" | "line" | "map" | "mapNotes" | "memory" | "memoryArt" | "memoryUse" | "memoryWords" | "news" | "paper" | "picks" | "result" | "rings" | "scene" | "steps" | "view", HTMLDivElement>
-  & Record<"form" | "search", HTMLFormElement>
+  & Record<"askName", HTMLHeadingElement>
+  & Record<"book" | "opening" | "wish", HTMLDialogElement>
+  & Record<"choices" | "job" | "keeper" | "line" | "map" | "mapNotes" | "memory" | "memoryArt" | "memoryUse" | "memoryWords" | "news" | "paper" | "picks" | "result" | "rings" | "scene" | "view", HTMLDivElement>
+  & Record<"form" | "naming" | "search", HTMLFormElement>
   & Record<"query" | "visitor", HTMLInputElement>
-  & Record<"hint" | "wishStatus", HTMLParagraphElement>
+  & Record<"wishStatus", HTMLParagraphElement>
   & Record<"connection", HTMLSpanElement>
   & Record<"text" | "wishNote", HTMLTextAreaElement>
   & Record<"glades" | "wishMeteor" | "woods", SVGGElement>

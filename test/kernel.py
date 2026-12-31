@@ -11,7 +11,7 @@ from unittest.mock import patch
 import actions
 import agents
 import chronicle
-from world import COLD_SECONDS, EMBERS_SECONDS, World, fire, logs
+from world import COLD_SECONDS, EMBERS_SECONDS, TERRAIN, World, fire, logs
 
 
 class Spirit(unittest.TestCase):
@@ -711,7 +711,7 @@ class Spirit(unittest.TestCase):
         trial = visit("confirm", **review, try_now=True)
         receipt = game.forest("Ann", issue=trial["issue"])["receipt"]
         self.assertEqual(receipt["status"], "refused")
-        self.assertIn("I learned the spell.", receipt["line"])
+        self.assertIn("I learned “ashfall”.", receipt["line"])
         self.assertIn("no dry wood", receipt["line"])
         self.assertNotIn("changed", receipt)
         self.assertIn("reading", self.at("Bo").preview("ashfall"))
@@ -1696,9 +1696,9 @@ class Spirit(unittest.TestCase):
         revised = ann.respond("teach", dict(draft, text="Just teal."))
         self.assertEqual(revised["definition"], "turn teal")
         self.assertNotEqual(draft["proposal"], revised["proposal"])
-        # The pinned grammar cannot read "dawn" back on its own. A new
-        # name must keep the correction and leave no half-taught phrase.
-        self.assertTrue(ann.respond("confirm", dict(revised, source="save"))["name_needed"])
+        # A word that does not read back must keep the correction and leave no half-taught phrase.
+        with patch.object(game, "STAND_IN", "the campsite"):  # there the kernel takes "dawn" for a verb
+            self.assertTrue(ann.respond("confirm", dict(revised, source="save"))["name_needed"])
         self.assertFalse(game.SPARK.known())
         retry = ann.respond("invent", {"text":"dawn fog"})
         renamed = ann.respond("teach", dict(retry, text=revised["definition"]))
@@ -1707,12 +1707,121 @@ class Spirit(unittest.TestCase):
         child = ann.respond("say", {"text":"Silver dawn means dawn fog, then turn silver"})
         self.assertIn("is woven from", child["reply"])
         self.assertTrue(ann.respond("confirm", dict(child, source="save"))["learned"])
-        conflict = ann.respond("say", {"text":"Dawn fog means add log"})
-        self.assertTrue(conflict["name_needed"])
-        self.assertEqual(conflict["definition"], "add log")
+        change = ann.respond("say", {"text":"Dawn fog means add log"})
+        self.assertTrue(change["confirm"])
+        self.assertIn("This would also change “silver dawn”", change["reply"])
+        self.assertEqual(change["definition"], "add log")
         self.assertFalse(game.WORLD.issues)
         self.at("Bo").say("silver dawn")
         self.assertEqual(game.WORLD.of("Bo")["lichen"], "silver")
+
+    def taught(self, who, words, *, name=None):
+        """Say something new and agree to it, without trying it."""
+        talk = game.Dialogue(who, visitor=name)
+        review = talk.respond("say", {"text": words})
+        self.assertTrue(review.get("confirm"), review)
+        self.assertTrue(talk.respond("confirm", dict(review, source="save"))["learned"])
+        return review["reply"]
+
+    def meaning(self, who, words):
+        return [s["thing"] for s in game.read(words, who, game.WORLD.of(who))["steps"]]
+
+    def test_a_spell_said_with_another_color_opens_into_a_pattern(self):
+        self.taught("Ann", "moonglow means add kindling, then spark, then turn silver")
+        self.assertIn("like “moonglow”, but teal?", self.taught("Ann", "moonglow teal"))
+        for color in ("teal", "rust", "violet"):
+            self.assertEqual(self.meaning("Bo", f"moonglow {color}"), ["kindling", "fire", color])
+        self.assertEqual(self.meaning("Bo", "moonglow")[-1], "silver")
+        entry = next(row for row in game.book("Ann")["words"] if row["words"] == "moonglow teal")
+        self.assertEqual(entry["meaning"], "add kindling, then spark, then turn any color")
+        self.assertEqual(game.read("moonglow elephant", "Bo", game.WORLD.of("Bo")), {"lost": "moonglow elephant"})
+        self.taught("Bo", "sunset means moonglow gold, then add log")
+        self.assertEqual(self.meaning("Cy", "sunset"), ["kindling", "fire", "gold", "log"])
+
+    def test_a_new_meaning_reaches_every_spell_woven_from_it_and_the_book_says_who_changed_it(self):
+        self.taught("Ann", "moonglow means turn silver", name="Blake")
+        self.taught("Ann", "dusk means moonglow, then add log")
+        self.taught("Ann", "night means dusk")
+        self.taught("Ann", "hush means turn blue")
+        asked = self.taught("Bo", "moonglow means turn copper", name="Skyler")
+        self.assertIn("Now “moonglow” means turn silver. This would also change “dusk”, “night”.", asked)
+        self.assertEqual(self.meaning("Cy", "night"), ["copper", "log"])
+        self.assertEqual(self.meaning("Cy", "hush"), ["blue"])
+        words = {row["words"]: row["changes"] for row in game.book("Ann")["words"]}
+        self.assertEqual([(c["who"], c["was"], c["meaning"], c["through"], c["woven"]) for c in words["moonglow"]],
+                         [("Skyler", "turn silver", "turn copper", None, ["dusk", "night"])])
+        self.assertEqual([(c["who"], c["was"], c["meaning"], c["through"]) for c in words["night"]],
+                         [("Skyler", "turn silver, then add log", "turn copper, then add log", "moonglow")])
+        self.assertEqual(words["hush"], [])
+
+    def test_a_lesson_tried_in_the_dark_says_what_it_changed_and_what_is_missing(self):
+        def tried(words):
+            talk = game.Dialogue("Ann")
+            answer = talk.respond("confirm", dict(talk.respond("say", {"text": words}), try_now=True))
+            game.PENDING.join()
+            return game.forest("Ann", issue=answer["issue"])["receipt"]["line"]
+        dark = "It’s too dark to see it here. A fire would help."
+        self.assertEqual(tried("moonglow means turn silver"), f"I learned “moonglow”. {dark}")
+        self.assertEqual(tried("moonglow means turn copper"), f"Now “moonglow” means turn copper, everywhere. {dark}")
+        self.assertEqual(self.meaning("Bo", "moonglow"), ["copper"])
+
+    def test_only_taught_words_change_and_a_stale_yes_changes_nothing(self):
+        self.taught("Ann", "hush means turn blue")
+        for words in ("add log means turn blue", "turn gold means turn blue"):
+            self.assertTrue(self.at("Ann").say(words)["name_needed"])
+        late = game.Dialogue("Bo")
+        review = late.respond("say", {"text": "hush means turn rust"})
+        self.taught("Cy", "storm means hush, then add log")
+        again = late.respond("confirm", dict(review, source="save"))
+        self.assertTrue(again["confirm"])
+        self.assertIn("This would also change “storm”", again["reply"])
+        self.assertEqual(self.meaning("Ann", "hush"), ["blue"])
+        self.taught("Ann", "moonglow means turn silver")
+        self.taught("Ann", "moonglow teal")
+        self.assertIn("Only these words would change", self.taught("Bo", "moonglow teal means turn violet"))
+        self.assertEqual([self.meaning("Cy", w) for w in ("moonglow teal", "moonglow gold", "moonglow")],
+                         [["violet"], ["gold"], ["silver"]])
+
+    def test_and_belongs_to_a_name_until_a_part_of_it_means_something(self):
+        mine = game.WORLD.of("Ann")
+        def lost(words): return game.read(words, "Ann", mine).get("lost")
+        self.assertIn("“safe and warm” is new to me", self.at("Ann").say("safe and warm")["reply"])
+        self.assertEqual(lost("add kindling and safe and warm"), "safe and warm")
+        self.assertEqual(lost("safe and warm, then add log"), "safe and warm")
+        # A real action on either side is still a step, so the name is not free.
+        for words, new in (("add log and dance", "dance"), ("dance and add log", "dance")):
+            self.assertEqual(lost(words), new)
+            self.assertTrue(self.at("Bo").say(f"{words} means turn gold")["name_needed"])
+        self.taught("Ann", "safe and warm means turn gold")
+        self.taught("Ann", "you and me and the moon means safe and warm, then add log")
+        self.assertEqual(self.meaning("Cy", "you and me and the moon"), ["gold", "log"])
+        for words in ("safe and warm and add log", "add log and safe and warm", "safe and warm, then add log"):
+            self.assertEqual(sorted(self.meaning("Cy", words)), ["gold", "log"])
+        # A later lesson for one part leaves the whole name alone, and joined lessons are two steps.
+        self.taught("Bo", "safe means turn blue")
+        self.taught("Bo", "sound means turn rust")
+        self.assertEqual(self.meaning("Cy", "safe and warm"), ["gold"])
+        self.assertEqual(self.meaning("Cy", "safe and sound"), ["blue", "rust"])
+        self.assertTrue(self.at("Cy").say("safe and sound means turn gold")["name_needed"])
+        self.assertEqual(self.meaning("Cy", "add kindling and spark"), ["kindling", "fire"])
+
+    def test_yes_no_and_help_can_be_spells_without_answering_a_question_for_anyone(self):
+        for words, color in (("yes", "gold"), ("no", "blue"), ("help", "rust")):
+            self.assertNotIn("issue", self.at("Ann").say(words))
+            self.taught("Ann", f"{words} means turn {color}")
+            self.assertEqual(self.meaning("Bo", words), [color])
+        # Approving a lesson carries the lesson that was shown. The spell “yes” takes no part in it.
+        self.taught("Bo", "moonglow means turn silver")
+        self.assertEqual(self.meaning("Cy", "moonglow"), ["silver"])
+        self.assertEqual(self.meaning("Cy", "yes"), ["gold"])
+        self.assertFalse(game.WORLD.issues)
+
+    def test_a_word_is_heard_as_it_was_learned_on_any_terrain(self):
+        self.taught("Ann", "dawn means turn gold")
+        mine = game.WORLD.of("Ann")
+        for terrain, (name, _) in TERRAIN.items():
+            got = game.read("dawn", "Ann", dict(mine, name=name, terrain=terrain))
+            self.assertEqual([(s["thing"], s["place"]) for s in got["steps"]], [("gold", name)])
 
     def test_recollection_contrasts_the_same_spell_across_forests_without_replaying_it(self):
         ann = self.at("Ann")
@@ -2678,7 +2787,8 @@ class Spirit(unittest.TestCase):
         self.assertNotIn("at Bo", bo.say("where has it worked?")["reply"])
         self.assertEqual(game.SPARK.known(), before)
         self.assertEqual(game.last("Bo"), previous)
-        self.assertTrue(bo.say("start the evening means turn copper")["name_needed"])
+        self.assertTrue(bo.say("start the evening means turn copper")["confirm"])
+        self.assertEqual(game.SPARK.known(), before)
         self.assertIn("issue", bo.say(words))
         self.assertIsNone(game.WORLD.over())
         self.assertIn("sparked the fire", bo.say("What happened last time?")["reply"])
@@ -2912,7 +3022,7 @@ class Spirit(unittest.TestCase):
         talk = self.at("Ann")
         question = talk.respond("say", {"text": "blue veil"})["question"]
         reply = talk.respond("guess", {"question": question})
-        self.assertEqual(reply, {"reply": "Not without firelight.", "flicker": "blue"})
+        self.assertEqual(reply, {"reply": game.FIRELIGHT, "flicker": "blue"})
         self.assertIsNone(talk.question)
         self.assertEqual(talk.confirm(None), {"reply": "That lesson is no longer waiting."})
         self.assertTrue(game.Dialogue("Ann").respond("teach", {"text": "turn blue"}).get("stale"))

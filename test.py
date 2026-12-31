@@ -14,7 +14,7 @@ from test_moderation import Withdrawal
 from test_language import KernelVersion, Language
 from test_startup import Startup
 from test_stewardship import Stewardship
-from test_world import Forest, FreshStart, Recovery
+from test_world import Forest, FreshStart, Names, Recovery
 
 
 if __name__ == "__main__":

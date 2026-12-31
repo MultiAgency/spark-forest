@@ -149,14 +149,13 @@ function view() {
       line: text($("line")), job: text($("job")), news: text($("news")),
       text: field.value, send: shown(send) ? send.innerText.trim() + (send.disabled ? " (disabled)" : "") : "",
       picks: [...$("picks").children].filter(shown).map(b => text(b) + ((b as HTMLButtonElement).disabled ? " (disabled)" : "")),
-      ideas: shown($("ideas")) ? [...$("steps").children].map(text) : null,
       undo: shown($("undo")), reconnecting: shown($("connection")), placard: text($("placard")),
-      visitor: shown($("visitorField")) ? ($("visitor") as HTMLInputElement).value : null,
+      visitor: shown($("going")) ? text($("going")) : null,
       scene: $("scene").getAttribute("aria-label") ?? "", map: text($("result")) && text($("mapNotes")),
       // The sky answering a spell, by its colour.
       sky: $("scene").dataset.sky ? [`aurora ${$("scene").dataset.sky}`] : [],
       threads: $("scene").dataset.threads ?? "",
-      dialog: dialog && { id: dialog.id, text: text(dialog.querySelector("#paper, #wishStatus")) },
+      dialog: dialog && { id: dialog.id, text: text(dialog.id === "opening" ? dialog : dialog.querySelector("#paper, #wishStatus")) },
       focus: document.activeElement?.id || document.activeElement?.tagName.toLowerCase() || "",
       draft
     }

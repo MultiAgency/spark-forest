@@ -38,7 +38,7 @@ EMBERS_SECONDS = 2700
 COLD_SECONDS = 3600  # a fire nobody feeds escapes into the trees this long after its last log
 WOOD_SECONDS = 7200  # dry wood falls near each campsite this often, a log at a time, up to a pile
 # The spirit's own magic, its colours and the sky, wakes only where a fire is burning.
-FIRELIGHT = "Not without firelight."
+FIRELIGHT = "It’s too dark here for colors to show. A fire would help."
 ESCAPED = "A fire was left burning {}. Nobody put it out, and the forest burned."
 FIRE_TEXT = {"kindling": "The kindling is catching.", "blazing": "Flames leap above the logs.", "burning": "The fire burns steadily.",
              "embers": "Only glowing embers remain.", "cold": "The ashes are cold."}
@@ -215,12 +215,12 @@ def valid_spot(spot):
     return None
 
 
-def valid_title(text):
+def valid_title(text, kind="name"):
     title = place_name(text)
     if not 1 <= len(title) <= BOARD_LIMIT or not any(c.isalnum() for c in title):
-        raise ValueError(f"Choose a name with a letter or number, up to {BOARD_LIMIT} characters.")
+        raise ValueError(f"Choose a {kind} with a letter or number, up to {BOARD_LIMIT} characters.")
     if any(unicodedata.category(c)[0] == "C" or c in "<>" for c in title):
-        raise ValueError("Try a name without hidden characters or angle brackets.")
+        raise ValueError(f"Try a {kind} without hidden characters or angle brackets.")
     return title
 
 
@@ -230,9 +230,9 @@ POSING = re.compile(r"\b(?:spirit|lichen|forest|agent|bonfires|someone|visitor)s
 
 def visitor_name(text):
     """A name a visitor goes by. Everyone sees it, and it proves nothing."""
-    name = valid_title(text)
+    name = valid_title(text, "visitor name")
     if POSING.search(name):
-        raise ValueError("That name belongs to the forest. Choose another.")
+        raise ValueError("That visitor name belongs to the forest. Choose another.")
     return name
 
 

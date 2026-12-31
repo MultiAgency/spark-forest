@@ -42,9 +42,15 @@ the reading’s `used` list, excluding the form being defined. When a definition
 uses “moonlichen”, the review adds *This is woven from “moonlichen”.*
 Writing out the same actions gives the same first effect without calling that
 spell. The current plain review goes straight to “Shall I remember?” Both
-definitions enter the shared grammar on approval. The kernel can revise an
-expression that has gone wrong, and one woven from it would follow. Play records
-no such failures, so no visitor can reach this today.
+definitions enter the shared grammar on approval.
+
+Defining a phrase that already means something asks to change it. The review names every spell that would change with it,
+found by `Spark.dependents`, and the kernel carries the new meaning into each. `chronicle.remember` keeps what each one meant
+before in `carried`, so the book can say who changed what. A basic action can never be redefined.
+
+A known phrase said with another color, such as “moonglow teal”, offers a pattern with a blank. `stretch` in `game.py` notices the
+color. The kernel learns the form with `{C}` in it and reads every color from then on. Defining one color of a pattern makes
+an exception and leaves the pattern alone.
 
 `Dialogue.preview`, `Dialogue.teach` and direct requests share
 `forecast()`. The spirit tries the whole request on a copy using `actions.resolve`.
@@ -197,6 +203,11 @@ The [PixiJS stage](../web/src/grove.ts) draws [procedural textures](../web/src/p
 even at a fixed CSS size, capping the drawing resolution at 2×.
 A shared lesson can grow a filament without interrupting a trip for wood.
 The threads intertwine when the latest turn used a woven phrase and changed the campsite.
+The [opening](../web/src/opening.ts) is a dialog over the page. It decides who has not been asked for a name from what
+[the browser keeps](../web/src/visitor.ts), and holds the name until the forest accepts it on the way in. It is its own
+script and imports nothing heavy, so the cover is up and **Play** works while the forest is still being found. Its three
+pictures are listed in [web_assets.py](../web_assets.py). The [opening journey](../test/opening.ts) walks each way in.
+
 The [SVG drawing](../web/src/art.ts) appears while PixiJS loads and takes over if WebGL fails.
 Both renderers share the same model, spirit shape, touch positions and tending path.
 The SVG drawing is the simpler of the two on purpose: it shows every state of the game and makes no promise of the

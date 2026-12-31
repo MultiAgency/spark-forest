@@ -100,6 +100,15 @@ class Stewardship(TestCase):
         _, _, match = prepare(self.before, "erase", "CAFE\u0301")
         self.assertEqual(list(other_copies(self.root, self.before, match, [])), [(report, "possible match")])
 
+    def test_a_pattern_cannot_bring_back_a_withdrawn_name(self):
+        for pattern in ("{C} moonglow at {P}", "moonglow {C} at {P}"):
+            exact = pattern.replace("{C}", "gold")
+            before = {"grammar.json": [{"id": "a"}, {"id": "b"}, {"id": "c"}]}
+            graph = {"a": ("moonglow at {P}", set()), "b": (pattern, set()), "c": (exact, set())}
+            with patch("stewardship.dependencies", side_effect=[graph, {}]):
+                after, _, _ = prepare(before, "forget", exact.removesuffix(" at {P}"))
+            self.assertEqual(after["grammar.json"], [{"id": "a"}], pattern)
+
     def test_preview_withholds_reported_wording_inside_a_dependent_name(self):
         before = {"grammar.json": [{"id": "a"}, {"id": "b"}]}
         graph = {"a": ("Straße at {P}", set()), "b": ("Alte Straße at {P}", {"a"})}

@@ -1,7 +1,7 @@
 // Exercise the working tree in a disposable forest. No URL or existing save is accepted.
 import assert from "node:assert/strict";
 import type { Browser, Page } from "playwright";
-import { acquainted, arrive, goIn, ready, submit, unfamiliar, withForest } from "../../../../test/browser.ts";
+import { acquainted, arrive, ready, submit, unfamiliar, withForest } from "../../../../test/browser.ts";
 import type { ForestHandle } from "../../../../test/browser.ts";
 import type { Fire, Forest, Volume } from "../../../../web/src/contract.ts";
 
@@ -79,7 +79,7 @@ async function exercise(browser: Browser, url: string, advance: ForestHandle["ad
   }
   async function returnTo(p: Page, stage: Fire) {
     await p.reload();
-    await goIn(p);
+    await ready(p, "say");
     await p.locator('#scene[data-fire="'+stage+'"]').waitFor();
   }
   // Measure before Playwright scrolls a control into view. A clipped line
@@ -194,9 +194,9 @@ async function exercise(browser: Browser, url: string, advance: ForestHandle["ad
     await moss.close();
     advance(1200);
     if (interactive === "--play-guest") return playScene(fern, url, interactive);
-    // A return opens on the map. The notice waits until the visitor is back in the campsite.
+    // A return opens inside the campsite, with the notice of what changed.
     await fern.goto(url);
-    await goIn(fern);
+    await ready(fern, "say");
     await fern.locator('#scene[data-fire="cold"]').waitFor();
     const before = await saved(fern);
     // The fireflies fade after ten minutes. Everything else at home stays put.

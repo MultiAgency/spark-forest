@@ -60,7 +60,8 @@ function observeAudio() {
 }
 
 async function signal(p: Page, audible: boolean) {
-  await p.waitForFunction(on => contexts.at(-1)?.state === (on ? "running" : "closed"), audible);
+  // A context can say it is running before its clock has started, and nothing sounds until then.
+  await p.waitForFunction(on => { const last = contexts.at(-1); return last?.state === (on ? "running" : "closed") && (!on || last.currentTime > 0); }, audible);
   const {peaks, clock} = await p.evaluate(async () => {
     const {sound} = await import("/sound.mjs");
     if (sound && window.meter?.context !== sound.ctx) {
@@ -160,7 +161,7 @@ async function spells(p: Page) {
   assert.deepEqual(await afterSubmissions(p,2), [], "Unchanged trial");
   // Even a full supply cannot feed a fire four times in one trial.
   await speak(p,"hungry glow means add log, then add log, then add log, then add log","confirm");
-  assert.match(await speak(p,"Yes, try it"), /learned the spell.*(?:out of logs|no dry wood)/i);
+  assert.match(await speak(p,"Yes, try it"), /I learned “.*(?:out of logs|no dry wood)/i);
   assert.deepEqual(await afterSubmissions(p,2), [], "Refused trial");
 }
 
@@ -197,8 +198,7 @@ async function check(browser: Browser, {url, advance}: ForestHandle) {
   const count = async (n: number) => assert.equal(await p.evaluate(() => contexts.length), n);
   async function reload(on: boolean) {
     await p.reload();
-    // Enter without spending the first trusted gesture that restores sound.
-    await p.locator("body.exploring #glades .glade.mine").dispatchEvent("click");
+    // The page comes back to the campsite by itself, so the first trusted gesture that restores sound is still unspent.
     await ready(p,"say");
     await pressed(on);
     await count(0);

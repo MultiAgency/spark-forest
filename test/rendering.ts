@@ -46,7 +46,8 @@ await withForest({}, async ({url, advance}) => {
     assert.doesNotMatch(await p.innerText("body"), /spell|magic|burn down/i);
 
     // The map's ways in stay reachable on a small phone, before anything scrolls them into view.
-    await submit(p, "Hollow Ash");
+    await arrive(p, "Hollow Ash");
+    await p.click("#where");
     await button(p, "Enter Hollow Ash").waitFor();
     await p.setViewportSize({width:320, height:568});
     assert.deepEqual(await unclipped(p, ["#visit", "#query"]), [], "map controls clipped at 320×568");
@@ -109,15 +110,14 @@ await withForest({}, async ({url, advance}) => {
     assert.equal(approvals, 1, "a held Enter approved twice");
     await p.setViewportSize({width:390, height:844});
 
-    // A long question and a long list of steps leave the draft and Review in view on every screen.
+    // A long question and a long draft leave the draft and Review in view on every screen.
     await unfamiliar(p, "call a private storm ".repeat(8).trim());
     const longDraft = "add log, then ".repeat(10) + "put out the fire";
     await p.fill("#text", longDraft);
-    await button(p, "Ideas").click();
     for (const [width, height] of [[320,568],[560,320],[840,501],[1440,740]] as const) {
       await p.setViewportSize({width, height});
       await p.waitForFunction(() => { const f = document.querySelector("#text")!; return f.scrollHeight - f.scrollTop <= f.clientHeight + 1; });
-      assert(await p.evaluate(() => ["#line","#steps","#text","#send"].every(selector => {
+      assert(await p.evaluate(() => ["#line","#picks","#text","#send"].every(selector => {
         const box = document.querySelector(selector)!.getBoundingClientRect();
         return box.height >= 44 && box.top >= 0 && box.bottom <= innerHeight + 1;
       })), `lesson controls clipped at ${width}×${height}`);

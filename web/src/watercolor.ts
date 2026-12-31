@@ -1,9 +1,16 @@
 import { Texture, Graphics, Container, Mesh, MeshGeometry, type Sprite } from "./pixi.min.mjs";
-import { campTextures, campsiteSeed, campsiteWash, lichenPatches, lichenTexture, bloomWash, nearStones, NEAR_STONES, raysWash, ribbonWash, riverSheen, soakTexture, surroundings, warmth } from "./procedural.ts";
+import { SIDE, campTextures, campsiteSeed, campsiteWash, lichenPatches, lichenTexture, bloomWash, nearStones, NEAR_STONES, raysWash, ribbonWash, riverSheen, soakTexture, surroundings, warmth } from "./procedural.ts";
 import { RAYS, RIBBONS, aglow, filament, hue, lichens, sheerInks, spiritHome, surge, unfurled, unfurling } from "./campsite-model.ts";
 import type { Paint } from "./procedural.ts";
 import type { Model, Sky } from "./campsite-model.ts";
 import type { Cues } from "./campsite.ts";
+import { MID, REACH } from "./camera.ts";
+import type { Stand } from "./campsite-model.ts";
+
+// The spirit is the one a visitor talks with, so it is painted larger than the camp around it.
+const SPIRIT=1.45;
+// How far to either side the land is painted: for a phone, a small window or a wide page.
+const BREADTHS=[240,360,REACH];
 
 // What the stage lends its painters.
 export type Kit = {
@@ -19,7 +26,8 @@ export function watercolor({mountains, rear, front, cargo, spirit, addImage, shi
   let seed: number;
   const sky=addImage(mountains,Texture.WHITE,195,240,390,480), spirits=overhead(mountains,paint,shine);
   const land=addImage(mountains,Texture.WHITE,195,240,390,480), landscape=[sky,land] as const;
-  for (const part of landscape) part.tint=0xe2e7ff;
+  const sides=[-1,1].map(()=>addImage(mountains,Texture.WHITE,MID,SIDE[1]/2-SIDE[2],SIDE[0],SIDE[1])) as [Sprite,Sprite];
+  for (const part of [...landscape,...sides]) part.tint=0xe2e7ff;
   // Repaint only the affected texture. Never destroy Pixi's shared white texture. A layer that hands
   // its old texture on, to keep showing it for a while, leaves destroying it to whoever took it.
   function layer(parent: Container,x: number,y: number,w: number,h: number) {
@@ -29,7 +37,8 @@ export function watercolor({mountains, rear, front, cargo, spirit, addImage, shi
       if (key === next) return;
       const old = image.texture;
       image.texture = generate();
-      image.width=w; image.height=h;
+      // What crosses the whole painting is as wide as the page asks. Two pixels are painted for each of its units.
+      image.width=w===390 ? image.texture.width/2 : w; image.height=h;
       if (old !== Texture.WHITE) { if (keep) keep(old); else old.destroy(true); }
       key = next;
     }, {image});
@@ -96,29 +105,33 @@ export function watercolor({mountains, rear, front, cargo, spirit, addImage, shi
     const core=i===3 || i===5 || i===7;
     return shine(base,160+i*7,416+sin(i*4)*6,core?19:13,core?11:7,core?0xffb856:0xff530b);
   });
-  let lessonStart: number | undefined, top=0, height=480, terrain: Model["terrain"];
+  let lessonStart: number | undefined, top=0, height=480, stand: Stand={half:MID,tuck:0,lean:0}, broad=0, terrain: Model["terrain"];
   return {
     // A change still settling keeps the canvas drawing, even where motion is reduced.
     busy: () => soak !== undefined || emerging,
-    resize(visibleHeight: number) {
-      height=visibleHeight;
+    resize(visibleHeight: number,at: Stand) {
+      height=visibleHeight; stand=at;
       top=480-height;
       // Preserve some sky at phone heights while keeping the hearth anchored.
-      const tall=Math.max(385,Math.min(480,height));
-      for (const part of landscape) { part.height=tall; part.y=480-tall/2; }
+      const tall=Math.max(385,Math.min(480,height*1.08));
+      for (const part of landscape) { part.scale.y=tall/480/2; part.y=480-tall+part.height/2; }
+      sides.forEach((part,i)=>{ part.x=i ? MID+at.half-SIDE[0]/2 : MID-at.half+SIDE[0]/2; });
       spirits.fit(tall);
     },
     select(c: Model) {
       const place = campsiteSeed(c.name);
-      if (place !== seed || terrain !== c.terrain) {
-        const painted=campsiteWash(paint,place,c.terrain);
-        for (const [part,texture] of [[sky,painted.sky],[land,painted.land]] as const) {
+      // Painted again only for another place, or a page that shows much more or less of the land.
+      const breadth=BREADTHS.find(b=>b>=stand.half) ?? REACH;
+      if (place !== seed || terrain !== c.terrain || breadth !== broad) {
+        broad=breadth;
+        const painted=campsiteWash(paint,place,c.terrain,broad);
+        for (const [part,texture] of [[sky,painted.sky],[land,painted.land],[sides[0],painted.sides[0]!],[sides[1],painted.sides[1]!]] as const) {
           const old=part.texture;
           part.texture=texture;
-          part.width=390;
+          part.scale.set(.5);
           if (old !== Texture.WHITE) old.destroy(true);
         }
-        this.resize(height);
+        this.resize(height,stand);
         seed=place;
         terrain=c.terrain;
       }
@@ -126,15 +139,16 @@ export function watercolor({mountains, rear, front, cargo, spirit, addImage, shi
       if (wearer !== c.name) settle();
       lichen(c.name+"/"+c.lichen, () => lichenTexture(paint,c), wearer === c.name ? steep : undefined);
       wearer=c.name;
-      const key = JSON.stringify([seed,c.terrain,c.things,c.title,c.mark,c.tended,c.distant]);
-      furnishings(key, () => surroundings(paint,c,seed));
-      warmed(key, () => warmth(paint,c,seed));
+      const at={...stand,half:broad}, lean=Math.round(stand.lean), tuck=Math.round(stand.tuck);
+      const key = JSON.stringify([seed,broad,lean,c.terrain,c.things,c.title,c.mark,c.tended,c.distant]);
+      furnishings(key, () => surroundings(paint,c,seed,at));
+      warmed(key, () => warmth(paint,c,seed,at));
       sheen.image.visible = c.terrain === "river";
-      if (sheen.image.visible) sheen(""+seed, () => riverSheen(paint,seed));
+      if (sheen.image.visible) sheen(seed+"/"+broad, () => riverSheen(paint,seed,broad));
       const pit = c.things.includes("fire pit");
       ring.image.visible = ringWarmed.image.visible = pit;
       if (pit) { ring(""+seed, () => nearStones(paint,seed,false)); ringWarmed(""+seed, () => nearStones(paint,seed,true)); }
-      patches(JSON.stringify([c.terrain,c.lichen,c.name]), () => lichenPatches(paint,c));
+      patches(JSON.stringify([c.terrain,c.lichen,c.name,broad,lean,tuck]), () => lichenPatches(paint,c,at));
     },
     animate(t: number,c: Model,cues: Cues,pulse: number) {
       const {reduced,learning,familiar,carry}=cues, level=c.fire;
@@ -170,7 +184,7 @@ export function watercolor({mountains, rear, front, cargo, spirit, addImage, shi
       // Hidden, the spirit is only the lichen on the trees. At the spark the patches drain into one rosette where it was
       // hiding, and it comes down to the fire along one easing curve. Under reduced motion it simply fades in at its place.
       const out=cues.emerge ? Math.max(0,1-(performance.now()-cues.emerge)/(reduced ? 600 : 1600)) : 0;
-      const away=cues.shy ? 1 : reduced ? out : out*out, [hx,hy]=lichens(c.terrain).gather;
+      const away=cues.shy ? 1 : reduced ? out : out*out, [hx,hy]=lichens(c.terrain,false,stand).gather;
       emerging=out>0;
       const drain=cues.shy ? 1 : reduced ? out : Math.max(0,away*2-1), image=patches.image;
       image.visible=drain>0;
@@ -182,20 +196,20 @@ export function watercolor({mountains, rear, front, cargo, spirit, addImage, shi
         image.alpha=cues.shy ? .85+.15*glimmer : drain;
         const s=cues.shy || reduced ? 1 : .7+.3*drain;
         image.position.set(hx+(195-hx)*s,hy+(240-hy)*s);
-        image.setSize(390*s,480*s);
+        image.setSize(2*broad*s,480*s);
       }
       if (carry) {
         spirit.position.set(...carry.spirit);
         cargo.position.set(...carry.log);
         cargo.rotation=carry.tilt;
         spirit.rotation=0;
-        spirit.scale.set(1);
+        spirit.scale.set(SPIRIT);
       } else {
         const wake=cues.wake && !reduced ? Math.max(0,1-(performance.now()-cues.wake)/1150) : 0;
         const bob=sin(t*1.24)*(cold?1:3.5)-rise*14;
         spirit.position.set(x+(258-x)*wake+sin(t*.65)*2,Math.max(top+30,y+(411-y)*wake*wake+bob-16*sin(PI*wake)));
         spirit.rotation=((cold ? .2 : attentive ? -.34 : -.12)+sin(t*.84)*.065)+rise*.41+wake;
-        spirit.scale.set(cold ? .74 : attentive ? 1.17 : 1);
+        spirit.scale.set((cold ? .74 : attentive ? 1.17 : 1)*SPIRIT);
         if (away && !reduced) {
           spirit.position.set(spirit.x+(hx-spirit.x)*away,spirit.y+(hy-spirit.y)*away);
           spirit.rotation*=1-away;

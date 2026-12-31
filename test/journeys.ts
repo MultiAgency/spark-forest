@@ -45,6 +45,7 @@ const journeys: Record<string, () => Promise<void>> = {
     await node("test/wishes.ts", url);
   }),
   "rendering and layout": () => node("test/rendering.ts"),
+  "the way in": () => node("test/opening.ts"),
   "arrival and map taps": () => node("test/arrival.ts"),
   "following a fire": () => node("test/follow.ts"),
   "packaged field study": () => packaged(["SPARK_STUDY=1"], url => startup(url, "study")),

@@ -136,14 +136,14 @@ function scene(c: Place, was?: Model | null, opening?: Opening | null) {
   const lit = hasFlames(c), ash = c.burned, has = (t: string) => c.things.includes(t), t = c.terrain, pick = (dark: string, warm: string, burnt?: string) => ash ? burnt || "#17171a" : lit ? warm : dark;
   // The woods are drawn by moonlight. What a fire can reach is drawn again in its warm colours, fading with distance.
   const woods = (draw: (pick: (dark: string, warm: string, burnt?: string) => string) => string) =>
-    draw((dark, _, burnt) => ash ? burnt || "#17171a" : dark) + (lit ? `<g mask="url(#reach)">${draw((_, warm) => warm)}</g>` : "");
+    draw((dark, _, burnt) => ash ? burnt || "#17171a" : dark) + (lit ? `<g class="once" mask="url(#reach)">${draw((_, warm) => warm)}</g>` : "");
   const range = c.fire === "kindling" ? 150 : c.fire === "burning" ? 200 : 265;
   const reach = lit ? `<defs><radialGradient id="warmth" gradientUnits="userSpaceOnUse" cx="195" cy="405" r="${range}"><stop stop-color="#fff"/><stop offset=".35" stop-color="#fff" stop-opacity=".72"/><stop offset=".7" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <mask id="reach" maskUnits="userSpaceOnUse" x="-10" y="-10" width="410" height="500"><path fill="url(#warmth)" d="M-10-10h410v500H-10z"/></mask></defs>` : "";
   const open = t === "meadow" || t === "ridge", horizon = t === "ridge" ? 318 : 300;
   const moon = t === "birch" ? 178 : 213;
-  const stars = many(86, i => `<circle cx="${rand(i)*390}" cy="${rand(i+50)*216}" r="${.4+rand(i+90)}" fill="#f2f7ff" opacity="${.38+rand(i+20)*.6}"/>`);
-  const sky = `<g class="moon"><circle cx="${moon}" cy="108" r="148" fill="url(#halo)"/>
+  const stars = many(220, i => `<circle cx="${rand(i)*1000-305}" cy="${rand(i+50)*216}" r="${.4+rand(i+90)}" fill="#f2f7ff" opacity="${.38+rand(i+20)*.6}"/>`);
+  const sky = `<g class="moon once"><circle cx="${moon}" cy="108" r="148" fill="url(#halo)"/>
     <circle cx="${moon}" cy="108" r="24" fill="#f3f6ff"/></g>
     <path fill="#d0edf2" opacity=".25" d="M68 140q53-9 101-5 23-10 63-3l75 6zM187 157q67-11 83-4 66-2 90 6z"/>
     <path fill="#405775" d="M0 163l63 22 42-24 56 45 25-9 40 20 87-60 84 33v148H0z"/>
@@ -202,15 +202,15 @@ function scene(c: Place, was?: Model | null, opening?: Opening | null) {
   // A doused fire: fireflies rise out of the grass and wander, each on its own beat.
   const fireflies = c.doused ? many(14, i => `<g class="firefly" style="--dx:${Math.round(rand(i+40)*60-30)}px;--dy:${-40-Math.round(rand(i+41)*50)}px;animation-delay:-${(rand(i+42)*6).toFixed(2)}s,-${(rand(i+43)*3).toFixed(2)}s">
     <circle cx="${Math.round(40+rand(i+44)*310)}" cy="${Math.round(340+rand(i+45)*120)}" r="6" fill="url(#firefly)"/><circle cx="${Math.round(40+rand(i+44)*310)}" cy="${Math.round(340+rand(i+45)*120)}" r="1.6" fill="#f2ffcf"/></g>`) : "";
-  return `${reach}<g class="backdrop">
-    <g class="landscape"><rect width="390" height="480" fill="url(#night)"/>${stars}<g data-layer="sky">${c.aurora && !ash ? curtains(c.aurora) : ""}</g>${sky}${far}</g>
-    ${layer("trees", t === "river" || t === "ridge" ? "" : back)}<g class="landscape">${ground}</g>${layer("terrain", (t === "river" || t === "ridge" ? back : "") + canopy + stumps)}<g class="landscape">${motes}</g></g>
+  return `${reach}<g class="wings"><use href="#backdrop" transform="scale(-1 1)"/><use href="#backdrop" transform="translate(780) scale(-1 1)"/></g><g id="backdrop" class="backdrop">
+    <g class="landscape"><rect width="390" height="480" fill="url(#night)"/><g class="once">${stars}<g data-layer="sky">${c.aurora && !ash ? curtains(c.aurora) : ""}</g></g>${sky}${far}</g>
+    ${layer("trees", t === "river" || t === "ridge" ? "" : back)}<g class="landscape">${ground}</g>${layer("terrain", (t === "river" || t === "ridge" ? back : "") + canopy + stumps)}<g class="landscape once">${motes}</g></g>
     ${pool}${lit ? `<circle class="landscape" cx="195" cy="372" r="${steady ? 124 : 170}" fill="url(#light)" opacity="${catching ? .38 : steady ? .5 : .7}"/>` : ""}
     <g class="${lit && was && freshFire(c, was) ? "new" : ""}">${layer("trail", history)}
       ${layer("stones", stones(false))}${layer("pit", pit + laid)}${fire}${layer("rim", stones(true))}
       ${lit ? `<g transform="translate(195 392) scale(2.4)">${[-34, -14, 6, 22, 38].map(x => `<circle class="spark" style="--x:${x}px" cy="-12" r="2" fill="#ffd98a"/>`).join("")}</g>` : ""}</g>
     ${layer("danger", danger)}${layer("fireflies", fireflies)}<g data-layer="foreground">${burnt}
-    </g><g data-layer="fronds">${[0,390].map(x => `<path transform="translate(${x} 480) scale(${x?-1:1} 1)" fill="#06151a" d="M0 0v-76q17 15 16 39 5-29 26-32-3 23-17 36 23-12 36-9-6 16-25 23 24-6 45 1-14 6-22 7L102 0Z"/>`).join("")}</g>
+    </g><g data-layer="fronds">${[0,390].map(x => `<path style="translate:calc(var(--tuck, 0)*${x?1:-1}px)" transform="translate(${x} 480) scale(${x?-1:1} 1)" fill="#06151a" d="M0 0v-76q17 15 16 39 5-29 26-32-3 23-17 36 23-12 36-9-6 16-25 23 24-6 45 1-14 6-22 7L102 0Z"/>`).join("")}</g>
     ${blooms(c,opening,null).map(([x,y]) => `<g class="arrival" transform="translate(${x} ${y}) scale(.75) rotate(${blossom(opening!.spell).turn})">${petalRing(opening!.spell, 0)}</g>`).join("")}
     ${glints(c,was,opening?.spell,spiritHome(c)).map(([x,y,r,delay,color="#c9f7a0"]) => `<circle class="glint" style="animation-delay:${delay}s" cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`).join("")}${!c.fire || was && was.mark === c.mark && !was.fire ? patches(c, !!c.fire) : ""}${lichen(c.name, c.lichen, c.threads, was && was.mark === c.mark && was.lichen !== c.lichen ? was.lichen : undefined,
       opening?.things.includes("lichen") ? opening.spell : undefined, ash ? undefined : c.aurora)}`;

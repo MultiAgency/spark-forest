@@ -172,6 +172,9 @@ request before repeating it. Repeating an action can spend another log.
    You can go straight to review with `say` and “Moonlichen means add kindling, then spark, then turn silver”.
    To adapt an expression, name your variation and include the original words
    in your definition. Both versions stay available.
+   Defining words that are already known asks to change them for the whole forest. The review says what
+   they mean now and which other phrases would change too. A known phrase with another color added, such as
+   “moonlichen teal”, asks to learn it in any color.
    If `name_needed` is true, keep the definition and choose a different name.
    Complete commands and questions such as “trace trailmark” are reserved.
 2. When `ask` is true, send `teach` with the returned `question` object and a definition

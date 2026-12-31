@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "name": "ideas-compose",
-  "about": "Ideas adds a tapped step after what is typed, joined by then. A list without then still reads, and editing a guess starts from the guess.",
+  "name": "a-list-of-steps",
+  "about": "A list without then still reads, and editing a guess starts from the guess.",
   "steps": [
     { "do":"open", "as":"fern",
       "see": {
@@ -9,9 +9,8 @@
         "fern.dialog": null,
         "fern.draft": null,
         "fern.focus": "body",
-        "fern.ideas": null,
         "fern.job": "",
-        "fern.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "fern.line": "Type a name to start a campsite, or return to one you know.",
         "fern.map": "",
         "fern.mode": "enter",
         "fern.news": "",
@@ -24,20 +23,20 @@
         "fern.text": "",
         "fern.threads": "",
         "fern.undo": false,
-        "fern.visitor": "",
+        "fern.visitor": null,
         "forest.fires": 0,
         "forest.over": null,
         "forest.rings": 0
       } },
     { "do":"say", "as":"fern", "text":"Mosslight",
       "see": {
-        "fern.focus": "query",
-        "fern.line": "",
-        "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "fern.focus": "text",
+        "fern.job": "The pine campsite",
+        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
         "fern.mode": "say",
+        "fern.placard": "Mosslight",
         "fern.scene": "Mosslight. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.send": "",
-        "fern.visitor": null,
+        "fern.send": "Ask",
         "forest.Mosslight.fire": null,
         "forest.Mosslight.last": null,
         "forest.Mosslight.logs": 3,
@@ -45,15 +44,6 @@
         "forest.Mosslight.sequence": null,
         "forest.Mosslight.things": [],
         "fern.posts": ["enter"]
-      } },
-    { "do":"press", "as":"fern", "button":"Enter Mosslight",
-      "see": {
-        "fern.focus": "text",
-        "fern.job": "The pine campsite",
-        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "fern.map": "",
-        "fern.placard": "Mosslight",
-        "fern.send": "Ask"
       } },
     { "do":"say", "as":"fern", "text":"add kindling",
       "see": {
@@ -78,35 +68,14 @@
         "forest.fires": 1,
         "fern.posts": ["say"]
       } },
-    { "do":"type", "as":"fern", "text":"turn gold",
-      "see": {
-        "fern.text": "turn gold"
-      } },
-    { "do":"press", "as":"fern", "button":"Ideas",
-      "see": {
-        "fern.focus": "suggest",
-        "fern.ideas": ["add log","turn gold","turn silver","turn copper","put out the fire"]
-      } },
-    { "do":"press", "as":"fern", "button":"add log",
-      "see": {
-        "fern.focus": "button",
-        "fern.text": "turn gold, then add log"
-      } },
-    { "do":"key", "as":"fern", "key":"Escape",
-      "see": {
-        "fern.focus": "suggest",
-        "fern.ideas": null
-      } },
     { "do":"say", "as":"fern", "text":"frostlight",
       "see": {
         "fern.draft": {"mode":"teach","value":"add kindling, then spark","definition":"add kindling, then spark","approved":false},
-        "fern.focus": "text",
         "fern.job": "Nothing saved yet.",
         "fern.line": "“frostlight”… for what we just did: “add kindling, then spark”? Shall I remember it for the whole forest?",
         "fern.mode": "confirm",
         "fern.picks": ["Yes","No thanks"],
         "fern.send": "Reply",
-        "fern.text": "",
         "fern.undo": false,
         "fern.posts": ["say"]
       } },
@@ -115,7 +84,7 @@
         "fern.job": "",
         "fern.line": "What should I do differently?",
         "fern.mode": "teach",
-        "fern.picks": ["Ideas","Cancel"],
+        "fern.picks": ["Cancel"],
         "fern.send": "Review",
         "fern.text": "add kindling, then spark"
       } },

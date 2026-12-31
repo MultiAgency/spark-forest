@@ -301,10 +301,10 @@ test("the vector drawing hangs the unfurled spirit behind the moon, the hills an
   assert.match(plain, /<g data-layer="sky"><\/g>/);
   assert.doesNotMatch(plain, /class="rising"/);
   // Taking the sky and the spirit's rising light away leaves the campsite exactly as it is without them.
-  const without = gold.replace(/(<g data-layer="sky">).*?(<\/g><g class="moon">)/s, "$1$2").replace(/<g class="rising">.*?(<g class="hover">)/s, "$1");
+  const without = gold.replace(/(<g data-layer="sky">).*?(<\/g><\/g><g class="moon once">)/s, "$1$2").replace(/<g class="rising">.*?(<g class="hover">)/s, "$1");
   assert.equal(without, plain);
   // Painted in order: night and stars, the sky, then the moon, the far hills, the trees and everything nearer.
-  const order = ['url(#night)', 'data-layer="sky"', 'url(#sheer)', 'class="moon"', 'fill="#405775"', 'fill="#203e50"', 'data-layer="terrain"', 'id="spirit"'].map(mark => gold.indexOf(mark));
+  const order = ['url(#night)', 'data-layer="sky"', 'url(#sheer)', 'class="moon once"', 'fill="#405775"', 'fill="#203e50"', 'data-layer="terrain"', 'id="spirit"'].map(mark => gold.indexOf(mark));
   assert.ok(order.every((at, i) => at > (order[i-1] ?? -1)), `layers out of order: ${order}`);
   // The sky and the spirit's light are the spell's colour.
   const inks = sheerInks("gold");
@@ -313,7 +313,7 @@ test("the vector drawing hangs the unfurled spirit behind the moon, the hills an
   assert.match(gold, new RegExp(`<g class="rising">.*${inks.stream}.*<g class="hover">`, "s"));
   assert.equal((gold.match(/class="spore"/g) ?? []).length, 18);
   // It hangs open and still: all three ribbons stand, and nothing in it is animated.
-  const sky = gold.match(/<g data-layer="sky">(.*?)<\/g><g class="moon">/s)![1]!;
+  const sky = gold.match(/<g data-layer="sky">(.*?)<\/g><\/g><g class="moon once">/s)![1]!;
   assert.equal((sky.match(/<g opacity=/g) ?? []).length, 3);
   assert.ok((sky.match(/fill-opacity/g) ?? []).length > 150);
   assert.doesNotMatch(sky+gold.match(/<g class="rising">.*?<g class="hover">/s)![0], /animat/);

@@ -40,8 +40,17 @@ export async function acquainted(visitor: Pick<Page, "addInitScript">): Promise<
     try {
       localStorage.setItem("spark-met", "true");
       localStorage.setItem("spark-deeds", '["lit","kept","home"]');
+      // They came in without giving a name, unless they have given one since.
+      if (localStorage.getItem("spark-visitor") === null) localStorage.setItem("spark-visitor", '""');
     } catch { /* A visit without storage stays a stranger. */ }
   });
+}
+
+// Come in as a newcomer does: past the cover, and past the question of a name, with or without an answer.
+export async function comeIn(page: Page, name = ""): Promise<void> {
+  await page.locator("#play").click();
+  if (name) await page.fill("#visitor", name);
+  await page.locator(name ? "#goOn" : "#skip").click();
 }
 
 export function ready(page: Page, mode?: Mode): Promise<void> {
@@ -72,18 +81,6 @@ export async function unfamiliar(page: Page, words: string): Promise<void> {
   if (await page.locator('#form[data-mode="confirm"]').count()) await speak(page, "Edit", "teach");
 }
 
-// An arrival opens on the forest. Go down into the campsite whose path this visitor took, unless the page is already there.
-// By keyboard, since headless WebKit here misplaces mouse clicks.
-export async function goIn(page: Page, mode: Mode = "say"): Promise<void> {
-  const mine = page.locator("body.exploring #glades .glade.mine");
-  await page.locator(`#form[aria-busy="false"][data-mode="${mode}"]`).or(mine).first().waitFor();
-  if (await mine.isVisible()) {
-    await mine.focus();
-    await page.keyboard.press("Enter");
-  }
-  await ready(page, mode);
-}
-
 // Wait for something the page's own modules know. waitForFunction takes an async function's promise for a yes and
 // waits for nothing, so anything that must import is asked again from here.
 export async function until<A>(page: Page, holds: (arg: A) => Promise<boolean>, arg: A, what: string): Promise<void> {
@@ -102,7 +99,7 @@ export async function light(page: Page): Promise<string> {
 // Take a path, then go down from the forest into its campsite.
 export async function arrive(page: Page, title: string): Promise<void> {
   await submit(page, title);
-  await goIn(page);
+  await ready(page, "say");
 }
 
 const docker = (...args: string[]) => execFileSync("docker", args, {encoding:"utf8"}).trim();

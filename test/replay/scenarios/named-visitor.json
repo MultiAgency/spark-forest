@@ -3,18 +3,17 @@
   "name": "named-visitor",
   "about": "A visitor goes by a name. A name that poses as the spirit is refused. The Chronicle, the arrival lines and the spirit's credit use the name, an unnamed visitor stays Someone, and the name is kept across a reload.",
   "steps": [
-    { "do":"open", "as":"wren",
+    { "do":"open", "as":"wren", "stranger":true,
       "see": {
         "forest.fires": 0,
         "forest.over": null,
         "forest.rings": 0,
         "wren.busy": false,
-        "wren.dialog": null,
+        "wren.dialog": {"id":"opening","text":"Spark Forest\nPlay"},
         "wren.draft": null,
-        "wren.focus": "body",
-        "wren.ideas": null,
+        "wren.focus": "play",
         "wren.job": "",
-        "wren.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "wren.line": "Type a name to start a campsite, or return to one you know.",
         "wren.map": "",
         "wren.mode": "enter",
         "wren.news": "",
@@ -27,24 +26,40 @@
         "wren.text": "",
         "wren.threads": "",
         "wren.undo": false,
-        "wren.visitor": ""
+        "wren.visitor": null
       } },
-    { "do":"type", "as":"wren", "field":"Campsites are shared. Anyone can see or use your visitor name.", "text":"The Spirit",
+    { "do":"press", "as":"wren", "button":"Play",
       "see": {
-        "wren.focus": "visitor",
-        "wren.visitor": "The Spirit"
+        "wren.dialog": {"id":"opening","text":"What should the forest call you?\nSkip\nContinue\n\nAnyone can see this name, and anyone can use it. Humans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private."},
+        "wren.focus": "visitor"
+      } },
+    { "do":"type", "as":"wren", "field":"Visitor name", "text":"The Spirit",
+      "see": {} },
+    { "do":"press", "as":"wren", "button":"Continue",
+      "see": {
+        "wren.dialog": null,
+        "wren.focus": "body",
+        "wren.visitor": "Going by The Spirit · Change"
       } },
     { "do":"say", "as":"wren", "text":"Hazel Hollow",
       "see": {
         "wren.focus": "text",
-        "wren.line": "That name belongs to the forest. Choose another.",
+        "wren.line": "That visitor name belongs to the forest. Choose another.",
         "wren.text": "Hazel Hollow",
         "wren.posts": ["enter"]
       } },
-    { "do":"type", "as":"wren", "field":"Campsites are shared. Anyone can see or use your visitor name.", "text":"Wren",
+    { "do":"press", "as":"wren", "button":"Going by The Spirit · Change",
       "see": {
-        "wren.focus": "visitor",
-        "wren.visitor": "Wren"
+        "wren.dialog": {"id":"opening","text":"What should the forest call you?\nSkip\nContinue\n\nAnyone can see this name, and anyone can use it."},
+        "wren.focus": "visitor"
+      } },
+    { "do":"type", "as":"wren", "field":"Visitor name", "text":"Wren",
+      "see": {} },
+    { "do":"press", "as":"wren", "button":"Continue",
+      "see": {
+        "wren.dialog": null,
+        "wren.focus": "going",
+        "wren.visitor": "Going by Wren · Change"
       } },
     { "do":"say", "as":"wren", "text":"Hazel Hollow",
       "see": {
@@ -54,24 +69,16 @@
         "forest.Hazel Hollow.look": "The old pines are still.",
         "forest.Hazel Hollow.sequence": null,
         "forest.Hazel Hollow.things": [],
-        "wren.focus": "query",
-        "wren.line": "",
-        "wren.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "wren.mode": "say",
-        "wren.scene": "Hazel Hollow. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "wren.send": "",
-        "wren.text": "",
-        "wren.visitor": null,
-        "wren.posts": ["enter"]
-      } },
-    { "do":"press", "as":"wren", "button":"Enter Hazel Hollow",
-      "see": {
         "wren.focus": "text",
         "wren.job": "The pine campsite",
         "wren.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "wren.map": "",
+        "wren.mode": "say",
         "wren.placard": "Hazel Hollow",
-        "wren.send": "Ask"
+        "wren.scene": "Hazel Hollow. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
+        "wren.send": "Ask",
+        "wren.text": "",
+        "wren.visitor": null,
+        "wren.posts": ["enter"]
       } },
     { "do":"say", "as":"wren", "text":"add kindling",
       "see": {
@@ -92,7 +99,7 @@
         "forest.Hazel Hollow.sequence": "add kindling, then spark",
         "forest.fires": 1,
         "wren.job": "The kindling is catching.",
-        "wren.line": "I sparked the fire.",
+        "wren.line": "I sparked the fire.\nI can come out by firelight.\nI’m a lichen spirit. Wherever I grow, I remember the same words.",
         "wren.scene": "Hazel Hollow. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
         "wren.posts": ["say"]
       } },
@@ -115,7 +122,7 @@
         "wren.draft": null,
         "wren.focus": "body",
         "wren.job": "The kindling is catching.",
-        "wren.line": "I learned “dewbell”\nThe lichen turned gold.",
+        "wren.line": "I learned “dewbell”\nturn gold\nThe lichen turned gold.",
         "wren.mode": "say",
         "wren.picks": [],
         "wren.scene": "Hazel Hollow. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
@@ -130,9 +137,8 @@
         "moss.dialog": null,
         "moss.draft": null,
         "moss.focus": "body",
-        "moss.ideas": null,
         "moss.job": "",
-        "moss.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "moss.line": "Tap a light to visit a campsite.\nOr type a name to start a new one, or return to one you know.",
         "moss.map": "",
         "moss.mode": "enter",
         "moss.news": "",
@@ -145,28 +151,19 @@
         "moss.text": "",
         "moss.threads": "",
         "moss.undo": false,
-        "moss.visitor": ""
+        "moss.visitor": null
       } },
     { "do":"say", "as":"moss", "text":"Hazel Hollow",
-      "see": {
-        "moss.focus": "query",
-        "moss.line": "",
-        "moss.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "moss.mode": "say",
-        "moss.scene": "Hazel Hollow. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
-        "moss.send": "",
-        "moss.threads": "gold",
-        "moss.visitor": null,
-        "moss.posts": ["enter"]
-      } },
-    { "do":"press", "as":"moss", "button":"Enter Hazel Hollow",
       "see": {
         "moss.focus": "text",
         "moss.job": "The kindling is catching.",
         "moss.line": "Wren turned my lichen gold. I remember the words they used. The kindling is catching.",
-        "moss.map": "",
+        "moss.mode": "say",
         "moss.placard": "Hazel Hollow",
-        "moss.send": "Ask"
+        "moss.scene": "Hazel Hollow. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "moss.send": "Ask",
+        "moss.threads": "gold",
+        "moss.posts": ["enter"]
       } },
     { "do":"say", "as":"moss", "text":"What changed?",
       "see": {
@@ -196,7 +193,7 @@
       } },
     { "do":"press", "as":"moss", "button":"Spells",
       "see": {
-        "moss.dialog": {"id":"book","text":"Spells taught or cast here\n\nFire takes the trees. It has never taken a word.\n\n“dewbell”\nHazel Hollow\n\nWren spoke “dewbell”. The lichen turned gold.\n\nFollow these words\n\nI remember “dewbell, then add log”. If you have a name for it, say “Let’s call that…”"},
+        "moss.dialog": {"id":"book","text":"Spells taught or cast here\n\nFire takes the trees. It has never taken a word.\n\n“dewbell”\n\nturn gold\n\nHazel Hollow\n\nWren spoke “dewbell”. The lichen turned gold.\n\nFollow these words\n\nI remember “dewbell, then add log”. If you have a name for it, say “Let’s call that…”"},
         "moss.focus": "button"
       } },
     { "do":"press", "as":"moss", "button":"Follow these words: dewbell",
@@ -211,21 +208,7 @@
       } },
     { "do":"reload", "as":"wren",
       "see": {
-        "wren.focus": "query",
-        "wren.job": "",
-        "wren.line": "",
-        "wren.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "wren.placard": "",
-        "wren.send": ""
-      } },
-    { "do":"press", "as":"wren", "button":"Enter Hazel Hollow",
-      "see": {
-        "wren.focus": "text",
-        "wren.job": "The kindling is catching.",
-        "wren.line": "Welcome back to Hazel Hollow. The fire’s warm. Come sit with me. You turned my lichen gold. I remember the words you used.",
-        "wren.map": "",
-        "wren.placard": "Hazel Hollow",
-        "wren.send": "Ask"
+        "wren.line": "Welcome back to Hazel Hollow. The fire’s warm. Come sit with me. You turned my lichen gold. I remember the words you used."
       } },
     { "do":"say", "as":"wren", "text":"add log",
       "see": {
@@ -234,6 +217,7 @@
         "forest.Hazel Hollow.sequence": "dewbell, then add log, then add log",
         "moss.line": "Wren added a log.",
         "moss.undo": false,
+        "wren.focus": "text",
         "wren.line": "I added a log. The new log is catching.",
         "wren.undo": true,
         "wren.posts": ["say"]

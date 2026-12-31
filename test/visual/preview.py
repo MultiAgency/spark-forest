@@ -1,5 +1,6 @@
 """Serve the visual study on its own or alongside a separate playable forest."""
 import os
+import re
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -15,6 +16,10 @@ def study_page():
     if html.count('src="/app.mjs"') != 1:
         raise ValueError("Expected one game startup script in web/index.html")
     html = html.replace('src="/app.mjs"', 'src="/study.mjs"')
+    # The study shows the forest itself, never the way in.
+    html, found = re.subn(r'<script[^>]*src="/opening.mjs"[^>]*></script>\n', "", html)
+    if found != 1:
+        raise ValueError("Expected one opening script in web/index.html")
     return html.replace("</head>", '<link rel="stylesheet" href="/study.css"></head>').encode()
 
 
@@ -25,7 +30,7 @@ class StudyRoutes:
             body, kind = study_page(), "text/html; charset=utf-8"
         elif path in FILES:
             body = FILES[path].read_bytes()
-            kind = "text/css" if path.endswith(".css") else "text/javascript"
+            kind = {".css": "text/css", ".woff2": "font/woff2"}.get(FILES[path].suffix, "text/javascript")
         elif self.standalone:
             return self.send_error(404)
         else:
@@ -51,7 +56,7 @@ if __name__ == "__main__" and sys.argv[1:] == ["play"]:
 elif __name__ == "__main__":
     # Serve only the web modules and styles. Never start the keeper or open a save.
     FILES["/game.css"] = WEB / "game.css"
-    FILES.update({"/" + path.name: path for path in WEB.glob("*.mjs")})
+    FILES.update({"/" + path.name: path for kind in ("*.mjs", "*.woff2") for path in WEB.glob(kind)})
 
     class Study(StudyRoutes, BaseHTTPRequestHandler):
         standalone = True

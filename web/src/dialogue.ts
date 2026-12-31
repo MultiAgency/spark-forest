@@ -4,7 +4,9 @@ import { celebrate, clearSparks, flickerLichen, recall } from "./effects.ts";
 import { rememberSpell } from "./campsite.ts";
 import { sprig } from "./art.ts";
 import { logCount } from "./campsite-model.ts";
-import { data, mine, post, arrive, loadLesson, met, meet, goBy, noteOwnTurn, ownTurn } from "./session.ts";
+import { goingBy } from "./opening.ts";
+import { goBy } from "./visitor.ts";
+import { data, mine, post, arrive, loadLesson, met, meet, noteOwnTurn, ownTurn } from "./session.ts";
 import { sound } from "./sound.ts";
 import { type Action, type Conversation, type Lesson, type Prompt, type Settled, type Source } from "./conversation.ts";
 import type { Campsite, Forest, Proposal, Sprig, Trace } from "./contract.ts";
@@ -13,7 +15,7 @@ import type { ForestMap } from "./map.ts";
 export type Dialogue = ReturnType<typeof createDialogue>;
 type Forester = {
   readonly refresh: (find?: string) => Promise<Forest | undefined>;
-  readonly entered: (returning: boolean, chosen: boolean) => Promise<void>;
+  readonly entered: (returning: boolean) => Promise<void>;
 };
 const lesson = (p: Prompt): Lesson | null => p.mode === "name" || p.mode === "teach" ? p : null;
 
@@ -98,13 +100,11 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
     const request = conversation.begin(action, text, source);
     if (!request) return;
     // A name is kept only once the forest has accepted it on the way in.
-    const visitor = arriving ? $("visitor").value.trim() : null;
+    const visitor = arriving ? goingBy() : null;
     // A spot chosen on the forest is where a new campsite is made. It stays chosen until one is.
     // A light leads to a fire that is already there, so it never carries a spot.
     const spot = action === "enter" ? map.pick : null;
     pending();
-    // A campsite chosen on the map is one to go into. Any other arrival opens on the forest.
-    const chosen = arriving && source === "map" && !map.near;
     if (!map.near) map.look(true);
     const reply = await post(action, request.text, {...request.extra, ...(spot && {spot}), ...(visitor !== null && {visitor})});
     if (!conversation.receive(request, reply)) return;
@@ -120,7 +120,11 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
       const returning = arrive(reply.mark) || reply.mark === data.mark;
       $("text").blur();
       pending();
-      return entered(returning, chosen);
+      await entered(returning);
+      // With a keyboard to hand, a visitor arrives ready to speak. On a phone that would cover the campsite with
+      // keys, so there the spirit's words are where they are.
+      if (document.activeElement === document.body) (matchMedia("(hover:hover)").matches ? $("text") : $("line")).focus({preventScroll:true});
+      return;
     }
     if (reply.failed) {
       tell(reply.reply);
@@ -210,7 +214,7 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
     return act(action, text);
   };
 
-  function greet(again = false, inside = false) {
+  function greet(again = false) {
     const c = mine(), resumed = data && conversation.resumeLesson(data.mark, loadLesson(data.mark)) && lesson(conversation.prompt);
     if (!c || !data) return;
     if (resumed) {
@@ -235,8 +239,8 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
       }
       if (again || arrivalTrace) describedFire = c.fire;
     }
-    // Nobody is set down in a campsite. An arrival opens on the forest, unless it was chosen there.
-    panel(); map.look(inside);
+    // Naming a campsite, or coming back to one, is the way in. The map is one tap away.
+    panel(); map.look(true);
   }
 
   function update(was: Forest | null, finished: Settled | null | false) {
@@ -256,6 +260,13 @@ export function createDialogue(conversation: Conversation, map: ForestMap, {refr
         const name = document.createElement("strong");
         name.textContent = (finished.learned ? "I learned " : "") + `“${finished.spell}”`;
         $("line").prepend(name);
+        // The word, what it means, and then what it did here this time.
+        if (finished.meaning) {
+          const meaning = document.createElement("span");
+          meaning.className = "meaning";
+          meaning.textContent = finished.meaning;
+          name.after(meaning);
+        }
         sound?.spell(finished.sprig);
       }
       panel();

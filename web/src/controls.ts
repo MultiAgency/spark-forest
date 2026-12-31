@@ -2,7 +2,7 @@ import { heard, renderCampsite, spiritCue } from "./campsite.ts";
 import { APPROVAL, familiar } from "./conversation.ts";
 import { $ } from "./dom.ts";
 import { spiritPosition, wakeLichen } from "./effects.ts";
-import { data, mine, visitorName } from "./session.ts";
+import { data, mine } from "./session.ts";
 import type { Campsite, Proposal } from "./contract.ts";
 import type { Action, Conversation, Drawing, Mode, Prompt, Source } from "./conversation.ts";
 import type { ForestMap } from "./map.ts";
@@ -37,7 +37,6 @@ export function fireLine(c: Campsite | undefined, prompt: Prompt | Drawing) {
 
 export function createControls(conversation: Conversation, map: Pick<ForestMap, "near" | "findPlace">, {act, tell, namePlace, approve, dismiss}: Moves) {
   const field = $("text");
-  $("visitor").value = visitorName();
   let approvals: HTMLButtonElement[] = [], cancel: HTMLButtonElement | null = null;
   function showTitle() {
     const button=$("placard"), c=mine();
@@ -46,6 +45,7 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
     if (button.hidden) return;
     button.disabled=!conversation.idle;
     button.querySelector("span")!.textContent=title!;
+    button.dataset.long=String([...title!].length>30 ? 2 : [...title!].length>13 ? 1 : 0);
     button.setAttribute("aria-label",button.disabled ? title! : "Rename "+title);
   }
   $("placard").onclick=()=>namePlace();
@@ -56,7 +56,7 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
     // Before a fire the spirit is only lichen on the trees, with nothing to ask, until it has come down to the fire.
     button.hidden=!!(!c || data?.over || !conversation.idle || $("scene").matches(".learning,.carrying,.emerging,[data-shy]"));
     if (button.hidden || !c) return;
-    const {scale,left,top}=spiritPosition(c), size=Math.max(60,88*scale);
+    const {scale,left,top}=spiritPosition(c), size=Math.max(60,104*scale);
     button.hidden=top<0 || $("view").clientHeight<52;
     button.style.width=button.style.height=size+"px";
     button.style.left=left+"px";
@@ -71,16 +71,6 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
     else act("listen","","spirit");
   };
   new MutationObserver(placeListener).observe($("scene"), {childList:true, attributes:true, attributeFilter:["class","data-shy"]});
-
-  // Opening the examples leaves both the question and the draft in place.
-  const ideas = $("ideas"), steps = $("steps"), suggest = $("suggest");
-  $("keeper").addEventListener("keydown", event => {
-    if (ideas.hidden || conversation.busy || event.key !== "Escape" || event.isComposing || event.repeat) return;
-    event.preventDefault();
-    const toggle = $("keeper").querySelector<HTMLButtonElement>('[aria-controls="ideas"][aria-expanded="true"]')!;
-    if (ideas.contains(event.target as Node | null)) toggle.focus();
-    toggle.click();
-  });
 
   // Long replies need keyboard scrolling. Short replies don't need a Tab stop.
   const line = $("line");
@@ -118,11 +108,10 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
     $("send").disabled = busy || !$("connection").hidden;
     $("undo").hidden = !conversation.canUndo(data?.last);
     $("undo").disabled = busy;
-    suggest.disabled = busy;
     $("where").disabled = busy || !(prompt.mode === "enter" || conversation.canSpeak);
-    // A name is offered only on the way in, and never asked for again.
-    $("visitorField").hidden = prompt.mode !== "enter";
-    $("visitor").disabled = busy;
+    // What a visitor goes by can be changed only on the way in.
+    $("going").hidden = prompt.mode !== "enter";
+    $("going").disabled = busy;
     for (const button of $("choices").querySelectorAll("button")) button.disabled = busy;
     updateInput();
   }
@@ -140,13 +129,13 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
     $("form").dataset.mode = mode;
     const c = mine();
     spiritCue({mood:mode === "teach" || mode === "confirm" ? "unsure" : c?.burned ? "sorry" : c?.lit ? "pleased" : ""});
-    const picks: HTMLButtonElement[] = [], examples: HTMLButtonElement[] = [];
-    function pick(label: string, action: (() => void) | null = null, group = picks) {
+    const picks: HTMLButtonElement[] = [];
+    function pick(label: string, action: (() => void) | null = null) {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = label;
       button.onclick = action;
-      group.push(button);
+      picks.push(button);
       return button;
     }
     const ending = data.over;
@@ -158,9 +147,11 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
       arriving: ["Finding the campsite", "Enter", 56],
       place: ["Campsite name", c?.title ? "Rename" : "Name it", 56],
       name: ["Name your spell", "Next", 120],
-      say: ["Speak to the spirit", "Ask"],
+      // Until a fire brings the spirit out, a visitor does not know who is listening.
+      say: [c && !c.fire ? "Say something" : "Speak to the spirit", "Ask"],
       preview: ["Speak to the spirit", p.mode === "preview" && p.command ? "Use lesson" : "Cast"],
-      teach: ["Teach me…", "Review"],
+      // An example shows the shape of an answer, and only where it could be tried.
+      teach: [c?.lit ? "Like “turn gold, then add log”" : "Teach me…", "Review"],
       confirm: [p.mode === "confirm" && p.guessed ? "Yes, or say it your way" : "Yes, no, or new steps", "Reply"]
     };
     const [placeholder, send, limit] = labels[mode];
@@ -183,28 +174,13 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
       dismiss();
       field.focus();
     });
-    const teaching = mode === "teach";
-    suggest.hidden = mode !== "say" || !c || !!ending;
-    suggest.setAttribute("aria-expanded", "false");
-    ideas.hidden = true;
-    if (teaching || !suggest.hidden) {
-      const toggle = teaching ? pick("Ideas") : suggest;
-      toggle.onclick = () => {
-        ideas.hidden = !ideas.hidden;
-        toggle.setAttribute("aria-expanded", String(!ideas.hidden));
-        $("choices").hidden = !picks.length && ideas.hidden;
-      };
-      toggle.setAttribute("aria-controls", "ideas");
-      toggle.setAttribute("aria-expanded", "false");
-      $("hint").textContent = teaching ? "One spell can hold several steps." : "Scroll for ideas. Choose a step to add.";
-      if (teaching) pick("Cancel", dismiss);
-      for (const words of new Set(teaching ? data.ideas : data.asks)) pick(words, () => add(words), examples);
-    }
+    if (mode === "teach") pick("Cancel", dismiss);
     approvals = [];
     if (p.mode === "confirm") {
       // The spirit's question is the button's description.
       const yes = pick(APPROVAL.yes, () => approve(p.proposal));
       yes.setAttribute("aria-describedby", "line");
+      yes.className = "yes";
       approvals.push(yes);
       if (p.guessed) pick("Something else", () => act("guess", "", "button"));
       pick(APPROVAL.no, dismiss);
@@ -222,7 +198,6 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
     const choice = focused?.parentElement === $("picks") ? focused.textContent : null;
     const keyboard = focused?.matches(":focus-visible");
     $("picks").replaceChildren(...picks);
-    steps.replaceChildren(...examples);
     $("choices").hidden = !picks.length;
     pending();
     if (choice) {
@@ -239,14 +214,6 @@ export function createControls(conversation: Conversation, map: Pick<ForestMap, 
     if (mode !== conversation.prompt.mode) return panel();
     if (wasBusy) pending();
     else updateInput();
-  }
-
-  function add(t: string) {
-    const old = conversation.prompt.value.trim();
-    const next = old ? `${old}, then ${t}` : t;
-    if ([...next].length > 200) return tell("That’s too much for one lesson. Can you shorten it?");
-    editInput(next);
-    field.scrollTop = field.scrollHeight;
   }
 
   field.addEventListener("input", () => editInput(field.value));

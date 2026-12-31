@@ -7,12 +7,12 @@ from typing import NamedTuple
 import actions
 import chronicle
 from language import (
-    DOUSE, FEED, FIRE_WORDS, KINDLE, LIGHT, SPARK as STRIKE,
+    DOUSE, FEED, FIRE_WORDS, KINDLE, LIGHT, SPARK as STRIKE, STEP,
     bare_name, clarification, command, concrete, conversation, correction,
-    definition, describe, fire_advice, heard, hints_at, lights_fire, ordinary_word, phrase_name, plain,
+    definition, describe, fire_advice, heard, hints_at, joined, lights_fire, ordinary_word, phrase_name, plain,
     portable, request_question, split, whole,
 )
-from spark import SPARKED, Spark
+from spark import SPARKED, STAND_IN, Spark
 from world import (
     AURORA_SECONDS, FIRE_TEXT, LAID, LICHEN, LIT, CannotTend, Change, World,
     aurora, danger, fire, light, lit, location, logs, look as seen_in, map_mark, names, place_name, visitor_name,
@@ -36,7 +36,7 @@ def shines(c, now):
     return lit(c, now) or fireflies(c, now)
 
 
-# Colours Ideas offers. Any other named colour works too.
+# Colours to guess at, and to offer agents. Any other named colour works too.
 SUGGESTED = ("gold", "silver", "copper")
 
 
@@ -82,6 +82,7 @@ class Lesson(NamedTuple):
     context: list
     prompt: str
     trial_steps: list | None = None
+    grown_from: str | None = None  # the fixed phrase a pattern was opened from
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,7 @@ class Question:
     asked: str
     request: str
     inventing: bool = False
+    revising: bool = False  # the visitor asked for a new meaning, by name
     lesson: Lesson | None = None
     memory: int | None = None
     interrupted_by: int | None = None
@@ -166,6 +168,15 @@ def _drain():
             PENDING.task_done()
 
 
+def _learned(issue):
+    """What a confirmed lesson changed for the whole forest, whether or not it could be tried here."""
+    form = issue["phrase"]["form"]
+    lesson = next(row for row in reversed(chronicle.lessons(WORLD)) if row["form"] == form)
+    if lesson.get("previous"):
+        return f'Now “{lesson["words"]}” means {lesson["meaning"]}, everywhere.'
+    return f'I learned “{lesson["words"]}”.'
+
+
 def work(issue):
     """Run one queued turn through the world's draft and commit path."""
     where = issue["campsite"]
@@ -178,7 +189,7 @@ def work(issue):
         except CannotTend as exc:
             line = str(exc)
             if issue.get("source") == "confirmation":
-                line = f"I learned the spell. {exc}"
+                line = f"{_learned(issue)} {'It’s too dark to see it here. A fire would help.' if str(exc) == FIRELIGHT else exc}"
             elif issue["phrase"] and fire(WORLD.named(where)) == "cold":
                 line = f"I remember those words. {exc}"
             # Without firelight the lichen flickers toward the colour it was asked for.
@@ -279,19 +290,19 @@ def read(text, ref, mine, *, everyday=False, teaching=False, grammar=None):
     request = whole(text, mine)
     got = grammar.read(request, ref, dry)
     if got["status"] == "unread":
-        # Terrain wording affects parsing. Retry only an exact local lesson
-        # with a neutral place, keeping the kernel's own validated plan.
+        # The kernel learns a form beside a stand-in place, and the place decides whether it takes a word such as
+        # “dawn” for a noun or a verb. Hear an exact local lesson again beside the place it was learned with.
         form = portable(request, mine)
         if form.endswith(" at {P}") and any(concrete(p["form"], text) == form for p in grammar.known()):
-            local = grammar.read(form.removesuffix("{P}") + "the campsite", ref,
-                                 lambda step: dry(step, "campsite"))
+            local = grammar.read(form.removesuffix("{P}") + STAND_IN, ref,
+                                 lambda step: dry(step, STAND_IN))
             if local["status"] == "steps" and exact_phrase(local, text, mine):
                 got = dict(local, steps=[dict(step, place=mine["name"]) for step in local["steps"]])
     if got["status"] == "steps" and got["steps"]: return {**got, "parts": [text]}
     places = {s["place"] for s in got.get("steps", [])} & {c["name"] for c in WORLD.campsites()} - {mine["name"]}
     if places: return {"elsewhere": places.pop()}
     line = text.lower().strip(" .!?")
-    parts = split(line)
+    parts = split(line, joined(grammar.known()))
     if len(parts) < 2:
         return {"lost": text}
     steps, clauses, used, segments = [], [], [], []
@@ -299,6 +310,11 @@ def read(text, ref, mine, *, everyday=False, teaching=False, grammar=None):
     for part in parts:
         clause = read(part, ref, mine, everyday=everyday, teaching=teaching, grammar=grammar)
         if "steps" not in clause:
+            if ("lost" in clause and not clauses and not STEP.search(line) and
+                    all("lost" in read(other, ref, mine, everyday=everyday, teaching=teaching, grammar=grammar)
+                        for other in parts[1:])):
+                # “And” joins two steps only if one of them means something. Otherwise the whole phrase is new.
+                return {"lost": text}
             if (everyday or teaching) and "lost" in clause:
                 clause["preceding"] = len(clauses) + clause.get("preceding", 0)
             return clause
@@ -380,6 +396,23 @@ def calls(steps):
             for s in steps]
 
 
+def stretch(words, ref, mine):
+    """A known phrase said with another colour. One fixed phrase becomes a pattern with a blank in it, in the word
+    order the visitor used. The kernel learns and reads the pattern. This only notices that it could be one."""
+    words = place_name(words).lower().strip(" .!?")
+    for color in sorted(LICHEN, key=len, reverse=True):
+        for blank, known in (("{0} {{C}}", words.removesuffix(" " + color)), ("{{C}} {0}", words.removeprefix(color + " "))):
+            if known == words or "{" in known: continue
+            got = read(known, ref, mine)
+            if not got.get("used") or not exact_phrase(got, known, mine) or "{C}" in got["phrase"]["form"]: continue
+            tints = [step for step in got["steps"] if step["tool"] == "tint"]
+            if len(tints) != 1 or tints[0]["thing"] == color: continue
+            def painted(paint): return [dict(s, thing=paint) if s["tool"] == "tint" else s for s in got["steps"]]
+            return {"form": portable(whole(blank.format(known).replace("{C}", "blankcolor"), mine), mine).replace("blankcolor", "{C}"),
+                    "known": known, "parent": got["phrase"]["form"], "color": color,
+                    "steps": painted(color), "body": calls(painted("{C}"))}
+
+
 def request_context(pending, ref, mine):
     """Freeze the other clauses that confirmation will replay, separately from
     the definition. They belong to this turn, not to the new expression."""
@@ -390,7 +423,7 @@ def request_context(pending, ref, mine):
         # Confirmation repeats the original request through Dialogue.say.
         got = read(text, ref, mine, everyday=True)
         # A correction can already be read in full using its old meaning.
-        parts = split(text.lower().strip(" .!?")) if "lost" in got else got.get("parts", [])
+        parts = split(text.lower().strip(" .!?"), joined(SPARK.known())) if "lost" in got else got.get("parts", [])
         if len(parts) > 1:
             for part in parts:
                 yield from clauses(part)
@@ -403,6 +436,13 @@ def lesson_revisions(form, used):
     """Include the form being replaced and the nested lessons in its proposed meaning."""
     forms = {form, *(SPARK.phrase(i)["form"] for i in used)}
     return {r["form"]: r.get("revision") for r in chronicle.lessons(WORLD) if r["form"] in forms}
+
+
+def woven_from(form, ref, mine):
+    """What each spell built on this one means today, by the kernel's own links."""
+    row = next((row for row in SPARK.rows() if SPARK.phrase(row.id)["form"] == form), None)
+    forms = [SPARK.phrase(r.id)["form"] for r in SPARK.dependents(row.id, ref)] if row else []
+    return {f: describe(read(plain(f, mine), ref, mine)["steps"]) for f in forms}
 
 
 def retry_words(mine):
@@ -678,7 +718,7 @@ def _receipt(turn):
         receipt["changed"] = True
         if words := turn.get("spoken"):
             revision = turn["phrase"].get("revision")
-            receipt.update(spell=words, learned=turn.get("source") == "confirmation",
+            receipt.update(spell=words, meaning=describe(turn["steps"]), learned=turn.get("source") == "confirmation",
                            sprig=chronicle.sprigs(chronicle.lessons(WORLD)).get(revision))
     return receipt
 
@@ -855,6 +895,19 @@ def whisper(place):
     }[place["terrain"]]
 
 
+WORDS_KNOWN = re.compile(r"(?:what|which) (?:magic )?(?:words|spells|phrases) do you (?:know|remember)(?: here)?|"
+                         r"(?:teach|show|tell) me (?:a|your|some|the) (?:magic )?(?:words?|spells?)|do you know any (?:words|spells)")
+
+
+def words_known(mine):
+    """The words this campsite has met, as the page's own list has them. The rest are for finding."""
+    words = _local_words(mine, WORLD.current())
+    if not words: return "No words have been said here yet. Whisper a name and what it means, and I’ll keep it."
+    named = [f"“{w}”" for w in words[:4]]
+    line = named[0] if len(named) == 1 else ", ".join(named[:-1]) + " and " + named[-1]
+    return f"Here I’ve heard {line}." + (f" There are {len(words) - 4} more in the book." if len(words) > 4 else "")
+
+
 NOBODY = {"spark": "Nobody has lit a fire here yet.", "douse": "Nobody has put out a fire here yet.",
           "log": "Nobody has added a log here yet.", "kindling": "Nobody has added kindling here yet.",
           "lichen": "Nobody has changed my colour here."}
@@ -957,6 +1010,9 @@ class Dialogue:
         request, words = q.get("request"), q.get("words")
         if "correction" in q or not all(isinstance(t, str) and 0 < len(t) <= 200 for t in (request, words)):
             return {"reply": "Which words should I learn?", "stale": True}
+        elif q.get("revising"):
+            if request != words or not self.revise(words):
+                return {"reply": "Those words have changed. Ask me again.", "stale": True}
         elif q.get("inventing"):
             if request != words: return {"reply": "Give that phrase a name again.", "stale": True}
             result = self.invent(words)
@@ -982,7 +1038,8 @@ class Dialogue:
         if self.question and (answer.get("ask") or answer.get("confirm")):
             q = self.question
             answer["question"] = {"words": plain(q.asked, here), "mark": map_mark(here),
-                                  "request": q.request, "inventing": q.inventing}
+                                  "request": q.request, "inventing": q.inventing,
+                                  **({"revising": True} if q.revising else {})}
             if q.memory:
                 answer["question"]["memory"] = q.memory
         if self.about: answer["about"] = self.about
@@ -1169,6 +1226,8 @@ class Dialogue:
         """Only the spirit's request to repair failed words can replace a live meaning."""
         words = plain(pending.asked, mine)
         got = read(words, self.ref, mine)
+        if pending.revising and exact_phrase(got, words, mine):
+            return
         if not pending.inventing and got.get("used"):
             failed = SPARK.wary(got["used"])
             if failed and concrete(failed, words) == portable(pending.asked, mine):
@@ -1195,6 +1254,25 @@ class Dialogue:
             return self.name_taken()
         self.question = Question(asked, name, inventing=True)
         return self.question.ask(f'“{name}” … What shall I do when I hear it?')
+
+    def revise(self, words):
+        """Open a live phrase to a new meaning. Only a whole phrase someone taught, never a plain action."""
+        mine, name = WORLD.of(self.ref), phrase_name(words)
+        if not name or not exact_phrase(read(name, self.ref, mine), name, mine): return None
+        self.question = Question(whole(heard(name), mine), name, revising=True)
+        return self.question.ask(f"What should “{name}” mean instead?")
+
+    def _change_notice(self, asked, mine):
+        """What a new meaning replaces, and every spell the kernel says would change with it."""
+        words = plain(asked, mine)
+        got = read(words, self.ref, mine)
+        now = f"Now “{words}” means {describe(got['steps'])}. "
+        if got["phrase"]["form"] != portable(asked, mine):
+            # Said through a pattern. The new lesson is an exception and the pattern keeps its meaning.
+            return now + "Only these words would change, not the other colors. "
+        woven = [plain(form, mine) for form in woven_from(got["phrase"]["form"], self.ref, mine)]
+        if not woven: return now + "No other spell is woven from it. "
+        return now + "This would also change " + ", ".join(f"“{w}”" for w in woven) + ". "
 
     def name_memory(self, name, mine, observed):
         """Offer a reading of a local memory. Only confirmation can publish it."""
@@ -1233,7 +1311,7 @@ class Dialogue:
             if intent.kind == "spell":
                 return self.name_memory(intent.subject, mine, observed)
             if intent.kind == "define":
-                answer = self.invent(intent.subject)
+                answer = self.revise(intent.subject) or self.invent(intent.subject)
                 if answer.get("ask"):
                     answer = self.teach(intent.detail)
                 return {**answer, "definition": intent.detail}
@@ -1260,6 +1338,11 @@ class Dialogue:
         if "lost" in got:
             # A specific request such as “could you gather …” takes precedence
             # over a generic question. Keep whole accounts ahead of list repair.
+            if grown := stretch(got["lost"], self.ref, mine):
+                self.question = Question(whole(got["lost"], mine), said)
+                return self.teach(f"{grown['known']}, but {grown['color']}")
+            if WORDS_KNOWN.fullmatch(place_name(said).casefold().strip(" .!?")):
+                return {"reply": words_known(mine)}
             detail = clarification(text, got["lost"], got.get("preceding", 0))
             if detail and got["lost"] == text:
                 return {"reply": detail}
@@ -1353,6 +1436,9 @@ class Dialogue:
         if problem := self._check_name(pending, mine):
             return problem
         original = meaning
+        grown = stretch(plain(asked, mine), self.ref, mine)
+        if grown and original == f"{grown['known']}, but {grown['color']}":
+            return self._open_pattern(pending, mine, original, grown)
         meaning = definition(original, plain(asked, mine))
         got = read(meaning, self.ref, mine, teaching=True)
         if "steps" not in got:
@@ -1389,7 +1475,8 @@ class Dialogue:
             prompt = f"“{plain(asked, mine)}”… So that means “{describe(got['steps'])}”."
         else:
             effect = describe(got["steps"]) if got["used"] else ", then ".join(got["parts"])
-            prompt = f"{notice}“{plain(asked, mine)}” means {effect}."
+            prompt = (self._change_notice(asked, mine) + f"Shall it mean {effect} instead" if pending.revising else
+                      f"{notice}“{plain(asked, mine)}” means {effect}.")
         context = request_context(pending, self.ref, mine)
         steps = []
         if None in context and all(c is None or c[0] for c in context):
@@ -1397,14 +1484,31 @@ class Dialogue:
         if steps and len(context) > 1:
             prompt += f" For the whole request I'll {describe(steps)}."
         if parents:
-            prompt += " This is woven from " + ", ".join(f"“{plain(p, mine)}”" for p in parents) + "."
+            prompt += " This is woven from " + ", ".join(f"“{plain(p, mine)}”" for p in parents).replace(" (any color)”", "”, in any color") + "."
         if not pending.interrupted_by:
             # The question says what yes does.
-            prompt += (" Shall I remember it for the whole forest?" if pending.memory else
+            prompt += (", for the whole forest? I’ll try it here." if pending.revising else
+                       " Shall I remember it for the whole forest?" if pending.memory else
                        " Shall I remember it for the whole forest and try it here?")
         lesson = Lesson(form=words, body=body, steps=got["steps"], original=original, definition=meaning,
                         revisions=revisions, context=context, prompt=prompt,
                         trial_steps=steps if len(context) > 1 else None)
+        self.question = replace(pending, lesson=lesson)
+        return self.question.review()
+
+    def _open_pattern(self, pending, mine, original, grown):
+        """Offer to hear a known phrase with any colour in it."""
+        if SPARK.validate(grown["form"], grown["body"], self.ref):
+            return pending.ask("I can't learn it that way. Try other words.")
+        context = request_context(pending, self.ref, mine)
+        steps = []
+        if None in context and all(c is None or c[0] for c in context):
+            steps = [s for c in context for s in (grown["steps"] if c is None else c[0])]
+        prompt = (f"“{plain(pending.asked, mine)}”… like “{grown['known']}”, but {grown['color']}? "
+                  "Then I’d know it in any color. Shall I remember it for the whole forest and try it here?")
+        lesson = Lesson(form=grown["form"], body=grown["body"], steps=grown["steps"], original=original,
+                        definition=describe(grown["steps"]), revisions=lesson_revisions(grown["form"], []), context=context,
+                        prompt=prompt, trial_steps=steps if len(context) > 1 else None, grown_from=grown["parent"])
         self.question = replace(pending, lesson=lesson)
         return self.question.review()
 
@@ -1469,11 +1573,15 @@ class Dialogue:
                 got = read(heard(plain(asked, mine)), self.ref, mine)
                 return got.get("steps") == lesson.steps and got["used"][:1] == [new]
 
+            was = woven_from(lesson.form, self.ref, mine) if lesson.form in lesson.revisions else {}
             if not SPARK.confirm(lesson.form, lesson.body, self.ref, verify=reads_back):
                 self.question = None
-                return {"name_needed": True, "reply": "I couldn't read those words back. What else could we call it?"}
+                return {"name_needed": True, "reply": "That word slips away from me. What else could we call it?"}
             bloom = chronicle.remember(WORLD, mine, lesson.form, plain(asked, mine), describe(lesson.steps),
-                                       lesson.revisions, map_mark(mine), self.agent, self.visitor)
+                                       {**lesson.revisions, **(lesson_revisions(lesson.grown_from, []) if lesson.grown_from else {})},
+                                       map_mark(mine), self.agent, self.visitor,
+                                       carried=[dict(form=f, words=plain(f, mine), was=was[f], meaning=now) for f, now in
+                                                (woven_from(lesson.form, self.ref, mine) if was else {}).items() if f in was])
         if pending.memory or not try_now:
             self.question = None
             self.about = plain(asked, mine)

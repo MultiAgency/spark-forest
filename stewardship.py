@@ -85,7 +85,7 @@ def retire(data, match, erase, counts):
     if not erase and len(direct) != 1:
         raise ValueError("Ambiguous spell name. Review the grammar first.")
     # A color slot could otherwise immediately recreate a withdrawn exact spell.
-    families = {key for key, (form, _) in graph.items() if form.startswith("{C} ")
+    families = {key for key, (form, _) in graph.items() if "{C}" in form
                 and any(form.replace("{C}", color) in targets for color in LICHEN)}
     dependents = (families | {key for key, (_, uses) in graph.items() if uses & (direct | families)}) - direct
     retired = direct | dependents
@@ -108,6 +108,7 @@ def retire(data, match, erase, counts):
             if r.get("previous") in removed:
                 r["previous"] = None
             r["woven_from"] = [key for key in r["woven_from"] if key not in removed]
+            if "carried" in r: r["carried"] = [c for c in r["carried"] if c["form"] not in targets]
 
     for turn in data.get("issues.json", []):
         phrases = [turn.get("phrase"), *turn.get("inside", []), *turn.get("alongside", [])]

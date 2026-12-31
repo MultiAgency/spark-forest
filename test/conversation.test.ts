@@ -487,11 +487,11 @@ test("interrupted confirmation requires a fresh review and actions settle only o
 test("a spell bloom describes only the matching settled turn", () => {
   const c = settled();
   const receipt = {id:1, status:"merged", line:"Mist gathered.",
-    spell:"evening veil", learned:false, sprig:[1,2]};
+    spell:"evening veil", meaning:"add mist", learned:false, sprig:[1,2]};
   const later = {...receipt,id:2,spell:"other words"};
   reply(c,"say",{issue:1},"evening veil");
   assert.deepEqual(c.complete(told(receipt), told(later)),{line:"Mist gathered.", spell:"evening veil",
-    learned:false, sprig:[1,2]});
+    meaning:"add mist", learned:false, sprig:[1,2]});
   for (const other of [later, {...receipt,status:"undone"}, {...receipt,status:"refused"}]) {
     reply(c,"say",{issue:1},"evening veil");
     const result = c.complete(told(other))!;
@@ -762,6 +762,23 @@ test("a memory accepts a deliberate yes, a correction or a refusal", () => {
   assert.equal(extra.proposal,"p2");
   c.type("yes");
   assert.deepEqual(c.submit(),{action:"say",text:"yes"});
+});
+
+test("yes and no answer an open question even when they are spells, and are only words otherwise", () => {
+  const c = settled(), taught = ["yes", "no", "help"];
+  for (const text of taught) {
+    c.type(text);
+    assert.deepEqual(c.submit(taught), {action:"say", text});
+  }
+  for (const guess of [false, true]) {
+    c.type("");
+    reply(c, "say", {...review, guess, question:{words:"moonlichen"}}, "Moonlichen.");
+    c.type("yes");
+    assert.deepEqual(c.submit(taught), {action:"confirm", tryNow:true});
+    c.type("no");
+    assert.deepEqual(c.submit(taught), {action:"dismiss"});
+    c.dismiss();
+  }
 });
 
 test("a homecoming needs a previous visit, even without a single echo", t => {

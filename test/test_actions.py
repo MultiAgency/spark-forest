@@ -37,7 +37,7 @@ class ActionSelection(unittest.TestCase):
 
     def test_the_spirits_own_magic_needs_firelight(self):
         dark, lit = {"things": []}, {"things": ["fire pit"], "fed": 10}
-        with self.assertRaisesRegex(CannotTend, "firelight"):
+        with self.assertRaisesRegex(CannotTend, "too dark here for colors"):
             actions.resolve(dark, plan("home", ("tint", "silver"))["steps"], 10)
         self.assertEqual(actions.resolve(lit, plan("home", ("tint", "silver"))["steps"], 10)["lichen"], "silver")
         # A fire made earlier in the same words is light enough.

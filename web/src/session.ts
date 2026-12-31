@@ -2,19 +2,8 @@ import * as Effect from "effect/Effect";
 import { Book, Entry, Forest, Mark, Reply, TurnId, type Campsite, type Receipt, type Turn, type Volume } from "./contract.ts";
 import type { Action, Heard, Lesson, Request } from "./conversation.ts";
 import { hear, settle } from "./keeper.ts";
+import { inTab, recall, remember, visitorName } from "./visitor.ts";
 
-// A bookmark identifies a place. It conveys no authority and is the same for every visitor.
-function recall(name: string): unknown {
-  try { return JSON.parse(window.localStorage.getItem(name) ?? "null"); }
-  catch { return null; }
-}
-function remember(name: string, value: unknown): boolean {
-  try { window.localStorage.setItem(name, JSON.stringify(value)); return true; }
-  catch { return false; }
-}
-function inTab(): string | null {
-  try { return window.sessionStorage.getItem("spark-here"); } catch { return null; }
-}
 // Storage is shared with older tabs and other hands. Trust only the right shape.
 const mark = (kept: unknown) => typeof kept === "string" ? Mark.make(kept) : null;
 const turn = (kept: unknown) => typeof kept === "number" ? TurnId.make(kept) : null;
@@ -80,15 +69,6 @@ const ownTurns = (): string[] => { const kept = recall(OWN); return Array.isArra
 export const ownTurn = (id: number, at: string = here) => ownTurns().includes(`${at}:${id}`);
 export function noteOwnTurn(id: number, at: string = here) {
   if (at && !ownTurn(id, at)) remember(OWN, [...ownTurns(), `${at}:${id}`].slice(-200));
-}
-
-// The name this visitor goes by, if any. Everyone sees it; it proves nothing.
-export function visitorName(): string {
-  const kept = recall("spark-visitor");
-  return typeof kept === "string" ? kept : "";
-}
-export function goBy(name: string) {
-  remember("spark-visitor", name.trim());
 }
 
 export type Lookup = { readonly focus?: Mark | null | undefined; readonly find?: string; readonly issue?: TurnId | undefined };

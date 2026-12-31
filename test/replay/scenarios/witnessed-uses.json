@@ -12,9 +12,8 @@
         "vale.dialog": null,
         "vale.draft": null,
         "vale.focus": "body",
-        "vale.ideas": null,
         "vale.job": "",
-        "vale.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "vale.line": "Type a name to start a campsite, or return to one you know.",
         "vale.map": "",
         "vale.mode": "enter",
         "vale.news": "",
@@ -27,7 +26,7 @@
         "vale.text": "",
         "vale.threads": "",
         "vale.undo": false,
-        "vale.visitor": ""
+        "vale.visitor": null
       } },
     { "do":"say", "as":"vale", "text":"Vale",
       "see": {
@@ -37,23 +36,14 @@
         "forest.Vale.look": "The old pines are still.",
         "forest.Vale.sequence": null,
         "forest.Vale.things": [],
-        "vale.focus": "query",
-        "vale.line": "",
-        "vale.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "vale.mode": "say",
-        "vale.scene": "Vale. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "vale.send": "",
-        "vale.visitor": null,
-        "vale.posts": ["enter"]
-      } },
-    { "do":"press", "as":"vale", "button":"Enter Vale",
-      "see": {
         "vale.focus": "text",
         "vale.job": "The pine campsite",
         "vale.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "vale.map": "",
+        "vale.mode": "say",
         "vale.placard": "Vale",
-        "vale.send": "Ask"
+        "vale.scene": "Vale. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
+        "vale.send": "Ask",
+        "vale.posts": ["enter"]
       } },
     { "do":"say", "as":"vale", "text":"add kindling",
       "see": {
@@ -109,7 +99,7 @@
       } },
     { "do":"press", "as":"vale", "button":"Spells",
       "see": {
-        "vale.dialog": {"id":"book","text":"Spells taught or cast here\n\nFire takes the trees. It has never taken a word.\n\n“hearthside gathering”\nFollow these words"},
+        "vale.dialog": {"id":"book","text":"Spells taught or cast here\n\nFire takes the trees. It has never taken a word.\n\n“hearthside gathering”\n\nadd log, then turn gold\n\nFollow these words"},
         "vale.focus": "button"
       } },
     { "do":"press", "as":"vale", "button":"Follow these words: hearthside gathering",
@@ -128,9 +118,8 @@
         "brook.dialog": null,
         "brook.draft": null,
         "brook.focus": "body",
-        "brook.ideas": null,
         "brook.job": "",
-        "brook.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "brook.line": "Tap a light to visit a campsite.\nOr type a name to start a new one, or return to one you know.",
         "brook.map": "",
         "brook.mode": "enter",
         "brook.news": "",
@@ -143,17 +132,17 @@
         "brook.text": "",
         "brook.threads": "",
         "brook.undo": false,
-        "brook.visitor": ""
+        "brook.visitor": null
       } },
     { "do":"say", "as":"brook", "text":"Brook",
       "see": {
-        "brook.focus": "query",
-        "brook.line": "",
-        "brook.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "brook.focus": "text",
+        "brook.job": "The birch campsite",
+        "brook.line": "Pale birches lean in to listen.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
         "brook.mode": "say",
+        "brook.placard": "Brook",
         "brook.scene": "Brook. Pale birches lean in to listen. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "brook.send": "",
-        "brook.visitor": null,
+        "brook.send": "Ask",
         "forest.Brook.fire": null,
         "forest.Brook.last": null,
         "forest.Brook.logs": 3,
@@ -161,15 +150,6 @@
         "forest.Brook.sequence": null,
         "forest.Brook.things": [],
         "brook.posts": ["enter"]
-      } },
-    { "do":"press", "as":"brook", "button":"Enter Brook",
-      "see": {
-        "brook.focus": "text",
-        "brook.job": "The birch campsite",
-        "brook.line": "Pale birches lean in to listen.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "brook.map": "",
-        "brook.placard": "Brook",
-        "brook.send": "Ask"
       } },
     { "do":"say", "as":"brook", "text":"add kindling",
       "see": {
@@ -206,7 +186,7 @@
       } },
     { "do":"say", "as":"brook", "text":"hearthside gathering",
       "see": {
-        "brook.line": "“hearthside gathering”\nI added a log. The lichen turned gold. The new log is catching.",
+        "brook.line": "“hearthside gathering”\nadd log, then turn gold\nI added a log. The lichen turned gold. The new log is catching.",
         "brook.scene": "Brook. Pale birches lean in to listen. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
         "brook.threads": "gold",
         "forest.Brook.last": {"id":6,"status":"merged","line":"I added a log. The lichen turned gold. The new log is catching.","undoable":6},
@@ -222,9 +202,8 @@
         "dale.dialog": null,
         "dale.draft": null,
         "dale.focus": "body",
-        "dale.ideas": null,
         "dale.job": "",
-        "dale.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "dale.line": "Tap a light to visit a campsite.\nOr type a name to start a new one, or return to one you know.",
         "dale.map": "",
         "dale.mode": "enter",
         "dale.news": "",
@@ -237,17 +216,17 @@
         "dale.text": "",
         "dale.threads": "",
         "dale.undo": false,
-        "dale.visitor": ""
+        "dale.visitor": null
       } },
     { "do":"say", "as":"dale", "text":"Dale",
       "see": {
-        "dale.focus": "query",
-        "dale.line": "",
-        "dale.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "dale.focus": "text",
+        "dale.job": "The meadow",
+        "dale.line": "The stars come low over the meadow.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
         "dale.mode": "say",
+        "dale.placard": "Dale",
         "dale.scene": "Dale. The stars come low over the meadow. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "dale.send": "",
-        "dale.visitor": null,
+        "dale.send": "Ask",
         "forest.Dale.fire": null,
         "forest.Dale.last": null,
         "forest.Dale.logs": 3,
@@ -255,16 +234,6 @@
         "forest.Dale.sequence": null,
         "forest.Dale.things": [],
         "dale.posts": ["enter"]
-      } },
-    { "do":"press", "as":"dale", "button":"Enter Dale",
-      "see": {
-        "dale.focus": "text",
-        "dale.job": "The meadow",
-        "dale.line": "The stars come low over the meadow.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "dale.map": "",
-        "dale.placard": "Dale",
-        "dale.send": "Ask",
-        "vale.news": ""
       } },
     { "do":"say", "as":"dale", "text":"add kindling",
       "see": {
@@ -287,6 +256,7 @@
         "forest.Dale.look": "The stars come low over the meadow. The kindling is catching.",
         "forest.Dale.sequence": "add kindling, then spark",
         "forest.fires": 3,
+        "vale.news": "",
         "dale.posts": ["say"]
       } },
     { "do":"say", "as":"dale", "text":"turn gold",
@@ -301,7 +271,7 @@
       } },
     { "do":"say", "as":"dale", "text":"hearthside gathering",
       "see": {
-        "dale.line": "“hearthside gathering”\nI added a log. The new log is catching.",
+        "dale.line": "“hearthside gathering”\nadd log, then turn gold\nI added a log. The new log is catching.",
         "forest.Dale.last": {"id":10,"status":"merged","line":"I added a log. The new log is catching.","undoable":10},
         "forest.Dale.logs": 2,
         "forest.Dale.sequence": "add kindling, then spark, then turn gold, then hearthside gathering",
@@ -314,9 +284,8 @@
         "grove.dialog": null,
         "grove.draft": null,
         "grove.focus": "body",
-        "grove.ideas": null,
         "grove.job": "",
-        "grove.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "grove.line": "Tap a light to visit a campsite.\nOr type a name to start a new one, or return to one you know.",
         "grove.map": "",
         "grove.mode": "enter",
         "grove.news": "",
@@ -329,7 +298,7 @@
         "grove.text": "",
         "grove.threads": "",
         "grove.undo": false,
-        "grove.visitor": ""
+        "grove.visitor": null
       } },
     { "do":"say", "as":"grove", "text":"Grove",
       "see": {
@@ -339,23 +308,14 @@
         "forest.Grove.look": "The river runs cold and loud.",
         "forest.Grove.sequence": null,
         "forest.Grove.things": [],
-        "grove.focus": "query",
-        "grove.line": "",
-        "grove.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "grove.mode": "say",
-        "grove.scene": "Grove. The river runs cold and loud. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "grove.send": "",
-        "grove.visitor": null,
-        "grove.posts": ["enter"]
-      } },
-    { "do":"press", "as":"grove", "button":"Enter Grove",
-      "see": {
         "grove.focus": "text",
         "grove.job": "The river campsite",
         "grove.line": "The river runs cold and loud.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "grove.map": "",
+        "grove.mode": "say",
         "grove.placard": "Grove",
-        "grove.send": "Ask"
+        "grove.scene": "Grove. The river runs cold and loud. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
+        "grove.send": "Ask",
+        "grove.posts": ["enter"]
       } },
     { "do":"say", "as":"grove", "text":"add kindling",
       "see": {
@@ -366,7 +326,6 @@
         "grove.line": "I added kindling.",
         "grove.scene": "Grove. The river runs cold and loud. Kindling waits in the pit. Here: fire pit. The spirit keeps to the trees. Dry wood lies among the trees.",
         "grove.undo": true,
-        "vale.news": "",
         "grove.posts": ["say"]
       } },
     { "do":"say", "as":"grove", "text":"spark",
@@ -379,6 +338,7 @@
         "grove.job": "The kindling is catching.",
         "grove.line": "I sparked the fire.",
         "grove.scene": "Grove. The river runs cold and loud. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "vale.news": "",
         "grove.posts": ["say"]
       } },
     { "do":"say", "as":"grove", "text":"hearthside gathering",
@@ -393,7 +353,7 @@
         "forest.Grove.logs": 2,
         "forest.Grove.look": "The river runs cold and loud. An aurora ripples overhead. The spirit glows gold. The kindling is catching.",
         "forest.Grove.sequence": "add kindling, then spark, then hearthside gathering",
-        "grove.line": "“hearthside gathering”\nI added a log. The lichen turned gold. The new log is catching. The sky remembers it too.",
+        "grove.line": "“hearthside gathering”\nadd log, then turn gold\nI added a log. The lichen turned gold. The new log is catching. The sky remembers it too.",
         "grove.scene": "Grove. The river runs cold and loud. An aurora ripples overhead. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
         "grove.sky": ["aurora gold"],
         "grove.threads": "gold",
@@ -436,7 +396,7 @@
         "grove.draft": null,
         "grove.focus": "body",
         "grove.job": "The kindling is catching.",
-        "grove.line": "I learned “warm welcome”\nI added a log. The lichen turned silver. The new log is catching.",
+        "grove.line": "I learned “warm welcome”\nadd log, then turn gold, then turn silver\nI added a log. The lichen turned silver. The new log is catching.",
         "grove.mode": "say",
         "grove.picks": [],
         "grove.scene": "Grove. The river runs cold and loud. An aurora ripples overhead. The spirit glows silver. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
@@ -460,7 +420,7 @@
       } },
     { "do":"press", "as":"grove", "button":"Spells",
       "see": {
-        "grove.dialog": {"id":"book","text":"Spells taught or cast here\n\nFire takes the trees. It has never taken a word.\n\n“hearthside gathering”\nLatest · Grove\n\nSomeone spoke “warm welcome”, with these words woven in. They added a log. The lichen turned silver.\n\nFollow these words\n“warm welcome”\nGrove\n\nSomeone spoke “warm welcome”. They added a log. The lichen turned silver.\n\nFollow these words"},
+        "grove.dialog": {"id":"book","text":"Spells taught or cast here\n\nFire takes the trees. It has never taken a word.\n\n“hearthside gathering”\n\nadd log, then turn gold\n\nLatest · Grove\n\nSomeone spoke “warm welcome”, with these words woven in. They added a log. The lichen turned silver.\n\nFollow these words\n“warm welcome”\n\nadd log, then turn gold, then turn silver\n\nGrove\n\nSomeone spoke “warm welcome”. They added a log. The lichen turned silver.\n\nFollow these words"},
         "grove.focus": "button",
         "vale.news": ""
       } },

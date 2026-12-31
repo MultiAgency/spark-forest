@@ -43,7 +43,7 @@ RUN { [ "$KERNEL_TESTS" = skip ] || python -B test.py --kernel; } && rm test.py
 
 FROM kernel AS game
 COPY --from=checked /forest/*.py /forest/colours.json ./
-COPY web/index.html web/play.md web/game.css ./web/
+COPY web/index.html web/play.md web/game.css web/*.webp web/*.woff2 web/fonts-OFL.txt ./web/
 COPY --from=web /forest/web/*.mjs ./web/
 COPY --from=artwork /forest/web/pixi.min.mjs ./web/
 EXPOSE 8787

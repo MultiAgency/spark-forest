@@ -67,7 +67,7 @@ Begin measurement before changing the experience. Teaching is the first design p
 
 ### 1. Establish the baseline
 
-Record a first visit, a lesson and a return in disposable forests on the current build. Give first-time players only the three opening lines. Observe what they try before helping. Ask what they expected the spirit to remember and what they would come back for. Record confusion, delight and deliberate choices to stop. Keep human observations separate from scripted checks and autonomous decisions.
+Record a first visit, a lesson and a return in disposable forests on the current build. Give first-time players only the opening. Observe what they try before helping. Ask what they expected the spirit to remember and what they would come back for. Record confusion, delight and deliberate choices to stop. Keep human observations separate from scripted checks and autonomous decisions.
 
 Run the same sequence against small and growing histories with one visitor and concurrent visitors. Measure median and 95th percentile time for speaking, reviewing, confirming, casting and opening the Chronicle. Record queue time, failures, saved bytes and writes per turn. Log the game revision, kernel version, hardware, grammar size and event count with each run.
 
@@ -132,7 +132,7 @@ Collect recurring examples where visitors expect a known expression to work in a
 
 - **Open, quiet woods.** Anyone with the link can create or enter a campsite. A light shows the way there. A name shows the way back. Leave room for solitude without visitor characters or public rankings. Make public teaching and the places words came from legible. Plan for [reporting and recovery](roadmap.md#open-play).
 - **Care without obligation.** Kindling alone gives five minutes of firelight and goes out safely. Adding a log keeps the fire going. Unless someone puts it out, the forest burns an hour after the last log. Let the fire show time passing without a countdown. Keep tending voluntary, without streaks or automatic upkeep. Let deeper consequences unfold through play.
-- **A shared language with a history.** Keep drafts private. Confirm a lesson deliberately. The kernel can carry a correction into every phrase woven from it, but no visitor can make one yet. A past use keeps its own meaning in the Chronicle. Shared language survives regrowth.
+- **A shared language with a history.** Keep drafts private. Confirm a lesson deliberately. Anyone may give a phrase a new meaning, after seeing which spells would change with it. The kernel carries it into every phrase woven from it, and the book keeps who changed it and what it meant. A past use keeps its own meaning in the Chronicle. Shared language survives regrowth.
 - **Personal by design.** Share the actions a phrase names. Each campsite keeps its terrain, the shape of its spirit and its own supply of wood. Check [what travels](../.agents/skills/spark-forest/references/playtest.md#one-phrase-two-campsites) before adding customization controls.
 - **A place to linger.** Let the watercolor landscape, amber firelight, floating lichen spirit and worn ground carry meaning. Reserve golden threads for memory. Support touch and keyboard, silence and reduced motion, on phone and desktop. Keep the campsite playable through both PixiJS and the [SVG fallback](../web/src/art.ts).
 

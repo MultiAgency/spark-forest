@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { chromium, type Page } from "playwright";
 import { AxeBuilder } from "@axe-core/playwright";
-import { acquainted, goIn, ready, speak, withForest } from "./browser.ts";
+import { acquainted, ready, speak, withForest } from "./browser.ts";
 
 const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const SCREENS = [{name:"phone", width:390, height:844}, {name:"desktop", width:1440, height:900}] as const;
@@ -20,7 +20,15 @@ await withForest({}, async ({url}) => {
   const browser = await chromium.launch();
   try {
     for (const screen of SCREENS) {
+      const stranger = await browser.newContext({viewport:screen, reducedMotion:"reduce"}), cover = await stranger.newPage();
+      await cover.goto(url);
+      await cover.locator("#play").waitFor();
+      await rules(cover, `${screen.name}: the cover`);
+      assert.equal(await focused(cover), "play", "the keyboard starts on Play");
+      await stranger.close();
+
       const context = await browser.newContext({viewport:screen, reducedMotion:"reduce"});
+      await context.addInitScript(() => localStorage.setItem("spark-visitor", '"Wren"'));
       await acquainted(context);
       const page = await context.newPage();
       const errors: string[] = [];
@@ -32,7 +40,13 @@ await withForest({}, async ({url}) => {
 
       await page.goto(url);
       await ready(page);
-      await at("the opening");
+      await at("the way in");
+      await page.locator("#going").focus();
+      await page.keyboard.press("Enter");
+      await page.locator("#naming").waitFor();
+      await at("the question of a name");
+      await page.keyboard.press("Escape");
+      assert.equal(await focused(page), "going", "focus returns to what opened the question");
       // The opening is spoken, and the one field is named for what it wants.
       assert.equal(await page.locator("#line").getAttribute("aria-live"), "polite");
       assert.ok((await page.locator("#text").getAttribute("aria-label"))?.trim());
@@ -41,19 +55,15 @@ await withForest({}, async ({url}) => {
       await page.locator("#text").focus();
       await page.keyboard.type(title);
       await page.keyboard.press("Enter");
-      await page.locator("#glades .glade.mine").focus();
-      await at("the forest");
-      await page.keyboard.press("Enter");
       await ready(page, "say");
       await at("a new campsite");
       await kept("after going in");
-
-      await page.locator("#suggest").focus();
+      await page.locator("#where").focus();
       await page.keyboard.press("Enter");
-      await page.locator("#ideas:not([hidden])").waitFor();
-      await at("Ideas");
+      await page.locator("#glades .glade.mine").focus();
+      await at("the map");
       await page.keyboard.press("Enter");
-      await page.locator("#ideas").waitFor({state:"hidden"});
+      await ready(page, "say");
 
       const before = await said(page);
       await page.locator("#text").focus();
@@ -103,7 +113,7 @@ await withForest({}, async ({url}) => {
       await page.keyboard.press("Enter");
       assert.equal(await sound.getAttribute("aria-pressed"), "true");
       await page.reload();
-      await goIn(page);
+      await ready(page, "say");
       assert.equal(await sound.getAttribute("aria-pressed"), "true", "the sound preference is kept");
       await sound.click();
       assert.equal(await sound.getAttribute("aria-pressed"), "false");

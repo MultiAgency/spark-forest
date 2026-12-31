@@ -37,7 +37,9 @@ body:not(.ending,.exploring):has(#form[data-mode=enter]) #tools { margin-left:au
 #news button { background:none; font:inherit; min-height:44px; color:#ffda94; padding:0; text-align:left; text-decoration:underline; text-underline-offset:3px; }
 #view { overflow:hidden; flex: 1; min-height: 0; position: relative; background: var(--wood); container-type:size; }
 #scene > svg, #scene > canvas { display:block; width:100%; height:100%; pointer-events:none; }
-#scene .backdrop { transform-origin:195px 480px; transform:scale(var(--landscape-scale, 1)); }
+/* The land is mirrored to either side of a wide page. The sky and the firelight on it are not. */
+.wings { --once:0; } .once { opacity:var(--once, 1); }
+.backdrop { transform-origin:195px 480px; transform:scale(var(--landscape-scale, 1)); }
 #placard { position:absolute; left:50%; transform:translateX(-50%); top:3%; padding:5px 0; max-width:96%;
   background:transparent; min-height:44px; font:500 clamp(19px,2.1vw,29px)/1.15 "Iowan Old Style",Palatino,Georgia,serif;
   letter-spacing:.025em; color:#fff3d7; text-shadow:0 1px 4px #06101b,0 0 12px #06101b; }
@@ -129,7 +131,6 @@ body.exploring #keeper > :not(#atlas) { display:none; }
 #result { font-size:19px; line-height:1.32; margin:6px 0 14px; }
 #result strong { display:block; font-size:clamp(22px,2vw,28px); font-weight:500; color:#fff3d7; }
 #mapNotes { max-height:min(40dvh,300px); overflow:auto; overflow-wrap:anywhere; overscroll-behavior:contain; }
-#mapNotes > small { display:block; line-height:1.3; color:var(--mist); margin-bottom:8px; }
 #memory:not([hidden]) { display:flex; align-items:center; gap:10px; border-top:1px solid #a7c99b38; padding-top:10px; margin-bottom:12px; }
 #memoryArt { flex:none; width:48px; line-height:0; }
 #memoryWords { font:italic 20px/1.25 Georgia,serif; color:#fff0c1; }
@@ -163,7 +164,6 @@ body.exploring #keeper > :not(#atlas) { display:none; }
   #memoryArt { width:36px; }
   #result { font-size:17px; margin:2px 0 6px; }
   #result strong,#memoryWords { font-size:18px; }
-  #mapNotes > small { line-height:1.22; margin-bottom:5px; }
   #memory:not([hidden]) { margin-bottom:6px; padding-top:6px; }
   #memoryUse { font-size:15px; line-height:1.3; }
   #destinations button { padding:4px 6px; font-size:15px; line-height:1.16; }
@@ -316,39 +316,15 @@ body.ending #glades { display:none; }
 #status { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
 #status:has(#connection:not([hidden])) #job { display:none; }
 #job { overflow-wrap:anywhere; color:#ecc990; font-size:15px; line-height:1.35; text-wrap:balance; }
-/* On a phone the fire's state wraps once Ideas and Undo share its row. Keep its second line, so the painting holds still. */
-@media (max-width:520px) { #job:not(:empty) { min-height:2lh; } }
 #undo { flex:none; margin:-8px -8px -6px auto; min-height:44px; padding:0 10px; background:none;
   color:var(--mist); font-size:14px; text-decoration:underline; text-underline-offset:3px; }
 #undo:enabled:hover, #undo:focus-visible { color:var(--moon); }
-#suggest {
-  flex:none; margin:-6px 0 -6px auto; padding:0 8px; color:var(--mist);
-  background:transparent; border-radius:8px; font-size:16px;
-}
-#suggest:not([hidden]) + #undo { margin-left:0; }
-#suggest:enabled:hover, #suggest:focus-visible, #suggest[aria-expanded=true] { color:var(--moon); background:var(--moss); }
 #choices { margin-bottom:10px; }
 #picks { display:flex; flex-wrap:wrap; gap:4px 10px; }
 #picks button {
   max-width:100%; overflow-wrap:anywhere; padding:6px 15px;
   color:var(--moon); background:transparent; border-radius:8px; box-shadow:inset 0 0 0 1px #bdd3ea4d;
 }
-:is(#picks [aria-expanded], #suggest)::after {
-  content:""; display:inline-block; margin:0 0 .2em 10px; width:6px; height:6px;
-  border:solid currentColor; border-width:0 1px 1px 0; transform:rotate(45deg);
-}
-:is(#picks [aria-expanded=true], #suggest[aria-expanded=true])::after { transform:rotate(225deg); margin-bottom:0; }
-#hint { margin:10px 0 4px; font-style:italic; color:var(--mist); font-size:16px; }
-/* Open on whole 44px rows, including two-line suggestions. */
-#steps {
-  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(135px,50%),1fr)); max-height:176px;
-  overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--mist) transparent;
-}
-#steps button {
-  padding:3px 4px; font-size:16px; line-height:1.15; text-align:left; overflow-wrap:anywhere;
-  background:transparent; border-top:1px solid #bdd3ea29; outline-offset:-2px;
-}
-#steps button:is(:hover,:focus-visible), #picks [aria-expanded=true] { background:var(--moss); }
 @media (max-width: 370px), (orientation: landscape) and (max-width: 740px) {
   #choices #picks button { font-size: 16px; padding-inline:10px; }
   h1 { font-size: 21px; }
@@ -367,11 +343,9 @@ form {
   background:linear-gradient(transparent,#aacbff09);
 }
 form:focus-within { border-color:var(--flame); }
-/* On the way in, a visitor may give the name everyone will see. */
-#visitorField { display:flex; flex-direction:column; margin:0 auto 10px; max-width:410px; font-size:15px; color:var(--mist); text-align:center; }
-#visitorField[hidden] { display:none; }
-#visitor { text-align:center; border-bottom:1px solid #a3c3de44; }
-#visitor:focus-visible { outline:2px solid transparent; box-shadow:0 2px var(--flame); }
+/* What a visitor goes by, on the way in. */
+#going { display:block; margin:0 auto 6px; padding:0 12px; font-size:15px; color:var(--mist); background:none; }
+#going:is([hidden],:empty) { display:none; }
 input, textarea { flex:1; min-width:0; padding:11px 9px; font-size:18px; line-height:1.3; background:transparent; }
 input::placeholder, textarea::placeholder { color:var(--mist); font-style:italic; opacity:1; }
 form :is(input,textarea):focus-visible {
@@ -400,9 +374,7 @@ form button::after {
   #view { grid-column: 1; grid-row: 1 / 3; }
   #keeper { align-self: end; min-width: 0; }
 }
-@media (max-height: 760px) { #steps { max-height:132px; } }
 @media (max-height: 600px) {
-  #steps { max-height:88px; }
   header { padding-block:calc(6px + env(safe-area-inset-top)) 2px; }
   #line { font-size:17px; line-height:1.3; margin-bottom:8px; min-height:2lh; }
   #line .sprig { width:42px; height:50px; margin-right:8px; }
@@ -414,8 +386,6 @@ form button::after {
   #line { max-height:112px; margin-bottom:6px; }
 }
 @media (max-height:365px) {
-  #hint { margin:2px 0; }
-  #steps { max-height:44px; }
 }
 /* Give the first meeting the space of a title page. */
 body:not(.ending):has(#form[data-mode=enter]) {
@@ -457,7 +427,6 @@ body:not(.ending):has(#form[data-mode=enter]) {
   }
   @media (max-height: 720px) {
     #keeper { padding:8px; }
-    #steps { max-height:88px; }
     header { padding-bottom:4px; }
     #line { max-height:24dvh; margin-bottom:8px; font-size:20px; }
     #news:empty { height:0; }
@@ -648,15 +617,14 @@ body.ending #view:has(#map.on) #folio { display:block; bottom:8px; left:8px; }
 .mote { position:fixed; z-index:20; border-radius:50%; pointer-events:none; translate:-50% -50%; }
 dialog .mote { position:absolute; }
 @media (prefers-reduced-motion:no-preference) {
-  :is(#picks button, #steps button, #send, #find, #visit, #borrow, #sendWish, #suggest, #undo, #clearWish, #book nav button, #news button, #tools button) {
+  :is(#picks button, #send, #find, #visit, #borrow, #sendWish, #undo, #clearWish, #book nav button, #news button, #tools button) {
     transition:scale .12s ease-out, box-shadow .16s, background-color .2s, color .2s;
   }
-  :is(#picks button, #steps button, #send, #find, #visit, #borrow, #sendWish, #suggest, #undo, #clearWish, #book nav button, #news button, #tools button):enabled:active { scale:.95; }
+  :is(#picks button, #send, #find, #visit, #borrow, #sendWish, #undo, #clearWish, #book nav button, #news button, #tools button):enabled:active { scale:.95; }
   /* Answers are offered one after another, never all at once. */
   #picks button { animation:offer .32s ease-out both; }
   #picks button:nth-child(2) { animation-delay:.06s; } #picks button:nth-child(3) { animation-delay:.12s; }
   #picks button:nth-child(n+4) { animation-delay:.18s; }
-  #ideas:not([hidden]) #steps button { animation:offer .28s ease-out both; }
   @keyframes offer { from { opacity:0; translate:0 6px; } }
   #picks button:enabled:hover, #sendWish:enabled:hover { box-shadow:inset 0 0 0 1px #ffd09599, 0 0 14px #ffc46b33; }
   #news button:hover { text-shadow:0 0 10px #ffc46b88; }
@@ -687,3 +655,251 @@ dialog .mote { position:absolute; }
 #lights .light-choice button { flex:none; white-space:nowrap; min-width:44px; min-height:44px; padding:0 12px; border:1px solid rgb(223 233 210 / .5); border-radius:22px; background:#0b1a1ee6; color:var(--moon); font:italic 400 14px Georgia,serif; cursor:pointer; }
 #lights .light-choice button:focus-visible { outline:2.5px dashed var(--flame); outline-offset:2px; }
 body.ending #lights { display:none; }
+
+/* The way in: the forest by moonlight and one fire, then the name everyone will see. */
+#opening {
+  width:100%; height:100dvh; max-width:none; max-height:none; border:0; padding:0; color:var(--moon); text-align:center;
+  background:var(--sky) url(/opening-tall.webp) 50% 100% / cover;
+}
+@media (min-aspect-ratio:1/1) { #opening { background-image:url(/opening-wide.webp); } }
+#opening[open] { display:grid; align-items:end; }
+#opening::backdrop { background:var(--sky); }
+#opening::before { content:""; position:fixed; inset:0; background:linear-gradient(#090f1d66 30%,#090f1df0 72%); opacity:0; transition:opacity .6s; }
+#opening[data-at=name]::before { opacity:1; }
+@media (prefers-reduced-motion:reduce) { #opening::before { transition:none; } }
+#opening > * { grid-area:1/1; position:relative; width:min(100%,460px); margin-inline:auto; padding:16px 24px max(24px,env(safe-area-inset-bottom)); }
+#opening[data-at=cover] #naming, #opening[data-at=name] #cover { display:none; }
+#cover { padding-bottom:13dvh; }
+#cover img { display:block; width:min(232px,34dvh); height:auto; margin:0 auto -2.5dvh; }
+#cover h2 { font:400 clamp(34px,min(12vw,9dvh),60px)/1.1 var(--serif); margin-bottom:min(26px,3dvh); text-shadow:0 2px 18px #050a16; }
+#naming { display:block; border:0; background:none; }
+#naming h2 { font:400 clamp(24px,5dvh,32px)/1.25 var(--serif); text-wrap:balance; outline:0; }
+#visitor { width:100%; margin:12px 0 16px; text-align:center; background:#0b152899; border-bottom:2px solid var(--flame); }
+#naming div { display:flex; justify-content:center; gap:8px; }
+#naming p { margin-top:14px; font-size:15px; line-height:1.4; color:var(--mist); }
+/* Said once, before anyone plays. A change of name does not repeat it. */
+#opening[data-again] #notice { display:none; }
+#play, #goOn { min-width:190px; min-height:48px; border-radius:14px; background:var(--flame); color:#231505; font-weight:600; font-size:20px; box-shadow:0 0 34px #ff9d4155; }
+#play:enabled:hover, #goOn:enabled:hover { color:#231505; background:#ffdcae; filter:none; }
+#goOn::after, #skip::after { display:none; }
+#skip { color:var(--mist); text-decoration:underline; text-underline-offset:4px; }
+@media (orientation:landscape) and (max-height:500px) { #cover { padding-bottom:4dvh; } }
+
+/* ---- Paper, bark and firelight ------------------------------------------------------------------------------------
+   Everything a visitor touches is made of the same few things: the spirit speaks from paper, a button is a slab of
+   bark, and the one that carries on is lit. Each is a layer of its own behind the words, so only its edge is uneven. */
+@font-face { font-family:Amarante; src:url(/amarante.woff2) format("woff2"); font-display:swap; }
+@font-face { font-family:Averia; src:url(/averia.woff2) format("woff2"); font-display:swap; }
+@font-face { font-family:Averia; font-style:italic; src:url(/averia-italic.woff2) format("woff2"); font-display:swap; }
+@font-face { font-family:Averia; font-weight:600 700; src:url(/averia-bold.woff2) format("woff2"); font-display:swap; }
+:root {
+  --serif:Averia,"Iowan Old Style",Palatino,Georgia,serif; --title:Amarante,"Iowan Old Style",Palatino,Georgia,serif;
+  --ink:#3b2615; --faded:#66492d; --rust:#9c3b0c;
+  --paper:radial-gradient(circle at 20% 0,#fff4d6,#f0d9a9 80%); --paper-edge:inset 0 0 0 2px #fff6dd, inset 0 0 26px #bf894a66, 0 6px 18px #000a;
+  --bark:repeating-linear-gradient(2deg,#0000 0 6px,#25120733 6px 7px),linear-gradient(#80512f,#5b3520); --bark-edge:inset 0 2px 0 #b57d49, inset 0 -3px 0 #331a0c, 0 4px 8px #0008;
+  --lit:linear-gradient(#ffe39a,#ffb950 55%,#ea812f); --lit-edge:inset 0 2px 0 #fff3c5, inset 0 -3px 0 #b9531c, 0 0 22px #ff9d3f55, 0 4px 8px #0008;
+}
+#grain { position:absolute; }
+h1, #placard, #atlas h2, #result strong, #bookTitle, #paper h3, #paper .word, #wish h2, #line strong, #opening h2, #play { font-family:var(--title); font-weight:400; }
+
+:is(#picks button, #undo, #play, #goOn, #skip, #visit, #borrow, #sendWish, #tools button, #folio, #send, #find, #words, #form, #search, #naming, #shut, #book nav button) { position:relative; isolation:isolate; }
+:is(#picks button, #undo, #play, #goOn, #skip, #visit, #borrow, #sendWish, #tools button, #folio, #send, #find, #words, #form, #search, #naming, #shut, #book nav button)::before {
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; filter:url(#handmade);
+}
+/* Bark, unless it is the way on. */
+:is(#picks button, #undo, #skip, #borrow) { color:#ffe6b8; background:none; box-shadow:none; text-decoration:none; font-weight:600; }
+:is(#picks button, #undo, #skip, #borrow)::before { border-radius:15px; background:var(--bark); box-shadow:var(--bark-edge); }
+:is(#play, #goOn, #visit, #sendWish, #picks button.yes) { color:#451a06; background:none; box-shadow:none; font-weight:600; }
+:is(#play, #goOn, #visit, #sendWish, #picks button.yes)::before { border-radius:15px; background:var(--lit); box-shadow:var(--lit-edge); }
+#choices button:disabled, #form #send:disabled, #sendWish:disabled { background:none; opacity:.6; }
+#picks { gap:10px 12px; }
+#picks button { min-height:48px; padding:6px 20px; }
+#picks button.yes { flex:1; min-width:110px; }
+#picks button:is(:hover, :enabled:hover) { box-shadow:none; }
+
+/* Round slabs, a branch cut across. */
+:is(#tools button, #folio, #shut) { flex:none; width:46px; height:46px; min-width:46px; padding:0; display:grid; place-items:center; color:#ffdf9f; }
+:is(#tools button, #folio, #shut)::before {
+  border-radius:50%; background:radial-gradient(circle at 36% 28%,#8d5b38,#5b3421 58%,#38200f);
+  box-shadow:inset 0 0 0 2px #c98d4e, inset 0 0 0 4px #341b0d, 0 3px 7px #0009;
+}
+#tools { gap:8px; }
+#tools button[hidden], #folio[hidden] { display:none; }
+#tools #where { padding:0; }
+#tools #where svg { display:block; }
+#tools #where span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+#sound[aria-pressed=true] { color:#fff0ac; }
+#where:disabled { opacity:1; color:#cfa877; }
+
+/* Where a visitor writes. */
+:is(#form, #search) { align-items:center; gap:0; padding:4px 6px 4px 12px; border:0; background:none; }
+:is(#form, #search)::before { border-radius:20px; background:linear-gradient(#101c2bf2,#182838f2); box-shadow:inset 0 3px 8px #000a, inset 0 0 0 2px #7d5432, 0 0 0 2px #2a170b, 0 4px 10px #0008; }
+:is(#form, #search):focus-within::before { box-shadow:inset 0 3px 8px #000a, inset 0 0 0 2px #e0a35c, 0 0 0 2px #2a170b, 0 0 18px #ff9d3f44; }
+form :is(#text, #query):focus-visible { box-shadow:none; background:none; }
+:is(#form, #search) :is(input, textarea)::placeholder { color:#d5c5a5; }
+#text { min-height:46px; max-height:4lh; }
+:is(#send, #find) { flex:none; width:46px; height:46px; min-width:46px; padding:0; font-size:0; color:#5a2107; }
+:is(#send, #find)::before { border-radius:50%; background:radial-gradient(circle at 42% 34%,#fff0ac,#ffbf55 45%,#ec7a2c); box-shadow:inset 0 0 0 2px #ffe3a1, 0 0 18px #ff9d3f77, 0 3px 6px #0008; }
+:is(#send, #find)::after { margin:0; display:inline-block !important; }
+form button:enabled:hover { color:#5a2107; }
+/* Words the forest knows are cast, not asked, and the button says so. */
+#text.familiar + #send { width:auto; padding:0 16px; font-size:18px; font-weight:600; }
+#text.familiar + #send::before { border-radius:23px; }
+#text.familiar + #send::after { margin-left:8px; }
+#form[data-mode=confirm] #text:placeholder-shown + #send { color:#5a2107; }
+
+/* ---- In a campsite the painting is the page ---- */
+/* The controls stand over the painting, and a touch goes through it to whatever is there. */
+#scene { inset:auto; width:100vw; height:100dvh; overflow:hidden; pointer-events:none; }
+header { position:relative; z-index:1; }
+#scene > :is(svg,canvas) { width:100%; height:100%; }
+body:not(:has(:is(#rings.on, #map.on))) {
+  max-width:none;
+  & #view { background:none; overflow:visible; z-index:0; container-type:normal; border-radius:0; box-shadow:none; }
+  & #view::after { content:none; }
+  & #scene { background:#0a1a24; }
+  & h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  & header { position:absolute; inset:0 0 auto; z-index:2; padding:calc(14px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left)); pointer-events:none; }
+  & #tools { position:static; flex:1; pointer-events:none; }
+  & #tools button { pointer-events:auto; }
+  & #where { position:absolute; inset:calc(14px + env(safe-area-inset-top)) auto auto calc(max(14px,env(safe-area-inset-left)) + 54px); }
+  & #tools { justify-content:flex-end; }
+  & #folio { position:absolute; inset:calc(14px + env(safe-area-inset-top)) auto auto max(14px,env(safe-area-inset-left)); transform:none; filter:none; z-index:3; }
+  & #placard { top:calc(12px + env(safe-area-inset-top)); max-width:calc(100% - 232px); min-height:50px; padding:0; }
+  & #news { position:absolute; inset:calc(66px + env(safe-area-inset-top)) 0 auto; z-index:2; text-align:center; text-shadow:0 1px 4px #030812; }
+  & #keeper { position:relative; z-index:1; background:linear-gradient(#07102100,#071021a6 90px); overflow:visible; padding-top:10px; }
+  & #keeper > * { width:100%; max-width:620px; margin-inline:auto; }
+}
+#placard { font-size:clamp(25px,2.4vw,34px); line-height:1.02; color:#ffe9bd; text-align:center; text-shadow:0 2px 6px #030812, 0 0 16px #030812; }
+#placard[data-long="1"] { font-size:20px; } #placard[data-long="2"] { font-size:15px; }
+#placard span { text-wrap:balance; }
+#placard svg { display:none; }
+#folio svg { width:26px; height:26px; }
+
+#speech { display:flex; flex-direction:column; min-height:0; flex-shrink:1 !important; }
+#speech > :not(#words) { flex-shrink:0; }
+#words { min-height:0; display:flex; flex-direction:column; margin-bottom:14px; }
+#line { margin:0; min-height:0; font-size:19.5px; line-height:1.42; text-shadow:0 1px 4px #030812, 0 0 14px #030812; }
+#words::before { content:none; }
+#status { min-height:44px; margin:0 2px 6px; gap:8px; }
+#job, #job:not(:empty) { min-height:0; color:#ffdca3; text-shadow:0 1px 4px #030812; }
+#undo { margin:0 0 0 auto; font-size:16px; padding:0 16px; }
+/* Once it has come out, the spirit's words are on paper, and the paper is held out from where it hovers. */
+body:not(.ending):has(#scene.on:not([data-shy])):not(:has(:is(#rings.on, #map.on))) #words:has(#line:not(:empty)) {
+  color:var(--ink);
+  &::before { content:""; border-radius:22px; background:var(--paper); box-shadow:var(--paper-edge); }
+  &::after { content:""; position:absolute; z-index:-2; top:var(--tail-top,-22px); left:var(--tail-left,clamp(40px,calc(var(--spirit-x,60%) - 40px),calc(100% - 84px))); width:var(--tail-wide,28px); height:var(--tail-tall,40px); background:#f8e7c1; clip-path:var(--tail,polygon(78% 0,100% 100%,0 100%)); }
+  & #line { padding:16px 20px 17px; text-shadow:none; scrollbar-color:var(--faded) transparent; }
+  & #line strong { color:var(--rust); font-size:25px; font-style:normal; line-height:1.15; animation:none; }
+  & #line:has(.sprig) { padding-right:84px; }
+  & #line .sprig { position:absolute; right:22px; top:50%; translate:0 -50%; margin:0; float:none; filter:saturate(.95) brightness(.8); }
+  & #line .meaning { display:block; margin:1px 0 8px; padding-bottom:8px; border-bottom:1.5px solid #a9804a77; font-style:italic; color:#6d4522; }
+}
+#line .meaning { display:block; font-style:italic; }
+
+/* Upright, what the fire is doing goes under the paper, which leaves the spirit clear above it. */
+@media (max-width:839px) and (min-height:501px) {
+  body:has(#scene.on:not([data-shy])):not(:has(:is(#rings.on, #map.on))) {
+    & #words { margin-bottom:8px; }
+    & #status { order:1; } & #choices { order:0; }
+  }
+}
+@media (min-width:840px) and (min-height:501px), (orientation:landscape) and (min-width:560px) and (max-height:500px) {
+  body:not(:has(:is(#rings.on, #map.on))) {
+    display:block; max-width:none; padding:0; background:var(--sky);
+    & #view { position:absolute; inset:0 0 84px; height:auto; align-self:stretch; }
+    & #keeper { position:absolute; inset:0; align-self:stretch; max-height:none; pointer-events:none; background:none;
+      display:grid; grid-template:minmax(0,1fr) auto / minmax(0,1fr); gap:14px;
+      padding:calc(70px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom)); }
+    & :is(#speech > *, #form) { pointer-events:auto; }
+    & #form { grid-row:2; justify-self:center; width:min(620px,calc(100% - 32px)); max-width:none; margin:0; }
+    /* Beside the spirit, on the side it leans from: level with it while there is room, and higher as the words grow. */
+    & #speech { --across:min(480px,44vw); grid-row:1; width:var(--across);
+      margin-inline:max(16px,calc(var(--spirit-x) - 58*var(--unit,1px) - 22px - var(--across))) 0; }
+    & #speech::before { content:""; flex:0 9999 calc(var(--spirit-y) - 180px); min-height:0; }
+    & #words { flex-shrink:1; margin-bottom:12px; }
+    & #line { max-height:min(9lh,46dvh); font-size:clamp(18px,1.5vw,22px); }
+    --tail-top:min(calc(50% - 15px),62px); --tail-left:calc(100% - 18px); --tail-wide:42px; --tail-tall:30px; --tail:polygon(0 0,100% 40%,0 100%);
+  }
+}
+@media (orientation:landscape) and (min-width:560px) and (max-height:500px) {
+  body:not(:has(:is(#rings.on, #map.on))) {
+    & #view { inset-block-end:66px; }
+    & #keeper { gap:6px; padding-block:calc(62px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-bottom)); }
+    & #speech::before { flex-basis:calc(var(--spirit-y) - 150px); }
+    & #words { margin-bottom:6px; }
+    & #line { font-size:17px; min-height:44px; }
+    & #text { max-height:46px; }
+    & #words { flex-shrink:0; }
+    @media (max-width:700px) {
+      & #keeper { padding-top:calc(58px + env(safe-area-inset-top)); gap:4px; }
+      & #words#words #line { padding-block:5px 6px; line-height:1.25; }
+      & #words, & #picks { margin-bottom:4px; }
+      & #choices { margin-bottom:0; } & #picks button { min-height:44px; }
+      & #speech { min-height:0; overflow:hidden auto; }
+    }
+  }
+}
+
+/* ---- The map ---- */
+#atlas h2 { color:#ffe9bd; font-size:26px; line-height:1.15; text-shadow:0 2px 6px #030812; }
+#result { text-shadow:0 1px 4px #030812; }
+#result strong { color:#ffe9bd; }
+#memoryWords, #forest .spot text, #forest text, #lights .light-choice button { font-family:var(--serif); }
+#destinations { gap:12px; }
+#destinations button { min-height:50px; padding:6px 12px; }
+
+/* ---- The way in ---- */
+#cover h2 { font-family:var(--title); font-size:clamp(40px,min(16.2vw,12dvh),76px); line-height:1; margin:-6px 0 min(30px,3.5dvh);
+  background:linear-gradient(#fff6d8 25%,#ffd07b 60%,#f3893a); background-clip:text; color:transparent; text-shadow:none; filter:drop-shadow(0 2px 1px #471a06) drop-shadow(0 3px 9px #030812); }
+#play { min-width:210px; min-height:60px; font-size:30px; }
+#opening #naming { color:var(--ink); width:min(100% - 32px,430px); margin-bottom:max(24px,14dvh); padding:28px 24px 22px; }
+#naming::before { border-radius:22px; background:var(--paper); box-shadow:var(--paper-edge); }
+#naming h2 { font-family:var(--title); color:#6e2b10; font-size:clamp(25px,5dvh,32px); line-height:1.14; }
+#visitor { background:none; color:var(--ink); font-size:22px; border-bottom:2.5px solid #7a4a28; }
+#visitor::placeholder { color:#7c6040; }
+#naming #visitor:focus-visible { box-shadow:0 2px #b9531c; background:none; }
+#naming div { gap:12px; }
+#skip { min-width:92px; min-height:50px; }
+#goOn { flex:1; min-height:50px; }
+#play:enabled:hover, #goOn:enabled:hover { background:none; color:#451a06; }
+#naming p { color:var(--faded); }
+
+/* ---- The book ---- */
+#book { width:min(560px,96vw); max-height:92dvh; padding:44px 0 6px; border:0; border-radius:0; overflow:visible; color:var(--ink); background:none; box-shadow:none; isolation:isolate; }
+#book::before { content:""; position:absolute; inset:42px 0 0; z-index:-2; border-radius:10px 20px 20px 10px; background:linear-gradient(90deg,#3b1d10,#7a452a 9%,#6b3a22); box-shadow:inset 0 0 0 3px #a9713c, 0 14px 34px #000c; filter:url(#handmade); }
+#book::after { content:""; position:absolute; inset:54px 14px 14px 13px; z-index:-1; border-radius:4px 12px 12px 4px; background:linear-gradient(90deg,#a9824f,#e6cd9b 7%,#f7e8c5 24%,#f2ddb0); box-shadow:3px 3px 0 #d8bd88, 5px 5px 0 #c2a26b, inset 0 0 34px #b0793a55; filter:url(#handmade); }
+#book h2 { color:#6e2b10; padding:26px 44px 4px 48px; font-size:clamp(25px,6vw,32px); line-height:1.05; }
+#bookTitle small { font:italic 15px/1.3 var(--serif); color:var(--faded); }
+#book nav { position:absolute; top:0; left:16px; margin:0; border:0; gap:4px; z-index:-3; }
+#book nav button { flex:none; padding:3px 9px 8px; min-height:52px; font-size:14px; white-space:nowrap; color:#f7e2b8; }
+#book nav button::before { border-radius:9px 9px 0 0; background:#345246; box-shadow:inset 0 0 0 1.5px #7d9b7b; }
+#book nav button:nth-child(2)::before { background:#93391a; box-shadow:inset 0 0 0 1.5px #f0a35c; }
+#book nav button:nth-child(3)::before { background:#3a4470; box-shadow:inset 0 0 0 1.5px #8792c4; }
+#book nav [aria-pressed=true] { color:#fff6dd; box-shadow:none; font-weight:600; }
+#book nav button:not([aria-pressed=true]) { top:7px; }
+#book #shut { position:absolute; right:6px; top:-6px; width:46px; height:46px; font-size:26px; }
+#paper { margin:0 22px 18px 34px; padding:8px 4px 20px; scrollbar-color:#a9804a transparent; }
+#paper h3 { color:#6e2b10; font-size:24px; }
+#paper .word { color:var(--rust); font-size:25px; font-style:normal; line-height:1.15; text-decoration-color:#9c3b0c55; }
+#paper .mean { margin:2px 0 6px; font-size:18px; line-height:1.35; }
+#paper .ink, #paper .margin, #paper .reach, #paper .witness small, #paper .leaf > summary small, #paper .evidence, #paper .branch, #paper .story[open] > summary { color:var(--faded); }
+#paper :is(summary, .tryHere) { color:var(--rust); }
+#paper .leaf > summary { color:var(--ink); }
+#paper .leaf > summary::after { border-color:var(--faded); }
+#paper .leaf .root { color:#8a5a24; }
+#paper .evidence { background:#c99a5426; border-color:#a9804a; }
+#paper .life h3 { color:var(--rust); font-style:normal; }
+#paper .regrowth { color:#7a4214; }
+#paper article + article { border-color:#a9804a66; }
+#paper :is(.life h3, .branch .word, .branch em) { font-family:var(--title); }
+#paper .sprig { filter:saturate(.9) brightness(.82); }
+@media (max-height:440px) { #book { padding-top:40px; } #book h2 { padding:16px 44px 0 48px; } }
+
+/* ---- A wish ---- */
+#wish { color:var(--ink); background:var(--paper); border:0; box-shadow:inset 0 0 26px #bf894a66, 0 16px 64px #000c; }
+#wish h2, #wish h2 svg { color:#6e2b10; }
+#wishNote { border-color:#a9804a; background:#fff8e455; border-radius:10px; }
+#wishNote::placeholder { color:#7c6040; }
+:is(#wishHelp, #wishStatus, #clearWish, #closeWish, #report, #report p) { color:var(--faded); }
+#report { border-color:#a9804a66; } #report a { color:var(--rust); }

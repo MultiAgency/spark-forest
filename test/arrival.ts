@@ -2,7 +2,7 @@
 // follow it away from the painting if the two layers ever disagreed again.
 import assert from "node:assert/strict";
 import { chromium, type Page } from "playwright";
-import { arrive, goIn, light, ready, shots, speak, withForest } from "./browser.ts";
+import { arrive, comeIn, light, ready, shots, speak, withForest } from "./browser.ts";
 
 const shoot = shots(process.argv[2]);
 const home = "Follow the stream", away = "Go uphill";
@@ -35,14 +35,13 @@ await withForest({}, async ({url}) => {
       const p = await browser.newPage({viewport:{width:390,height:844}, hasTouch:true, reducedMotion:"reduce"});
       p.on("pageerror", e => errors.push(e.message));
       await p.goto(url);
+      await comeIn(p);
       await ready(p, "enter");
       return p;
     }
     const p = await visitor();
-    assert.match(await p.innerText("#line"), /name a new campsite or join/i);
+    assert.match(await p.innerText("#line"), /^Type a name to start a campsite/);
     assert.equal(await p.getAttribute("#text","aria-label"), "Campsite name");
-    assert.match(await p.getAttribute("#visitor","placeholder") ?? "", /optional/i);
-    assert.match(await p.innerText("#visitorField"), /shared/i);
     await shoot(p, "opening");
     await p.setViewportSize({width:320,height:568});
     assert(await p.locator("#line").evaluate(el => el.scrollHeight <= el.clientHeight + 1));
@@ -123,7 +122,7 @@ await withForest({}, async ({url}) => {
     await arrive(neighbour, "Next door");
     await light(neighbour);
     await p.reload();
-    await goIn(p);
+    await ready(p, "say");
     await p.tap("#where");
     const beacon = p.getByRole("button", {name:/^A distant fire/});
     await beacon.waitFor();
@@ -134,7 +133,7 @@ await withForest({}, async ({url}) => {
     assert.equal(await p.innerText("#placard span"), home);
     await p.tap("#where");
     await beacon.tap();
-    await goIn(p);
+    await ready(p, "say");
     assert.equal(await p.innerText("#placard span"), "Next door");
     assert.deepEqual(errors, []);
     console.log("Home stays under the painted marker. A learned request waits for Cast.");

@@ -1,6 +1,7 @@
 import { $, motionPreference } from "./dom.ts";
 import { changed, lichens, campsiteModel, memoryModel, carryPose, freshFire, hasFlames, skyAfter } from "./campsite-model.ts";
 import { limb, scene } from "./art.ts";
+import { camera, FOOT, MID } from "./camera.ts";
 import { sound } from "./sound.ts";
 import type { Memory, Model, Opening, Sky } from "./campsite-model.ts";
 import type { Forest, Sprig } from "./contract.ts";
@@ -124,17 +125,21 @@ motionPreference.addEventListener("change", () => {
   refresh();
 });
 
-// Fit the full width of the camp. On tall screens only the distant
-// landscape zooms to fill the extra sky above the bottom-aligned stage.
+// The painting lies behind the whole page, wherever #view happens to be in it. In the plain drawing the distant
+// landscape stretches to fill a taller page, and is mirrored on either side to fill a wider one.
 function frameCampsite() {
-  const scale=view.clientWidth/390;
-  if (!scale) return;
-  const height=Math.max(480,view.clientHeight/scale);
-  const box=`0 ${480-height} 390 ${height}`;
-  vector.setAttribute("viewBox",box);
-  vector.style.setProperty("--landscape-scale",String(height/480));
+  const {scale, x, foot, left, top, tuck, tall, wide, high}=camera();
+  Object.assign(view.style, {left:-left+"px", top:-top+"px"});
+  vector.setAttribute("viewBox",`${MID-x/scale} ${FOOT-foot/scale} ${wide/scale} ${high/scale}`);
+  vector.style.setProperty("--landscape-scale",String(Math.max(1,(tall+480-FOOT)/480)));
+  vector.style.setProperty("--tuck",String(tuck));
+  // Where the spirit hovers, for the words that come from it.
+  document.body.style.setProperty("--spirit-y",foot-(FOOT-304)*scale+"px");
+  document.body.style.setProperty("--spirit-x",x+(247-MID)*scale+"px");
+  document.body.style.setProperty("--unit",scale+"px");
 }
-new ResizeObserver(frameCampsite).observe(view);
+new ResizeObserver(frameCampsite).observe($("view"));
+addEventListener("resize",frameCampsite);
 
 function draw(c: Model | null | undefined, was?: Model | null, opening?: Opening) {
   drawing = c;

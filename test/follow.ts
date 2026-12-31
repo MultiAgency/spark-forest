@@ -5,7 +5,7 @@
 // along the way, and a light that has gone leads nowhere.
 import assert from "node:assert/strict";
 import { chromium, type Browser, type Page } from "playwright";
-import { acquainted, arrive, goIn, light, ready, shots, speak, submit, unfamiliar, until, withForest, type ForestHandle } from "./browser.ts";
+import { acquainted, arrive, light, ready, shots, speak, submit, unfamiliar, until, withForest, type ForestHandle } from "./browser.ts";
 import type { Forest } from "../web/src/contract.ts";
 
 const shoot = shots(process.argv[2]);
@@ -72,7 +72,7 @@ await withForest({}, async forest => {
 
     // They touch the light, and arrive where the fire is. Its name is there to be read.
     await ash.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await goIn(ash.page);
+    await ready(ash.page, "say");
     assert.equal(await ash.page.locator("#placard span").innerText(), "Mosslight");
     assert.equal(decodeURIComponent(new URL(ash.page.url()).pathname), "/Mosslight");
     assert.deepEqual(places(forest), ["Mosslight"], "Following a light made a campsite");
@@ -115,7 +115,7 @@ print(json.dumps("out" in c and c["out"] >= c["fed"]))`)), true);
     await shoot(moth.page, "2b-fireflies");
     const over = (await glow.boundingBox())!;
     await moth.page.mouse.click(over.x + over.width / 2, over.y + over.height / 2);
-    await goIn(moth.page);
+    await ready(moth.page, "say");
     assert.equal(await moth.page.locator("#placard span").innerText(), "Mosslight");
     assert.equal(moth.told.at(-1)!.mark, found.mark);
     assert.deepEqual(places(forest), ["Mosslight"], "Following fireflies made a campsite");
@@ -160,7 +160,7 @@ print(json.dumps("out" in c and c["out"] >= c["fed"]))`)), true);
     await soon.page.route("**/api/forest*", route => followed ? route.continue() : route.abort());
     await speak(moss.page, "put out the fire");
     await soon.page.mouse.click(flame.x + flame.width / 2, flame.y + flame.height / 2);
-    await goIn(soon.page);
+    await ready(soon.page, "say");
     assert.equal(await soon.page.locator("#placard span").innerText(), "Fernhollow");
     assert.deepEqual(places(forest), ["Fernhollow", "Mosslight"]);
 
@@ -189,9 +189,9 @@ print(json.dumps("out" in c and c["out"] >= c["fed"]))`)), true);
     assert.equal(link.search, "?review=visual");
     const reload = await camp.page.reload();
     assert.match(reload?.headers()["content-type"] ?? "", /^text\/html/);
-    await goIn(camp.page);
+    await ready(camp.page, "say");
     assert.equal(await camp.page.locator("#placard span").innerText(), "healthz");
-    const guest = await visitor(browser, link.href, goIn);
+    const guest = await visitor(browser, link.href, page => ready(page, "say"));
     assert.equal(await guest.page.locator("#placard span").innerText(), "healthz");
     assert.deepEqual(places(forest), ["Fernhollow", "Mosslight", "healthz"]);
     const health = await fetch(forest.url + "/healthz");
@@ -273,7 +273,7 @@ await withForest({setup:staged}, async forest => {
     await choice.filter({hasText:"Reaching the trees"}).waitFor();
     assert.equal(await page.evaluate(() => (document.activeElement as HTMLElement).dataset.choice), held);
     await choice.filter({hasText:"Reaching the trees"}).click();
-    await goIn(page);
+    await ready(page, "say");
     assert.equal(await page.locator("#placard span").innerText(), "Birch High");
     // The other fire on the very spot where the visitor is can still be followed by touch, and the map then says so.
     const at = () => page.locator("#rings").getAttribute("aria-label").then(label => label!.match(/where you are, at ([^,]*),/)?.[1]);

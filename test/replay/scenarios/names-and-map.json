@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "names-and-map",
-  "about": "Recent steps are given a name without repeating them. A campsite is renamed. A visitor elsewhere finds it by its new and old names, previews the spell at home, traces it and casts it. A name already taken is refused.",
+  "about": "Recent steps are given a name without repeating them. A campsite is renamed. A visitor elsewhere finds it by its new and old names, previews the spell at home, traces it and casts it. Changing a known name says what else would change, and can be declined. A name that is a command is refused.",
   "steps": [
     { "do":"open", "as":"fern",
       "see": {
@@ -9,9 +9,8 @@
         "fern.dialog": null,
         "fern.draft": null,
         "fern.focus": "body",
-        "fern.ideas": null,
         "fern.job": "",
-        "fern.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "fern.line": "Type a name to start a campsite, or return to one you know.",
         "fern.map": "",
         "fern.mode": "enter",
         "fern.news": "",
@@ -24,20 +23,20 @@
         "fern.text": "",
         "fern.threads": "",
         "fern.undo": false,
-        "fern.visitor": "",
+        "fern.visitor": null,
         "forest.fires": 0,
         "forest.over": null,
         "forest.rings": 0
       } },
     { "do":"say", "as":"fern", "text":"Fern",
       "see": {
-        "fern.focus": "query",
-        "fern.line": "",
-        "fern.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
+        "fern.focus": "text",
+        "fern.job": "The pine campsite",
+        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
         "fern.mode": "say",
+        "fern.placard": "Fern",
         "fern.scene": "Fern. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "fern.send": "",
-        "fern.visitor": null,
+        "fern.send": "Ask",
         "forest.Fern.fire": null,
         "forest.Fern.last": null,
         "forest.Fern.logs": 3,
@@ -45,15 +44,6 @@
         "forest.Fern.sequence": null,
         "forest.Fern.things": [],
         "fern.posts": ["enter"]
-      } },
-    { "do":"press", "as":"fern", "button":"Enter Fern",
-      "see": {
-        "fern.focus": "text",
-        "fern.job": "The pine campsite",
-        "fern.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "fern.map": "",
-        "fern.placard": "Fern",
-        "fern.send": "Ask"
       } },
     { "do":"say", "as":"fern", "text":"emberveil means add kindling, then spark, then add log",
       "see": {
@@ -70,7 +60,7 @@
         "fern.draft": null,
         "fern.focus": "body",
         "fern.job": "The kindling is catching.",
-        "fern.line": "I learned “emberveil”\nI added kindling. I sparked the fire. I added a log. The new log is catching.",
+        "fern.line": "I learned “emberveil”\nadd kindling, then spark, then add log\nI added kindling. I sparked the fire. I added a log. The new log is catching.",
         "fern.mode": "say",
         "fern.picks": [],
         "fern.scene": "Fern. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
@@ -170,9 +160,8 @@
         "moss.dialog": null,
         "moss.draft": null,
         "moss.focus": "body",
-        "moss.ideas": null,
         "moss.job": "",
-        "moss.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "moss.line": "Tap a light to visit a campsite.\nOr type a name to start a new one, or return to one you know.",
         "moss.map": "",
         "moss.mode": "enter",
         "moss.news": "",
@@ -185,7 +174,7 @@
         "moss.text": "",
         "moss.threads": "",
         "moss.undo": false,
-        "moss.visitor": ""
+        "moss.visitor": null
       } },
     { "do":"say", "as":"moss", "text":"Moss",
       "see": {
@@ -195,30 +184,21 @@
         "forest.Moss.look": "Pale birches lean in to listen.",
         "forest.Moss.sequence": null,
         "forest.Moss.things": [],
-        "moss.focus": "query",
-        "moss.line": "",
-        "moss.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "moss.mode": "say",
-        "moss.scene": "Moss. Pale birches lean in to listen. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "moss.send": "",
-        "moss.visitor": null,
-        "moss.posts": ["enter"]
-      } },
-    { "do":"press", "as":"moss", "button":"Enter Moss",
-      "see": {
         "moss.focus": "text",
         "moss.job": "The birch campsite",
         "moss.line": "Pale birches lean in to listen.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "moss.map": "",
+        "moss.mode": "say",
         "moss.placard": "Moss",
-        "moss.send": "Ask"
+        "moss.scene": "Moss. Pale birches lean in to listen. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
+        "moss.send": "Ask",
+        "moss.posts": ["enter"]
       } },
     { "do":"say", "as":"moss", "text":"find Fernhollow",
       "see": {
         "moss.focus": "g",
         "moss.job": "",
         "moss.line": "",
-        "moss.map": "Fernhollow\nA pine campsite. The kindling is catching.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.\n“emberveil”\nSomeone added kindling. Someone sparked the fire. Someone added a log.",
+        "moss.map": "Fernhollow\nA pine campsite. The kindling is catching.\n“emberveil”\nSomeone added kindling. Someone sparked the fire. Someone added a log.",
         "moss.placard": "",
         "moss.send": "",
         "moss.posts": ["say"]
@@ -252,7 +232,7 @@
         "moss.focus": "g",
         "moss.job": "",
         "moss.line": "",
-        "moss.map": "Fernhollow\nA pine campsite. The kindling is catching.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.\n“emberveil”\nSomeone added kindling. Someone sparked the fire. Someone added a log.",
+        "moss.map": "Fernhollow\nA pine campsite. The kindling is catching.\n“emberveil”\nSomeone added kindling. Someone sparked the fire. Someone added a log.",
         "moss.placard": "",
         "moss.send": "",
         "moss.posts": ["say"]
@@ -281,7 +261,7 @@
         "forest.fires": 2,
         "moss.focus": "body",
         "moss.job": "The kindling is catching.",
-        "moss.line": "“emberveil”\nI added kindling. I sparked the fire. I added a log. The new log is catching.",
+        "moss.line": "“emberveil”\nadd kindling, then spark, then add log\nI added kindling. I sparked the fire. I added a log. The new log is catching.",
         "moss.mode": "say",
         "moss.picks": [],
         "moss.scene": "Moss. Pale birches lean in to listen. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
@@ -292,6 +272,30 @@
       } },
     { "do":"say", "as":"moss", "text":"emberveil means turn gold",
       "see": {
+        "moss.draft": {"mode":"teach","value":"turn gold","definition":"turn gold","approved":false},
+        "moss.focus": "text",
+        "moss.job": "Nothing saved yet.",
+        "moss.line": "Now “emberveil” means add kindling, then spark, then add log. This would also change “hearthside”. Shall it mean turn gold instead, for the whole forest? I’ll try it here.",
+        "moss.mode": "confirm",
+        "moss.picks": ["Yes","No thanks"],
+        "moss.send": "Reply",
+        "moss.undo": false,
+        "moss.posts": ["say"]
+      } },
+    { "do":"press", "as":"moss", "button":"No thanks",
+      "see": {
+        "moss.draft": null,
+        "moss.focus": "line",
+        "moss.job": "The kindling is catching.",
+        "moss.line": "I’ll be here.",
+        "moss.mode": "say",
+        "moss.picks": [],
+        "moss.send": "Ask",
+        "moss.undo": true
+      } },
+    { "do":"say", "as":"moss", "text":"add log means turn gold",
+      "see": {
+        "fern.news": "",
         "moss.draft": {"mode":"name","value":"","definition":"turn gold","approved":false},
         "moss.focus": "text",
         "moss.job": "A new spell",

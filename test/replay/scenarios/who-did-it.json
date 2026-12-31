@@ -3,18 +3,17 @@
   "name": "who-did-it",
   "about": "The spirit answers who lit the fire, added kindling or a log, turned it a colour, or put the fire out: a named visitor by name, an unnamed one as someone, the asker as you, how long ago, and plainly when nobody has.",
   "steps": [
-    { "do":"open", "as":"wren",
+    { "do":"open", "as":"wren", "stranger":true,
       "see": {
         "forest.fires": 0,
         "forest.over": null,
         "forest.rings": 0,
         "wren.busy": false,
-        "wren.dialog": null,
+        "wren.dialog": {"id":"opening","text":"Spark Forest\nPlay"},
         "wren.draft": null,
-        "wren.focus": "body",
-        "wren.ideas": null,
+        "wren.focus": "play",
         "wren.job": "",
-        "wren.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "wren.line": "Type a name to start a campsite, or return to one you know.",
         "wren.map": "",
         "wren.mode": "enter",
         "wren.news": "",
@@ -27,12 +26,20 @@
         "wren.text": "",
         "wren.threads": "",
         "wren.undo": false,
-        "wren.visitor": ""
+        "wren.visitor": null
       } },
-    { "do":"type", "as":"wren", "field":"Campsites are shared. Anyone can see or use your visitor name.", "text":"Wren",
+    { "do":"press", "as":"wren", "button":"Play",
       "see": {
-        "wren.focus": "visitor",
-        "wren.visitor": "Wren"
+        "wren.dialog": {"id":"opening","text":"What should the forest call you?\nSkip\nContinue\n\nAnyone can see this name, and anyone can use it. Humans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private."},
+        "wren.focus": "visitor"
+      } },
+    { "do":"type", "as":"wren", "field":"Visitor name", "text":"Wren",
+      "see": {} },
+    { "do":"press", "as":"wren", "button":"Continue",
+      "see": {
+        "wren.dialog": null,
+        "wren.focus": "body",
+        "wren.visitor": "Going by Wren · Change"
       } },
     { "do":"say", "as":"wren", "text":"Bramble Rise",
       "see": {
@@ -42,23 +49,15 @@
         "forest.Bramble Rise.look": "The old pines are still.",
         "forest.Bramble Rise.sequence": null,
         "forest.Bramble Rise.things": [],
-        "wren.focus": "query",
-        "wren.line": "",
-        "wren.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "wren.mode": "say",
-        "wren.scene": "Bramble Rise. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
-        "wren.send": "",
-        "wren.visitor": null,
-        "wren.posts": ["enter"]
-      } },
-    { "do":"press", "as":"wren", "button":"Enter Bramble Rise",
-      "see": {
         "wren.focus": "text",
         "wren.job": "The pine campsite",
         "wren.line": "The old pines are still.\nLichen grows on the bark of the trees.\nIt glimmers when you speak.",
-        "wren.map": "",
+        "wren.mode": "say",
         "wren.placard": "Bramble Rise",
-        "wren.send": "Ask"
+        "wren.scene": "Bramble Rise. The old pines are still. Here: nothing yet. The spirit keeps to the trees. Dry wood lies among the trees.",
+        "wren.send": "Ask",
+        "wren.visitor": null,
+        "wren.posts": ["enter"]
       } },
     { "do":"say", "as":"wren", "text":"Who lit the fire?",
       "see": {
@@ -84,7 +83,7 @@
         "forest.Bramble Rise.sequence": "add kindling, then spark",
         "forest.fires": 1,
         "wren.job": "The kindling is catching.",
-        "wren.line": "I sparked the fire.",
+        "wren.line": "I sparked the fire.\nI can come out by firelight.\nI’m a lichen spirit. Wherever I grow, I remember the same words.",
         "wren.scene": "Bramble Rise. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
         "wren.posts": ["say"]
       } },
@@ -96,9 +95,8 @@
         "moss.dialog": null,
         "moss.draft": null,
         "moss.focus": "body",
-        "moss.ideas": null,
         "moss.job": "",
-        "moss.line": "Sparks fly…\nIdeas remember.\nName a new campsite or join one you know.",
+        "moss.line": "Tap a light to visit a campsite.\nOr type a name to start a new one, or return to one you know.",
         "moss.map": "",
         "moss.mode": "enter",
         "moss.news": "",
@@ -111,27 +109,18 @@
         "moss.text": "",
         "moss.threads": "",
         "moss.undo": false,
-        "moss.visitor": ""
+        "moss.visitor": null
       } },
     { "do":"say", "as":"moss", "text":"Bramble Rise",
-      "see": {
-        "moss.focus": "query",
-        "moss.line": "",
-        "moss.map": "You are here.\nHumans and autonomous agents share this forest. Actions are recorded for research. Keep personal details private.",
-        "moss.mode": "say",
-        "moss.scene": "Bramble Rise. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
-        "moss.send": "",
-        "moss.visitor": null,
-        "moss.posts": ["enter"]
-      } },
-    { "do":"press", "as":"moss", "button":"Enter Bramble Rise",
       "see": {
         "moss.focus": "text",
         "moss.job": "The kindling is catching.",
         "moss.line": "The old pines are still.\nThe kindling is catching.\nWhat shall we do?",
-        "moss.map": "",
+        "moss.mode": "say",
         "moss.placard": "Bramble Rise",
-        "moss.send": "Ask"
+        "moss.scene": "Bramble Rise. The old pines are still. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",
+        "moss.send": "Ask",
+        "moss.posts": ["enter"]
       } },
     { "do":"say", "as":"moss", "text":"Who lit the fire?",
       "see": {
@@ -179,7 +168,7 @@
         "wren.draft": null,
         "wren.focus": "body",
         "wren.job": "The kindling is catching.",
-        "wren.line": "I learned “sunwake”\nThe lichen turned gold.",
+        "wren.line": "I learned “sunwake”\nturn gold\nThe lichen turned gold.",
         "wren.mode": "say",
         "wren.picks": [],
         "wren.scene": "Bramble Rise. The old pines are still. The spirit glows gold. The kindling is catching. Here: fire pit. Dry wood lies among the trees.",

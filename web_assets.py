@@ -11,6 +11,9 @@ def routes(web):
         "/": ("index.html", "text/html"),
         "/game.css": ("game.css", "text/css"),
         "/play.md": ("play.md", "text/markdown"),
+        **{f"/{name}.webp": (f"{name}.webp", "image/webp") for name in ("campfire", "opening-tall", "opening-wide")},
+        **{f"/{name}.woff2": (f"{name}.woff2", "font/woff2") for name in ("amarante", "averia", "averia-bold", "averia-italic")},
+        "/fonts-OFL.txt": ("fonts-OFL.txt", "text/plain"),
     }
     modules = {"app.mjs", "pixi.min.mjs"}
     for path in web.glob("*.mjs"):

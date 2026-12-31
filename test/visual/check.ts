@@ -20,8 +20,8 @@ async function check(browser: Browser) {
     if(path==="/app.mjs" || path.startsWith("/art/") || path.startsWith("/api/")) failures.push(path);
   });
   const canvas=page.locator("#view.pixi #grove");
-  // The study button overlaps the canvas and can retain a hover highlight.
-  const shot=()=>canvas.screenshot({style:"#compare { visibility:hidden !important; }"});
+  // The painting lies behind the whole page. Compare it alone, without the controls over it.
+  const shot=()=>canvas.screenshot({style:"#compare, header, #news, #keeper, #keeper *, #folio, #placard, #listen { visibility:hidden !important; }"});
   const toggle=async (name: string)=>{
     await page.click("#compare");
     await page.waitForFunction(n=>document.querySelector("#compare")!.textContent.startsWith(n),name);
@@ -54,12 +54,10 @@ async function check(browser: Browser) {
       await toggle("PixiJS");
     }
   }
-  // Chromium refreshes resolution media queries on a viewport change. Vary
-  // the outer margin by a pixel while the campsite stays sized by height.
+  // Chromium refreshes resolution media queries on a viewport change, so vary the width by a pixel.
   await page.setViewportSize({width:1100,height:540});
   const session=await page.context().newCDPSession(page);
   const original=await canvas.elementHandle() as ElementHandle<HTMLCanvasElement>;
-  const size=await canvas.evaluate(n=>[n.clientWidth,n.clientHeight]);
   for (const deviceScaleFactor of [1,2,3,1]) {
     await session.send("Emulation.setDeviceMetricsOverride",{
       width:1100+deviceScaleFactor,height:540,mobile:false,deviceScaleFactor
@@ -69,7 +67,7 @@ async function check(browser: Browser) {
       return devicePixelRatio===dpr && el.isConnected && el.clientWidth>0 && el.clientHeight>0 &&
         el.width===Math.round(el.clientWidth*scale) && el.height===Math.round(el.clientHeight*scale);
     },{el:original,dpr:deviceScaleFactor});
-    assert.deepEqual(await canvas.evaluate(n=>[n.clientWidth,n.clientHeight]),size);
+    assert.deepEqual(await canvas.evaluate(n=>[n.clientWidth,n.clientHeight]),[1100+deviceScaleFactor,540]);
   }
   await session.detach();
   await page.setViewportSize({width:390,height:844});
@@ -158,7 +156,7 @@ async function check(browser: Browser) {
       return g;
     }) as unknown as Paint;
     const c={terrain,things:["fire pit"],distant:0} as Loose as Parameters<typeof warmth>[1];
-    const g=warmth(paint,c,7) as unknown as OffscreenCanvasRenderingContext2D;
+    const g=warmth(paint,c,7,{half:195,tuck:0,lean:0}) as unknown as OffscreenCanvasRenderingContext2D;
     // The landmarks all stand above the hearth. Light is counted by its opacity, as a share of full cover,
     // within reach of the fire and beyond it.
     const d=g.getImageData(0,200,390,170).data, sum=[0,0], area=[0,0];
@@ -196,9 +194,10 @@ async function check(browser: Browser) {
     await fixture(change);
     return page.evaluate(async data=>{
       const image=await createImageBitmap(await (await fetch("data:image/png;base64,"+data)).blob());
-      const k=image.width/390, top=480-image.height/k, g=new OffscreenCanvas(image.width,image.height).getContext("2d")!;
+      const {camera,placed}=await import("/camera.mjs"), {left,top,scale}=camera(), [x,y]=placed(168,404), k=image.width/innerWidth;
+      const g=new OffscreenCanvas(image.width,image.height).getContext("2d")!;
       g.drawImage(image,0,0);
-      const d=g.getImageData(Math.round(168*k),Math.round((404-top)*k),Math.round(54*k),Math.round(20*k)).data;
+      const d=g.getImageData(Math.round((left+x)*k),Math.round((top+y)*k),Math.round(54*scale*k),Math.round(20*scale*k)).data;
       let sum=0;
       for(let i=0;i<d.length;i+=4) sum+=d[i]!+d[i+1]!+d[i+2]!;
       return sum/(d.length/4)/3;

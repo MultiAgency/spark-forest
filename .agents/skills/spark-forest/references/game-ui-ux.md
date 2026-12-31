@@ -8,7 +8,7 @@ Capture the screen before scrolling, automation or help. Try a narrow phone view
 
 | Moment | What to verify |
 | --- | --- |
-| First visit | Before submission, the campsite field explains how to join or create a shared place. A visitor name is optional. Verify both fields with a keyboard and after an invalid name. |
+| First visit | A newcomer meets the cover, then is asked once for an optional visitor name; the map explains how to join or create a shared place. Verify both names with a keyboard and after an invalid one. |
 | Map lookup | Use the [arrival journey](../../../../test/arrival.ts). Check the painted home circle against the center of the SVG control. Repeat while a memory is visible and after resizing. Both labels should be readable and separate. Tap the painting itself, then test keyboard entry independently. |
 | Draft and preview | Start a draft, preview a Chronicle spell and cancel. The proposal reads as a possibility. The draft survives and the campsite spends nothing. Edit or erase a borrowed preview, then choose **Back to draft**. Compare several spells in sequence, editing between previews. Check that each intermediate draft returns newest first, then the original. |
 | Review and approval | Tab between the reply field and the buttons. Each takes one click. **Yes** does what the spirit's question says, and the question is its description. **No thanks** declines without remembering or spending anything. Check focus after dismissal and a single submission on repeat input. |

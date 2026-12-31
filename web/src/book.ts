@@ -3,7 +3,7 @@ import { many, sprig } from "./art.ts";
 import { rand } from "./campsite-model.ts";
 import { data, post } from "./session.ts";
 import { prose } from "./telling.ts";
-import type { Moment as Told, Story, Volume } from "./contract.ts";
+import type { Moment as Told, NewMeaning, Story, Volume } from "./contract.ts";
 
 // A moment whose words were withdrawn is left out of the book.
 type Moment = Told & { readonly words: string };
@@ -40,6 +40,11 @@ function telling(m: Moment,words: string) {
   if (m.nested) return `These words were woven into “${m.words}”. `+prose(m.change,m.who);
   return (m.words===words ? "" : `I heard “${m.words}”. `)+prose(m.change,m.who);
 }
+
+// A new meaning says who gave it and what the words meant before.
+const renewed = (c: NewMeaning) => c.through === null
+  ? `${c.who} changed these words ${c.where}. They mean “${c.meaning}”.`
+  : `${c.who} changed “${c.through}” ${c.where}, and these words changed with it. They mean “${c.meaning}”.`;
 
 export function initBook(conversation: Conversation, dialogue: BookDialogue) {
   // The book requests a snapshot only when opened. Reading a passage never sends a turn.
@@ -123,7 +128,17 @@ export function initBook(conversation: Conversation, dialogue: BookDialogue) {
           }
         }
       }
+      const changes=[...row.changes ?? []];
+      function turnings(until=Infinity) {
+        while (changes[0] && changes[0].after<until) {
+          const c=changes.shift()!;
+          const told=passage("A new meaning",renewed(c));
+          add(told,"p",`Before that, they meant “${c.was}”.`);
+          if (c.woven.length) add(told,"p",`${c.woven.map(w=>`“${w}”`).join(", ")} changed too.`);
+        }
+      }
       for (const m of moments) {
+        turnings(m.issue);
         if (forest && m.forest>forest) {
           add(trail,"p","The woods grew back. The words remained.","regrowth");
         }
@@ -134,6 +149,7 @@ export function initBook(conversation: Conversation, dialogue: BookDialogue) {
         if (m.meaning) add(source,"p",`It meant “${m.meaning}” then.`);
         if (m.taught) add(source,"p","Taught "+m.taught+".");
       }
+      turnings();
       if (memory) {
         const places=memory.places;
         add(page,"p",`I heard these words in ${places} campsite${places===1?"":"s"}.`,"reach");
@@ -151,6 +167,13 @@ export function initBook(conversation: Conversation, dialogue: BookDialogue) {
       word(block,row.words,row.sprig);
       const memory=row.memory;
       const moments=recalled(memory);
+      const change=row.changes?.at(-1);
+      if (row.meaning) add(block,"p",row.meaning,"mean");
+      if (change) {
+        const told=add(block,"div","","witness");
+        add(told,"small","A new meaning");
+        add(told,"p",`${renewed(change)} Before that, they meant “${change.was}”.`);
+      }
       if (moments.length) witness(block,moments.at(-1)!,moments.length>1?"Latest · ":"");
       if (!row.origin && !moments.length) {
         for (const note of row.notes) add(block,"p",note,"ink");

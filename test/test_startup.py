@@ -21,6 +21,11 @@ class Startup(unittest.TestCase):
             "/": ("index.html", "text/html"),
             "/play.md": ("play.md", "text/markdown"),
             "/game.css": ("game.css", "text/css"),
+            "/campfire.webp": ("campfire.webp", "image/webp"),
+            "/opening-tall.webp": ("opening-tall.webp", "image/webp"),
+            "/opening-wide.webp": ("opening-wide.webp", "image/webp"),
+            **{f"/{name}.woff2": (f"{name}.woff2", "font/woff2") for name in ("amarante", "averia", "averia-bold", "averia-italic")},
+            "/fonts-OFL.txt": ("fonts-OFL.txt", "text/plain"),
             "/app.mjs": ("app.mjs", "text/javascript"),
             "/pixi.min.mjs": ("pixi.min.mjs", "text/javascript"),
         }

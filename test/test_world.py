@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 import actions
 import chronicle
-from world import AURORA_SECONDS, COLD_SECONDS, EMBERS_SECONDS, ESCAPED, aurora, danger, filename, look, KINDLING_SECONDS, WOOD_SECONDS, CannotTend, World, check, claim_save, fire, fresh_start, logs
+from world import AURORA_SECONDS, COLD_SECONDS, EMBERS_SECONDS, ESCAPED, aurora, danger, filename, look, KINDLING_SECONDS, WOOD_SECONDS, CannotTend, World, check, claim_save, fire, fresh_start, logs, valid_title, visitor_name
 from fixtures import LIGHT, execute, plan
 
 
@@ -270,6 +270,17 @@ class Forest(unittest.TestCase):
         execute(self.w, issue)
         self.assertTrue(self.w.undo(issue))
         self.assertEqual(self.w.named("birch campsite")["things"], [])
+
+
+class Names(unittest.TestCase):
+    def test_a_refusal_says_which_name_it_means(self):
+        # The two names are asked for on different screens, and only the forest's reply says which one to change.
+        for name in ("★", "a\u200bb", "The Spirit"):
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "visitor name"):
+                visitor_name(name)
+        with self.assertRaises(ValueError) as refused:
+            valid_title("★")
+        self.assertNotIn("visitor", str(refused.exception))
 
 
 class Recovery(unittest.TestCase):

@@ -11,9 +11,10 @@ import world
 class Language(unittest.TestCase):
     meadow = {"terrain": "meadow", "name": "far meadow"}
 
-    def test_inspiration_questions_point_to_ideas(self):
-        for words in ("Ideas", "Any ideas?", "What can we do?", "How do I make a spell?"):
-            self.assertIn("Ideas", language.conversation(words))
+    def test_a_hint_is_given_only_when_someone_asks(self):
+        for words in ("Ideas", "Any ideas?", "What can we do?"):
+            self.assertEqual(language.conversation(words), "You could try “add kindling”.")
+        self.assertIn("means turn yellow", language.conversation("How do I make a spell?"))
         self.assertIsNone(language.conversation("bright ideas"))
 
     def test_the_fire_has_four_sentences_and_everything_else_is_taught(self):
@@ -54,12 +55,12 @@ class Language(unittest.TestCase):
                 self.assertNotIn("silverwing means", language.conversation(words, about=topic))
         self.assertIsNone(language.conversation("weave their words"))
 
-    def test_ideas_follow_the_fire(self):
+    def test_hints_follow_the_fire(self):
         lit = {"things": ["fire pit"], "kindled": 100, "lichen": "gold"}
         with patch("world.time.time", return_value=150):
             for mine, step in (({"things": []}, "add kindling"), ({"things": ["fire pit"], "laid": True}, "spark"),
                                (lit, "turn silver"), (dict(lit, lichen="green"), "turn gold")):
-                self.assertIn(f"Shall we {step}?", language.conversation("What can we do?", mine=mine))
+                self.assertIn(f"You could try “{step}”.", language.conversation("What can we do?", mine=mine))
 
     def test_unresolved_fire_questions_follow_the_hearth(self):
         empty = {"things":[]}
