@@ -16,7 +16,7 @@ from memory_kernel.runtime.constructions import STAND_IN, CxnSpec, Standing  # S
 from memory_kernel.runtime.executor import Turn
 from memory_kernel.runtime.lexicon import Lexicon, QuestionMap
 from memory_kernel.runtime.store import ConstructionStore, load_store
-from memory_kernel.runtime.teach import FORM, TEACHER, TeachRequest, confirm, expand, resolver, teach
+from memory_kernel.runtime.teach import FORM, REQUEST, TEACHER, TeachRequest, confirm, expand, resolver, teach
 from memory_kernel.serve.runtime import EmptyReader
 
 
@@ -164,6 +164,11 @@ class Spark:
     def validate(self, form, body, player):
         """The problems with a meaning. It is only tried here: nothing is read through it until it is confirmed."""
         with LOCK:
+            # The kernel knows a repeated lesson by what it comes to, which changes with the phrases inside it. Left to
+            # that, the same lesson would be offered as a new one, or drafted in the live phrase's place and lost.
+            for row in self.rows():
+                if row.provenance[FORM] == form and row.provenance[REQUEST]["body"] == body:
+                    return [f"form {form!r} is already the live construction {row.id}"]
             draft = self.draft(form, body, player)
             if not draft.problems:
                 self.store.update(removes=[s.id for s in draft.specs], replacing_taught=True)

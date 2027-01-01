@@ -1758,6 +1758,24 @@ class Spirit(unittest.TestCase):
         self.assertFalse(same.get("confirm"), same["reply"])
         self.assertIn("what I do already", same["reply"])
 
+    def test_the_same_lesson_is_no_new_one_after_a_word_inside_it_has_changed(self):
+        """Saying again what a spell is woven from offers nothing and loses nothing, whoever says it."""
+        self.taught("Ann", "duskgarden means light a fire")
+        self.taught("Ann", "dewbell means duskgarden, then turn gold")
+        self.taught("Ann", "duskgarden means turn copper")
+        known = game.SPARK.known()
+        for who in ("Ann", "Bo"):
+            with self.subTest(who=who):
+                same = game.Dialogue(who).respond("say", {"text": "dewbell means duskgarden, then turn gold"})
+                self.assertFalse(same.get("confirm"), same["reply"])
+                self.assertIn("what I do already", same["reply"])
+                self.assertEqual(game.SPARK.known(), known)
+                self.assertEqual(self.meaning("Cy", "dewbell"), ["copper", "gold"])
+        # Another meaning is still a new one, and the word keeps its own until somebody says yes.
+        other = game.Dialogue("Bo").respond("say", {"text": "dewbell means duskgarden, then turn silver"})
+        self.assertTrue(other.get("confirm"), other["reply"])
+        self.assertEqual(self.meaning("Cy", "dewbell"), ["copper", "gold"])
+
     def test_only_taught_words_change_and_a_stale_yes_changes_nothing(self):
         self.taught("Ann", "hush means turn blue")
         for words in ("turn gold means turn blue", "turn gold means turn blue"):
