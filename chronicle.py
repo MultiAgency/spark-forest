@@ -433,6 +433,67 @@ class ForestReader:
         return rows
 
 
+class WordHistory:
+    """Who taught each word and who has used it, as events the kernel finds by their verbs and the parts in them."""
+    TAUGHT = ("teach.01", "make.01", "create.01", "invent.01")
+    USED = ("use.01", "say.01", "speak.01", "cast.01")
+
+    def __init__(self, world, visitor=None):
+        self.visitor = visitor
+        self.events = {}
+        with world.lock:
+            for n, lesson in enumerate(lessons(world)):
+                self._add(f"taught:{n}", self.TAUGHT, lesson, lesson["words"])
+            for issue in world.issues:
+                if exact_use(issue, issue.get("spoken")) and witnessed_change(issue):
+                    self._add(f"used:{issue['id']}", self.USED, issue, issue["spoken"])
+
+    def _add(self, uid, verbs, row, words):
+        place = "an agent" if row.get("agent") else f'a visitor to {row.get("title") or "an old campsite"}'
+        mine = self.visitor and row.get("visitor") == self.visitor and not row.get("agent")
+        # People are found by the name they gave, and spoken of as the book speaks of them.
+        self.events[uid] = dict(verbs=verbs, arg0=row.get("visitor") or place, arg1=words,
+                                who="you" if mine else who(row) if row.get("visitor") else place)
+
+    async def rows(self, cypher, params):
+        from kernel_runtime import ops_memory
+        if cypher in (ops_memory.FIND_ENTITY_EXACT, ops_memory.FIND_ENTITY_FOLDED):
+            fold = str.lower if cypher == ops_memory.FIND_ENTITY_FOLDED else str
+            found = {(role, e[role]) for e in self.events.values() for role in ("arg0", "arg1")
+                     if fold(e[role]) == fold(params["name"])}
+            return [self._part(*part) for part in sorted(found)]
+        if cypher == ops_memory.EVENTS_CYPHER:
+            return [dict(uuid=uid, name=e["verbs"][0]) for uid, e in self.events.items()
+                    if set(e["verbs"]) & set(params["frames"]) and all(
+                        any(f"{role}:{e[role]}" in group["uuids"] and (group["roles"] is None or role in group["roles"])
+                            for role in ("arg0", "arg1")) for group in params["groups"])]
+        if cypher == ops_memory.ROLE_FILLER_CYPHER:
+            return [dict(self._part(role, e[role]), event=uid) for uid in params["uuids"] if (e := self.events.get(uid))
+                    for role in ("arg0", "arg1") if any(part == role and (verb is None or verb in e["verbs"])
+                                                        for verb, part in params["pairs"])]
+        return []
+
+    @staticmethod
+    def _part(role, name):
+        return dict(uuid=f"{role}:{name}", name=name, labels=["Person" if role == "arg0" else "Artifact"])
+
+    def tell(self, found):
+        """Say what these events come to, in one sentence, and the words it is about if there are only one."""
+        events = [self.events[uid] for uid in found]
+        if not events: return None, None
+        people, words = (list(dict.fromkeys(e[part] for e in events)) for part in ("who", "arg1"))
+        line = listed(people) + (" taught me " if events[0]["verbs"] is self.TAUGHT else
+                                 " has used " if len(people) == 1 and people != ["you"] else " have used ")
+        return line[0].upper() + line[1:] + listed([f"“{w}”" for w in words]) + ".", words[0] if len(words) == 1 else None
+
+
+def listed(names, most=5):
+    """A few names in a sentence, and how many more there are."""
+    rest = len(names) - most
+    names = names[:most] + ([f"{rest} more"] if rest > 0 else [])
+    return " and ".join(filter(None, (", ".join(names[:-1]), names[-1])))
+
+
 def deeds(change):
     """What a turn did, as the who-questions name it."""
     return [deed for deed, done in (("spark", change.sparked),

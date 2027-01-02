@@ -40,6 +40,14 @@ CATALOGUE = {"schema_version": "kernel-catalogue/v1", "tools": [
 THING = {"spark": "fire", "douse": "fire"}
 
 
+class Memory(EmptyReader):
+    """What the kernel can search while it answers a question. At any other time there is nothing to find."""
+    history = None
+
+    async def rows(self, cypher, params):
+        return await self.history.rows(cypher, params) if self.history else []
+
+
 LOCK = threading.RLock()  # the lock: one use of the engine at a time
 
 
@@ -93,7 +101,8 @@ class Spark:
     def _load_rows(self, rows):
         cat = parse_catalogue(json.dumps(CATALOGUE).encode(), f"{FOREST}-catalogue")
         self.store = ConstructionStore(LocalGrammar(rows))
-        self.rt = Runtime(FOREST, self.engine, EmptyReader(), default_registry(list(cat.tools)), store=self.store,
+        self.memory = Memory()
+        self.rt = Runtime(FOREST, self.engine, self.memory, default_registry(list(cat.tools)), store=self.store,
                           lexicon=Lexicon([], QuestionMap.load()), cards=cat.cards, record_standing=False)
         self.rt.start()
 
@@ -118,6 +127,22 @@ class Spark:
         if plan.status != "answered": return {"status": "repair", "steps": steps}
         used = self.used([row["id"] for row in plan.hand], player)
         return {"status": "steps", "steps": steps, "phrase": self.phrase(used[0]) if used else None, "used": used}
+
+    def ask(self, question, speaker, history):
+        """Let the kernel read a question and plan its own search. The events it answered from, or none.
+
+        Who did what answers who, what and did. It would not answer when or how many.
+        """
+        async def search():
+            return await self.rt.plan(Turn(text=question, speaker=speaker, addressee=None, participants=(speaker,),
+                                           chat_id=FOREST, message_id=None), window=0)
+        with LOCK:
+            self.memory.history = history
+            try: plan = self.runner.run(search())
+            finally: self.memory.history = None
+        if plan.status != "answered" or plan.answer_shape not in ("who", "what", "polar"): return []
+        found = (item for value in plan.memory_results.values() if isinstance(value, list) for item in value)
+        return list(dict.fromkeys(item["uuid"] for item in found if isinstance(item, dict) and item.get("uuid") in history.events))
 
     def used(self, ids, player):
         """The taught phrases among these, then those inside them, as they stand now."""

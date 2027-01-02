@@ -139,7 +139,14 @@ that the construction participated, without assigning the whole outcome to that 
 The reader in `chronicle.py` gives Memory Kernel's `StoreMemory` a local, read-only view of eligible issues.
 It implements the mentions, role and source queries used by the book. The kernel orders episodes
 and counts distinct places. Reopening the book reflects retirement and regrowth.
-The dialogue runtime remains separate. No external graph service or additional save is required.
+No external graph service or additional save is required.
+
+The dialogue runtime can search a second view, `WordHistory`, while it answers a question: who taught each word and who has
+used it to change a campsite. The kernel's own grammar reads the question and plans the search, so the game keeps no list of
+ways to ask. It understands “who used dewbell?”, “what did Moss teach?” and “did anyone use dewbell?”. The spirit answers
+from the events the search found. Kernel 2.4.0 reads “when did Moss use dewbell?” and “how many people used dewbell?” but
+cannot run them, and it misses names typed without their capital. The spirit says it doesn’t know.
+Questions are searched only after the spirit has come out. The view is empty whenever a spell is being read.
 
 ## Following a conversation
 

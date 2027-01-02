@@ -891,6 +891,16 @@ class Dialogue:
             return {"reply": f'I heard “{subject}”. At the time, that meant “{describe(turn["steps"])}”.'}
         return self.trace(subject, kind)
 
+    def _recollect(self, said, topic):
+        """Answer a question about the forest's words from its history. The memory kernel reads the question and plans
+        the search; nothing here knows how it might be asked."""
+        question = re.sub("[“”\"]", "", place_name(said)).rstrip(" .!?")
+        if topic: question = re.sub(r"\b(?:it|that|those words)$", lambda _: topic, question)
+        history = chronicle.WordHistory(WORLD, None if self.agent else self.visitor)
+        line, words = history.tell(SPARK.ask(question + "?", self.visitor or self.ref, history))
+        if words: self.about = words
+        return line and {"reply": line}
+
     def _doer(self, deed, mine):
         """Who last did it here, as the memory kernel recalls this forest."""
         done = chronicle.last_deed(WORLD, mine["name"], deed)
@@ -1119,6 +1129,7 @@ class Dialogue:
         if "lost" in got:
             # The spirit has not come out yet. Nobody answers: there is only the lichen, listening.
             if not come_out(mine): return {"reply": IN_THE_DARK}
+            if answer := self._recollect(said, previous_topic): return answer
             # A specific request such as “could you gather …” takes precedence
             # over a generic question. Keep whole accounts ahead of list repair.
             if grown := stretch(got["lost"], self.ref, mine):

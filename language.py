@@ -222,7 +222,9 @@ def conversation(text, *, mine=None, observation=None, about=None, need=""):
     if re.match(r"^(?:i|we)\s", line) and re.search(r"[,.;]|\bthen\b", line):
         return "I couldn’t follow all of that. What shall we do first?"
     if re.match(r"^(?:who|what|where|why|when|how|is there|are you|do you|does this|can you|could you|can i|can we)\b", line) or text.rstrip().endswith("?"):
-        return need or "I don’t know. I can tell you what I see here."
+        # What the fire needs is no answer to who did something, or when.
+        past = re.match(r"(?:who|did|has|have|how (?:many|often)|(?:what|when|where|why|how) (?:did|has|have|was|were))\b", line)
+        return (not past and need) or "I don’t know. I can tell you what I see here."
     return None
 
 

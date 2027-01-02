@@ -698,6 +698,33 @@ class Spirit(unittest.TestCase):
         # Another campsite keeps its own memory.
         self.assertEqual(game.Dialogue("Bo").say("who lit the fire?")["reply"], "Nobody has lit a fire here yet.")
 
+    def test_the_kernel_answers_who_taught_and_used_a_word_from_the_forests_history(self):
+        self.by_firelight()
+        self.taught("Ann", "dewbell means turn gold", name="Wren")
+        self.taught("Bo", "silver dusk means turn silver", name="Moss")
+        for place, name in (("Ann", "Moss"), ("Bo", None)):
+            game.Dialogue(place, visitor=name).say("dewbell")
+            game.PENDING.join()
+        scout = game.Dialogue("Ann", agent=True)
+        scout.say("silver dusk")
+        game.PENDING.join()
+        issues = len(game.WORLD.issues)
+        def ask(question, name=None, about=None):
+            answer = game.Dialogue("Ann", visitor=name).respond("say", {"text": question, "about": about})
+            return answer["reply"], answer.get("about")
+        used = "Moss and a visitor to Bo have used “dewbell”."
+        self.assertEqual(ask("who used dewbell?"), (used, "dewbell"))
+        self.assertEqual(ask("who used it?", about="dewbell"), (used, "dewbell"))
+        self.assertEqual(ask("Who said “dewbell”?", "Moss")[0], "You and a visitor to Bo have used “dewbell”.")
+        self.assertEqual(ask("what did Moss teach?"), ("Moss taught me “silver dusk”.", "silver dusk"))
+        self.assertEqual(ask("what did I teach?", "Wren")[0], "You taught me “dewbell”.")
+        self.assertEqual(ask("who used silver dusk?")[0], "An agent has used “silver dusk”.")
+        # Nothing on record, and questions this sentence would not answer.
+        for question in ("who used moonrise?", "what did Fern teach?", "when did Moss teach?", "who used spark at night?"):
+            self.assertIn("I don’t know.", ask(question)[0], question)
+        self.assertEqual(len(game.WORLD.issues), issues)
+        self.assertIsNone(game.SPARK.memory.history)
+
     def test_a_spell_can_put_out_the_fire_after_review(self):
         ann = self.at("Ann")
         ann.say("light a fire, then turn gold")

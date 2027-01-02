@@ -48,6 +48,7 @@ class Teaching(unittest.TestCase):
         spark.known.return_value = spark.words.return_value = []
         spark.validate.return_value = spark.rows.return_value = []
         spark.wary.return_value = None
+        spark.ask.return_value = []
         spark.phrase = lambda form: {"form": form}
         self.enterContext(patch.object(game, "SPARK", spark, create=True))
 

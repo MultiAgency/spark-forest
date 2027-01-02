@@ -93,6 +93,9 @@ expressions does trailmark use?”, “Where has trailmark been used successfull
 or “How has the meaning of trailmark changed?” A successful use can reveal
 a campsite name. The first recorded lesson is the evidence for origin.
 
+Ask “Who used trailmark?” or “What did Moss teach?” and the spirit remembers. Then “Who used it?” means
+the word you were just talking about.
+
 If the spirit loses the thread of a long request, try one thing at a time.
 You can simply carry on. Nothing in that request has changed the campsite.
 

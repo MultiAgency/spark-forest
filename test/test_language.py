@@ -41,6 +41,8 @@ class Language(unittest.TestCase):
         asking = "What word should put it out?"
         for words in ("What can we do?", "help", "what now?"):
             self.assertEqual(language.conversation(words, mine={"things": ["fire pit"]}, need=asking), asking)
+        for words in ("who used moonrise?", "When did Moss first use dewbell?", "how many people used it", "what did Fern teach?"):
+            self.assertIn("I don’t know.", language.conversation(words, mine={"things": ["fire pit"]}, need=asking))
         self.assertEqual(language.conversation("What can we do?", mine={"things": ["fire pit"]}), "You could try “spark”.")
 
     def test_unresolved_fire_questions_follow_the_hearth(self):
